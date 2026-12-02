@@ -36,6 +36,11 @@
       "development": "./src/spaces/groups.ts",
       "default": "./src/spaces/groups.ts"
     },
+    "./labs": {
+      "types": "./src/labs.ts",
+      "development": "./src/labs.ts",
+      "default": "./src/labs.ts"
+    },
     "./user-devices": {
       "types": "./src/devices/user-devices.ts",
       "development": "./src/devices/user-devices.ts",
