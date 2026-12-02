@@ -65,7 +65,7 @@ component SettingsScreen
             text title font="-exact-title3" font-weight=600 role="heading" aria-level=2
               testId="settings-title"
           PaneBody(pane=shown, inset=32, session=session, spaceId=spaceId, spaces=spaces, subject=subject,
-            scheme=scheme, chooseScheme=chooseScheme, signOut=signOut, moved=moved, renamed=renamed,
+            scheme=scheme, chooseScheme=chooseScheme, done=done, signOut=signOut, moved=moved, renamed=renamed,
             revision=revision)
     else if wide
       column navigationKey=`${entry.id}` navigationPresentation="modal" position="absolute" inset=0
@@ -80,7 +80,7 @@ component SettingsScreen
           SectionList(shown=sectionOf(shown), top=12)
           column flex=1 min-width=0 min-height=0
             PaneBody(pane=shown, inset=32, session=session, spaceId=spaceId, spaces=spaces, subject=subject,
-              scheme=scheme, chooseScheme=chooseScheme, signOut=signOut, moved=moved, renamed=renamed,
+              scheme=scheme, chooseScheme=chooseScheme, done=done, signOut=signOut, moved=moved, renamed=renamed,
               revision=revision)
     else if pane == ""
       column navigationKey=`${entry.id}` navigationPresentation="modal" navigationScroll="settings-list"
@@ -108,13 +108,17 @@ component SettingsScreen
                       image p.symbol color="muted-foreground" aria-hidden="true"
                   text p.title flex=1
                   image "symbol:forward-chevron" color="faint-foreground" font="-exact-footnote" aria-hidden="true"
+    else if pane == "vault"
+      column navigationKey=`${entry.id}` position="absolute" inset=0 width=sheetWidth height=sheetHeight display="flex"
+        flex-direction="column" background-color="background" testId="settings-pane"
+        VaultPane(inset=16, routed=true, leave=done)
     else
       column navigationKey=`${entry.id}` position="absolute" inset=0 width=sheetWidth height=sheetHeight display="flex" flex-direction="column" background-color="background"
         testId="settings-pane"
         header display="flex" align-items="center" padding="8px 16px"
           text title role="heading" aria-level=2 testId="settings-title"
         PaneBody(pane=pane, inset=16, session=session, spaceId=spaceId, spaces=spaces, subject=subject,
-          scheme=scheme, chooseScheme=chooseScheme, signOut=signOut, moved=moved, renamed=renamed,
+          scheme=scheme, chooseScheme=chooseScheme, done=done, signOut=signOut, moved=moved, renamed=renamed,
           revision=revision)
 
 // The Settings window would open at the app window's size, so it is given its own, centred on the
@@ -163,6 +167,7 @@ component PaneBody
     subject: string
     scheme: string
     chooseScheme: action
+    done: action
     signOut: action
     moved: action
     renamed: action
@@ -179,7 +184,7 @@ component PaneBody
     else if pane == "spaces"
       SpacesPane(inset=inset, spaces=spaces)
     else if pane == "vault"
-      VaultPane(inset=inset)
+      VaultPane(inset=inset, routed=false, leave=done)
     else if pane == "space"
       SpacePane(inset=inset, spaceId=(subject == "" ? spaceId : subject), shownSpaceId=spaceId, lone=(spaces.length == 1), nameChanged=renamed,
         moved=moved, revision=revision)
