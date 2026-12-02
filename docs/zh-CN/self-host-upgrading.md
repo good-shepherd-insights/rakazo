@@ -145,11 +145,11 @@ WHERE "connectorId" = 'pipedream' AND "status" = 'connected' AND "providerRef" =
 `.github/workflows/publish-server-image.yml` 将镜像发布到 `ghcr.io/<owner>/<repo>/…`，由 `${{ github.repository }}` 推导，
 因此 fork 的 CI 会写入 fork 自己的命名空间。本仓库为：
 
-| 镜像                              | 内容                                                |
-| --------------------------------- | --------------------------------------------------- |
-| `ghcr.io/elie222/rakazo/app`      | api、worker、web 与沙箱监督进程，同一镜像、不同命令 |
-| `ghcr.io/elie222/rakazo/computer` | 用作各机器人计算机的 Linux 桌面                     |
-| `ghcr.io/elie222/rakazo/updater`  | 更新器 sidecar，并包含 Docker CLI                   |
+| 镜像                                             | 内容                                                |
+| ------------------------------------------------ | --------------------------------------------------- |
+| `ghcr.io/good-shepherd-insights/rakazo/app`      | api、worker、web 与沙箱监督进程，同一镜像、不同命令 |
+| `ghcr.io/good-shepherd-insights/rakazo/computer` | 用作各机器人计算机的 Linux 桌面                     |
+| `ghcr.io/good-shepherd-insights/rakazo/updater`  | 更新器 sidecar，并包含 Docker CLI                   |
 
 `infra/compose/docker-compose.images.yml` 是无需检出仓库即可使用上述应用与计算机标签以及 Postgres 的路径。
 监督进程从应用镜像在内部网络运行（无单独发布的监督镜像，也不映射主机端口）。生产 Compose（`docker-compose.prod.yml`）

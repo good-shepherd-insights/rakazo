@@ -105,7 +105,7 @@ Gmail、Slack、GitHub、Notion、Linear 等数千个应用，以及你自己的
 
 ```bash
 mkdir -p rakazo && cd rakazo &&
-curl -fsSLO https://raw.githubusercontent.com/elie222/rakazo/main/infra/compose/install-images.sh &&
+curl -fsSLO https://raw.githubusercontent.com/good-shepherd-insights/rakazo/main/infra/compose/install-images.sh &&
 bash install-images.sh
 ```
 
@@ -147,7 +147,7 @@ bash install-images.sh
 不支持 Node.js 25.x。
 
 ```bash
-git clone https://github.com/elie222/rakazo.git
+git clone https://github.com/good-shepherd-insights/rakazo.git
 cd rakazo
 cp .env.example .env
 ```

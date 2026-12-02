@@ -17,7 +17,7 @@ Cần có Docker Engine, Compose plugin, curl và OpenSSL. Không cần clone m�
 
 ```bash
 mkdir -p rakazo && cd rakazo &&
-curl -fsSLO https://raw.githubusercontent.com/elie222/rakazo/main/infra/compose/install-images.sh &&
+curl -fsSLO https://raw.githubusercontent.com/good-shepherd-insights/rakazo/main/infra/compose/install-images.sh &&
 bash install-images.sh
 ```
 

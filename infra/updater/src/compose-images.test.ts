@@ -1,5 +1,10 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import {
+  OFFICIAL_COMPUTER_IMAGE,
+  OFFICIAL_SERVER_IMAGE,
+  PUBLISHED_IMAGE_NAMESPACE,
+} from "@rakazo/core";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 
@@ -22,26 +27,21 @@ interface ComposeService {
 
 const repoRoot = path.resolve(import.meta.dirname, "../../..");
 const composeFile = path.resolve(repoRoot, "infra/compose/docker-compose.images.yml");
-const publishWorkflowFile = path.resolve(repoRoot, ".github/workflows/publish-server-image.yml");
+const publishedImagesFile = path.resolve(repoRoot, ".github/actions/list-images/images.json");
 const compose = parse(readFileSync(composeFile, "utf8"), { merge: true }) as {
   services: Record<string, ComposeService>;
 };
-const publishWorkflow = parse(readFileSync(publishWorkflowFile, "utf8")) as {
-  jobs?: {
-    publish?: {
-      strategy?: {
-        matrix?: {
-          include?: Array<{ name?: string }>;
-        };
-      };
-    };
-  };
-};
+const publishedImages = JSON.parse(readFileSync(publishedImagesFile, "utf8")) as Array<{
+  name: string;
+}>;
 
 const interpolated = (name: string, fallback = "") => `\${${name}:-${fallback}}`;
 
 const appServices = ["api", "worker", "web", "supervisor", "migrate"] as const;
-const FIRST_PARTY_IMAGE = /ghcr\.io\/elie222\/rakazo\/([a-z0-9][a-z0-9._-]*)/g;
+const FIRST_PARTY_IMAGE = new RegExp(
+  `${PUBLISHED_IMAGE_NAMESPACE.replaceAll(".", "\\.")}/([a-z0-9][a-z0-9._-]*)`,
+  "g",
+);
 
 function firstPartyImageNames(value: unknown): string[] {
   if (typeof value !== "string") return [];
@@ -69,10 +69,10 @@ describe("the images compose file", () => {
       "worker",
     ]);
     for (const service of appServices) {
-      expect(compose.services[service]?.image).toContain("ghcr.io/elie222/rakazo/app");
+      expect(compose.services[service]?.image).toContain(`${OFFICIAL_SERVER_IMAGE}`);
       expect(compose.services[service]?.image).toContain("RAKAZO_IMAGE_TAG");
     }
-    expect(compose.services.computer?.image).toContain("ghcr.io/elie222/rakazo/computer");
+    expect(compose.services.computer?.image).toContain(`${OFFICIAL_COMPUTER_IMAGE}`);
     expect(compose.services.computer?.pull_policy).toBe("missing");
     expect(compose.services.computer?.image).toContain("RAKAZO_COMPUTER_IMAGE_TAG");
     expect(compose.services.postgres?.image).toMatch(
@@ -85,7 +85,7 @@ describe("the images compose file", () => {
     expect(firstPartyImageNames(null)).toEqual([]);
     expect(firstPartyImageNames(true)).toEqual([]);
     expect(firstPartyImageNames(7091)).toEqual([]);
-    expect(firstPartyImageNames("ghcr.io/elie222/rakazo/computer:edge")).toEqual(["computer"]);
+    expect(firstPartyImageNames(`${OFFICIAL_COMPUTER_IMAGE}:edge`)).toEqual(["computer"]);
   });
 
   it("defaults application and computer images to stable releases", () => {
@@ -102,7 +102,7 @@ describe("the images compose file", () => {
     const updater = compose.services.updater;
     expect(updater?.profiles).toEqual(["updater"]);
     expect(updater?.environment?.RAKAZO_COMPUTER_IMAGE).toBe(
-      interpolated("RAKAZO_COMPUTER_IMAGE", "ghcr.io/elie222/rakazo/computer"),
+      interpolated("RAKAZO_COMPUTER_IMAGE", `${OFFICIAL_COMPUTER_IMAGE}`),
     );
     expect(updater?.ports).toBeUndefined();
     expect(updater?.env_file).toBeUndefined();
@@ -125,11 +125,7 @@ describe("the images compose file", () => {
   });
 
   it("only references first-party images that the publish matrix publishes", () => {
-    const published = new Set(
-      (publishWorkflow.jobs?.publish?.strategy?.matrix?.include ?? [])
-        .map((entry) => entry.name)
-        .filter((name): name is string => typeof name === "string" && name.length > 0),
-    );
+    const published = new Set(publishedImages.map((image) => image.name));
     const referenced = new Set<string>();
     for (const service of Object.values(compose.services)) {
       for (const name of firstPartyImageNames(service.image)) {

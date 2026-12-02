@@ -10,7 +10,7 @@ cat > "$scratch/bin/docker" <<'FAKE'
 #!/usr/bin/env bash
 set -euo pipefail
 if [[ "$1" == login ]]; then
-  [[ "$*" == "login ghcr.io -u legacy-owner --password-stdin" ]] || exit 1
+  [[ "$*" == "login ghcr.io -u example-legacy --password-stdin" ]] || exit 1
   [[ "$(cat)" == "$EXPECTED_TOKEN" ]] || exit 1
   [[ "$DOCKER_CONFIG" == "$RUNNER_TEMP/mirror-docker-config" ]] || exit 1
   echo login >> "$CALLS"
@@ -30,8 +30,8 @@ chmod +x "$scratch/bin/docker"
 export PATH="$scratch/bin:$PATH"
 export RUNNER_TEMP="$scratch/runner"
 mkdir -p "$RUNNER_TEMP"
-export IMAGE=ghcr.io/new-owner/rakazo/app
-export MIRROR_IMAGE=ghcr.io/legacy-owner/rakazo/app
+export IMAGE=ghcr.io/example/rakazo/app
+export MIRROR_IMAGE=ghcr.io/example-legacy/rakazo/app
 export MIRROR_TOKEN=test-token EXPECTED_TOKEN=test-token
 export DIGEST="sha256:$(printf '%064d' 1)"
 export TAGS="$IMAGE:sha-abc"$'\n'"$IMAGE:edge"$'\n'"$IMAGE:v1.2"

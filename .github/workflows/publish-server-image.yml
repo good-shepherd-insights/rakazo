@@ -8,13 +8,15 @@ name: publish-server-image
 #
 # Published builds run on Depot when the DEPOT_PROJECT_ID repository variable names a project, and
 # on GitHub's runners otherwise (forks) or when a Depot build fails. Pull requests never use Depot.
+# Main and release tags are also copied to the MIRROR_IMAGE_NAMESPACE repository variable's
+# namespace when it is set; unset (forks), nothing is mirrored.
 on:
   push:
     tags: ["v*"]
   workflow_call:
     secrets:
       LEGACY_GHCR_TOKEN:
-        description: Writes the personal account's packages that installs made before the move pull.
+        description: Writes the MIRROR_IMAGE_NAMESPACE packages; unused while that variable is unset.
         required: false
   # Only what the image definitions consume directly. A source change that breaks the app's build
   # fails ci.yml's production builds first, and main still builds every image before it deploys.
@@ -22,6 +24,7 @@ on:
     paths:
       - ".dockerignore"
       - ".github/workflows/publish-server-image.yml"
+      - ".github/actions/list-images/**"
       - ".github/actions/publish-image/**"
       - ".github/actions/setup-trivy/**"
       - "infra/compose/**"
@@ -45,6 +48,31 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  images:
+    name: List images
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      namespace: ${{ steps.list.outputs.namespace }}
+      mirror: ${{ steps.mirror.outputs.namespace }}
+      images: ${{ steps.list.outputs.images }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/actions/list-images/
+            .github/actions/publish-image/mirror-namespace.sh
+          sparse-checkout-cone-mode: false
+      - id: list
+        uses: ./.github/actions/list-images
+      - id: mirror
+        env:
+          MIRROR_IMAGE_NAMESPACE: ${{ vars.MIRROR_IMAGE_NAMESPACE }}
+        run: bash .github/actions/publish-image/mirror-namespace.sh
+
   installer-smoke:
     name: Compose installer smokes
     if: github.event_name == 'pull_request'
@@ -59,8 +87,9 @@ jobs:
       - run: bash infra/compose/run-smokes.sh
 
   validate:
-    name: Validate ${{ matrix.name }} image
+    name: Validate ${{ matrix.image.name }} image
     if: github.event_name == 'pull_request'
+    needs: [images]
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:
@@ -68,20 +97,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - name: app
-            dockerfile: infra/compose/Dockerfile
-            context: .
-          - name: updater
-            dockerfile: infra/updater/Dockerfile
-            context: .
-          - name: computer
-            dockerfile: infra/sandboxes/computer/Dockerfile
-            context: infra/sandboxes/computer
+        image: ${{ fromJSON(needs.images.outputs.images) }}
     steps:
-      - id: repo
-        # Image names must be lowercase; a repository's owner or name may not be.
-        run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
@@ -89,22 +106,22 @@ jobs:
       - id: meta
         uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5.10.0
         with:
-          images: ${{ steps.repo.outputs.image }}/${{ matrix.name }}
+          images: ${{ needs.images.outputs.namespace }}/${{ matrix.image.name }}
           tags: type=sha,prefix=sha-
       - id: image
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
-          context: ${{ matrix.context }}
-          file: ${{ matrix.dockerfile }}
+          context: ${{ matrix.image.context }}
+          file: ${{ matrix.image.dockerfile }}
           push: false
           load: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          build-args: ${{ matrix.name == 'app' && format('GIT_SHA={0}', github.sha) || '' }}
+          build-args: ${{ matrix.image.revision && format('GIT_SHA={0}', github.sha) || '' }}
           cache-from: |
-            type=gha,scope=pr-${{ github.event.pull_request.number }}-${{ matrix.name }}
-            type=gha,scope=${{ matrix.name }}
-          cache-to: type=gha,mode=max,scope=pr-${{ github.event.pull_request.number }}-${{ matrix.name }}
+            type=gha,scope=pr-${{ github.event.pull_request.number }}-${{ matrix.image.name }}
+            type=gha,scope=${{ matrix.image.name }}
+          cache-to: type=gha,mode=max,scope=pr-${{ github.event.pull_request.number }}-${{ matrix.image.name }}
           provenance: false
           sbom: false
       - uses: ./.github/actions/setup-trivy
@@ -121,7 +138,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: image-security-${{ matrix.name }}
+          name: image-security-${{ matrix.image.name }}
           path: |
             image-vulnerabilities.json
             scanner-version.json
@@ -129,16 +146,16 @@ jobs:
           if-no-files-found: warn
 
   build:
-    name: Build ${{ matrix.name }} ${{ matrix.arch }}
+    name: Build ${{ matrix.image.name }} ${{ matrix.arch }}
     # A Depot outage must not block deploys, so any failed Depot build rebuilds every image here.
     if: >-
-      !cancelled() && github.event_name != 'pull_request' &&
+      !cancelled() && github.event_name != 'pull_request' && needs.images.result == 'success' &&
       (vars.DEPOT_PROJECT_ID == '' || contains(needs.build-depot.outputs.*, 'failed'))
-    needs: [build-depot]
+    needs: [images, build-depot]
     # Each architecture builds natively on its own runner and pushes by digest only.
     # No QEMU: GitHub hosts native arm64 runners, and emulated arm64 took hours for the
     # desktop-sized computer image. See docs/self-host-upgrading.md (Published images and tags).
-    runs-on: ${{ matrix.runner }}
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     timeout-minutes: 90
     permissions:
       contents: read
@@ -146,28 +163,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        name: [app, updater, computer]
+        image: ${{ fromJSON(needs.images.outputs.images) }}
         arch: [amd64, arm64]
-        include:
-          # Only the updater image contains the Docker CLI; the application image stays unprivileged.
-          # The supervisor is not a separate published image: it runs from `app` on the internal network.
-          - name: app
-            dockerfile: infra/compose/Dockerfile
-            context: .
-          - name: updater
-            dockerfile: infra/updater/Dockerfile
-            context: .
-          - name: computer
-            dockerfile: infra/sandboxes/computer/Dockerfile
-            context: infra/sandboxes/computer
-          - arch: amd64
-            runner: ubuntu-latest
-          - arch: arm64
-            runner: ubuntu-24.04-arm
     steps:
-      - id: repo
-        # Image names must be lowercase; a repository's owner or name may not be.
-        run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
@@ -182,30 +180,29 @@ jobs:
         uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5.10.0
         with:
           # Labels only; publication applies tags after validation.
-          images: ${{ steps.repo.outputs.image }}/${{ matrix.name }}
+          images: ${{ needs.images.outputs.namespace }}/${{ matrix.image.name }}
           tags: type=sha,prefix=sha-
       - id: build
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
-          context: ${{ matrix.context }}
-          file: ${{ matrix.dockerfile }}
+          context: ${{ matrix.image.context }}
+          file: ${{ matrix.image.dockerfile }}
           platforms: linux/${{ matrix.arch }}
           labels: ${{ steps.meta.outputs.labels }}
           # A fork can publish only to its own namespace; no credential can redirect this value.
           # The app's zstd layers unpack with far less CPU on the server than gzip ones.
           # The app's filesystem is also written locally so the credential scan needs no registry pull.
           outputs: |
-            type=image,name=${{ steps.repo.outputs.image }}/${{ matrix.name }},push-by-digest=true,name-canonical=true,push=true${{ matrix.name == 'app' && ',oci-mediatypes=true,compression=zstd' || '' }}
-            ${{ matrix.name == 'app' && 'type=tar,dest=/tmp/rootfs.tar' || '' }}
-          # GET /health can report the exact source commit without a deployment-supplied override.
-          build-args: ${{ matrix.name == 'app' && format('GIT_SHA={0}', github.sha) || '' }}
-          cache-from: type=gha,scope=${{ matrix.name }}-${{ matrix.arch }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.name }}-${{ matrix.arch }}
+            type=image,name=${{ needs.images.outputs.namespace }}/${{ matrix.image.name }},push-by-digest=true,name-canonical=true,push=true${{ matrix.image.name == 'app' && ',oci-mediatypes=true,compression=zstd' || '' }}
+            ${{ matrix.image.name == 'app' && 'type=tar,dest=/tmp/rootfs.tar' || '' }}
+          build-args: ${{ matrix.image.revision && format('GIT_SHA={0}', github.sha) || '' }}
+          cache-from: type=gha,scope=${{ matrix.image.name }}-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image.name }}-${{ matrix.arch }}
           provenance: mode=max
           sbom: true
       # Before any tag points at it: the untagged digest is unreachable without this run's output.
       - name: Check the app image ships no credentials
-        if: matrix.name == 'app'
+        if: matrix.image.name == 'app'
         run: bash infra/compose/check-image.sh /tmp/rootfs.tar
       - name: Record the architecture digest
         env:
@@ -216,14 +213,15 @@ jobs:
           touch "/tmp/digests/${DIGEST#sha256:}"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: digest-${{ matrix.name }}-${{ matrix.arch }}
+          name: digest-${{ matrix.image.name }}-${{ matrix.arch }}
           path: /tmp/digests/*
           if-no-files-found: error
           retention-days: 1
 
   build-depot:
-    name: Build ${{ matrix.name }} on Depot
+    name: Build ${{ matrix.image.name }} on Depot
     if: github.event_name != 'pull_request' && vars.DEPOT_PROJECT_ID != ''
+    needs: [images]
     # Each Depot image is checked, tagged, and attested in this job without a second runner.
     # Per-image locks bound builds and protect moving tags while other CI runs independently.
     runs-on: ubuntu-latest
@@ -234,32 +232,21 @@ jobs:
       # Depot authenticates the build with the workflow's OIDC token; no Depot secret exists.
       id-token: write
       attestations: write
-    # Each image reports its own key; the fallback build reads them all.
+    # Job outputs cannot be named from the matrix, so each image's key is spelled out here.
+    # infra/updater/src/publish-workflow.test.ts holds them to .github/actions/list-images/images.json.
     outputs:
       app: ${{ steps.depot.outputs.app }}
       updater: ${{ steps.depot.outputs.updater }}
       computer: ${{ steps.depot.outputs.computer }}
     concurrency:
-      group: publish-image-${{ github.ref }}-${{ matrix.name }}
+      group: publish-image-${{ github.ref }}-${{ matrix.image.name }}
       cancel-in-progress: false
       queue: max
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - name: app
-            dockerfile: infra/compose/Dockerfile
-            context: .
-          - name: updater
-            dockerfile: infra/updater/Dockerfile
-            context: .
-          - name: computer
-            dockerfile: infra/sandboxes/computer/Dockerfile
-            context: infra/sandboxes/computer
+        image: ${{ fromJSON(needs.images.outputs.images) }}
     steps:
-      - id: repo
-        # Image names must be lowercase; a repository's owner or name may not be.
-        run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
@@ -274,34 +261,34 @@ jobs:
         uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5.10.0
         with:
           # Labels only; publication applies tags after validation.
-          images: ${{ steps.repo.outputs.image }}/${{ matrix.name }}
+          images: ${{ needs.images.outputs.namespace }}/${{ matrix.image.name }}
           tags: type=sha,prefix=sha-
       - id: build
         uses: depot/build-push-action@98e78adca7817480b8185f474a400b451d74e287 # v1.18.0
         continue-on-error: true
         with:
           project: ${{ vars.DEPOT_PROJECT_ID }}
-          context: ${{ matrix.context }}
-          file: ${{ matrix.dockerfile }}
+          context: ${{ matrix.image.context }}
+          file: ${{ matrix.image.dockerfile }}
           platforms: linux/amd64,linux/arm64
           labels: ${{ steps.meta.outputs.labels }}
           # A fork can publish only to its own namespace; no credential can redirect this value.
           # The app's zstd layers unpack with far less CPU on the server than gzip ones.
-          outputs: type=image,name=${{ steps.repo.outputs.image }}/${{ matrix.name }},push-by-digest=true,name-canonical=true,push=true${{ matrix.name == 'app' && ',oci-mediatypes=true,compression=zstd' || '' }}
-          build-args: ${{ matrix.name == 'app' && format('GIT_SHA={0}', github.sha) || '' }}
+          outputs: type=image,name=${{ needs.images.outputs.namespace }}/${{ matrix.image.name }},push-by-digest=true,name-canonical=true,push=true${{ matrix.image.name == 'app' && ',oci-mediatypes=true,compression=zstd' || '' }}
+          build-args: ${{ matrix.image.revision && format('GIT_SHA={0}', github.sha) || '' }}
           provenance: mode=max
           sbom: true
       - id: depot
         env:
-          IMAGE: ${{ matrix.name }}
+          IMAGE: ${{ matrix.image.name }}
           OUTCOME: ${{ steps.build.outcome }}
         run: |
           [[ "$OUTCOME" == success ]] || echo "::warning::Depot could not build ${IMAGE}; building on GitHub's runners instead."
           echo "${IMAGE}=$([[ "$OUTCOME" == success ]] && echo built || echo failed)" >> "$GITHUB_OUTPUT"
       - name: Check the app image ships no credentials
-        if: matrix.name == 'app' && steps.build.outcome == 'success'
+        if: matrix.image.name == 'app' && steps.build.outcome == 'success'
         env:
-          IMAGE: ${{ steps.repo.outputs.image }}/app@${{ steps.build.outputs.digest }}
+          IMAGE: ${{ needs.images.outputs.namespace }}/app@${{ steps.build.outputs.digest }}
         # Exporting a filesystem needs no emulation, so one runner checks both platforms.
         run: |
           set -euo pipefail
@@ -313,7 +300,7 @@ jobs:
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
           BUILD_ID: ${{ steps.build.outputs.build-id }}
-          IMAGE: ${{ matrix.name }}
+          IMAGE: ${{ matrix.image.name }}
         run: |
           set -euo pipefail
           [[ "$DIGEST" == sha256:* ]] || { echo "Depot reported no image digest." >&2; exit 1; }
@@ -323,19 +310,17 @@ jobs:
       - if: steps.build.outcome == 'success'
         uses: ./.github/actions/publish-image
         with:
-          image: ${{ steps.repo.outputs.image }}/${{ matrix.name }}
+          image: ${{ needs.images.outputs.namespace }}/${{ matrix.image.name }}
           digests-directory: /tmp/digests
-          # Installs made before the repository moved still pull the personal account's packages.
-          # Only main and release tags publish there, so only they receive the token.
-          mirror-image: ${{ github.repository == 'rakazobot/rakazo' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && format('ghcr.io/elie222/rakazo/{0}', matrix.name) || '' }}
-          mirror-token: ${{ github.repository == 'rakazobot/rakazo' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && secrets.LEGACY_GHCR_TOKEN || '' }}
+          mirror-image: ${{ needs.images.outputs.mirror != '' && format('{0}/{1}', needs.images.outputs.mirror, matrix.image.name) || '' }}
+          mirror-token: ${{ needs.images.outputs.mirror != '' && secrets.LEGACY_GHCR_TOKEN || '' }}
 
   publish:
-    name: Publish ${{ matrix.name }} image
+    name: Publish ${{ matrix.image.name }} image
     # Native GitHub builds still need to combine their two architecture artifacts.
     if: >-
       !cancelled() && github.event_name != 'pull_request' && needs.build.result == 'success'
-    needs: [build]
+    needs: [images, build]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -344,26 +329,20 @@ jobs:
       id-token: write
       attestations: write
     concurrency:
-      group: publish-image-${{ github.ref }}-${{ matrix.name }}
+      group: publish-image-${{ github.ref }}-${{ matrix.image.name }}
       cancel-in-progress: false
       queue: max
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - name: app
-          - name: updater
-          - name: computer
+        image: ${{ fromJSON(needs.images.outputs.images) }}
     steps:
-      - id: repo
-        # Image names must be lowercase; a repository's owner or name may not be.
-        run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          pattern: digest-${{ matrix.name }}-*
+          pattern: digest-${{ matrix.image.name }}-*
           path: /tmp/digests
           merge-multiple: true
       - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
@@ -373,9 +352,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - uses: ./.github/actions/publish-image
         with:
-          image: ${{ steps.repo.outputs.image }}/${{ matrix.name }}
+          image: ${{ needs.images.outputs.namespace }}/${{ matrix.image.name }}
           digests-directory: /tmp/digests
-          # Installs made before the repository moved still pull the personal account's packages.
-          # Only main and release tags publish there, so only they receive the token.
-          mirror-image: ${{ github.repository == 'rakazobot/rakazo' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && format('ghcr.io/elie222/rakazo/{0}', matrix.name) || '' }}
-          mirror-token: ${{ github.repository == 'rakazobot/rakazo' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && secrets.LEGACY_GHCR_TOKEN || '' }}
+          mirror-image: ${{ needs.images.outputs.mirror != '' && format('{0}/{1}', needs.images.outputs.mirror, matrix.image.name) || '' }}
+          mirror-token: ${{ needs.images.outputs.mirror != '' && secrets.LEGACY_GHCR_TOKEN || '' }}

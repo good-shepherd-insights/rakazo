@@ -16,6 +16,7 @@ import type {
   PageBrowserCommand,
   PageBrowserResult,
 } from "@rakazo/adapter-kit";
+import { DEFAULT_SANDBOX_COMPUTER_IMAGE } from "@rakazo/core";
 import { COMPUTER_CACHE_ENV } from "@rakazo/core/node/desktop-runtime";
 import { bestEffort } from "@rakazo/logging";
 import type { RawExecEvent } from "../../../computers/sandbox/exec-computer.js";
@@ -33,7 +34,6 @@ import { sandboxNotFoundError } from "../../../computers/sandbox/sandbox-errors.
 const DEFAULT_NAMESPACE = "rakazo-sandboxes";
 // The Compose stack's default image. Pin a digest with KUBERNETES_SANDBOX_COMPUTER_IMAGE in
 // production so every pod runs the image the API was tested against.
-const DEFAULT_COMPUTER_IMAGE = "ghcr.io/elie222/rakazo/computer:edge";
 const DEFAULT_READY_TIMEOUT_MS = 120_000;
 const REQUEST_TIMEOUT_MS = 10_000;
 const CONTAINER_NAME = "computer";
@@ -117,7 +117,7 @@ export class KubernetesSandboxProvider extends ImageComputerSandbox {
     super("kubernetes", "Kubernetes");
     this.namespace = options.namespace?.trim() || DEFAULT_NAMESPACE;
     this.runtimeClassName = options.runtimeClassName?.trim() || undefined;
-    this.computerImage = options.computerImage?.trim() || DEFAULT_COMPUTER_IMAGE;
+    this.computerImage = options.computerImage?.trim() || DEFAULT_SANDBOX_COMPUTER_IMAGE;
     this.cpuLimit = options.cpuLimit?.trim() || undefined;
     this.memoryLimit = options.memoryLimit?.trim() || undefined;
     this.podAnnotations = { ...options.podAnnotations };

@@ -45,7 +45,7 @@ Setup:
 
 1. Create the directory if needed and enter it.
 2. Download and inspect this installer (do not clone the repository):
-   https://raw.githubusercontent.com/elie222/rakazo/main/infra/compose/install-images.sh
+   https://raw.githubusercontent.com/good-shepherd-insights/rakazo/main/infra/compose/install-images.sh
    If that host is unreachable, use a mirror URL (e.g. set `RAKAZO_INSTALLER_URL` to
    `https://example.com/mirror/rakazo/infra/compose/install-images.sh` and curl that instead).
 3. Run `bash install-images.sh --prepare-only`. It downloads the Compose and environment example
@@ -80,7 +80,7 @@ Use this for development, Docker sandboxes on the host, or Electron.
 ```text
 Set up Rakazo locally and leave it running in a usable state.
 
-Repository: https://github.com/elie222/rakazo.git
+Repository: https://github.com/good-shepherd-insights/rakazo.git
 
 Unless I explicitly chose self-hosting, offer https://app.rakazo.com first. If I choose Cloud, stop without installing anything.
 

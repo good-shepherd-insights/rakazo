@@ -9,7 +9,7 @@ import type {
   UnreferencedMachineRecords,
 } from "@rakazo/adapter-kit";
 import { SandboxUnavailableError } from "@rakazo/adapter-kit";
-import { deadlineSignal, pollUntil } from "@rakazo/core";
+import { DEFAULT_SANDBOX_COMPUTER_IMAGE, deadlineSignal, pollUntil } from "@rakazo/core";
 import { COMPUTER_CACHE_ENV, shellQuote } from "@rakazo/core/node/desktop-runtime";
 import { getLogger } from "@rakazo/logging";
 import type { RawExecEvent } from "../../../computers/sandbox/exec-computer.js";
@@ -24,7 +24,6 @@ import { BOOT_SCRIPT, EXEC_WRAPPER } from "./exe-boot.js";
 import type { ExeClient, ExeVm } from "./exe-client.js";
 
 // Pin a release tag or digest with EXE_SANDBOX_COMPUTER_IMAGE in production.
-const DEFAULT_COMPUTER_IMAGE = "ghcr.io/elie222/rakazo/computer:edge";
 const DEFAULT_READY_TIMEOUT_MS = 180_000;
 /** A new VM pulls the computer image first. */
 const CREATE_TIMEOUT_MS = 10 * 60_000;
@@ -74,7 +73,7 @@ export class ExeSandboxProvider extends ImageComputerSandbox {
     if (options.cpus !== undefined && !(Number.isSafeInteger(options.cpus) && options.cpus > 0)) {
       throw new Error("EXE_SANDBOX_CPUS must be a whole number of CPUs");
     }
-    this.computerImage = options.computerImage?.trim() || DEFAULT_COMPUTER_IMAGE;
+    this.computerImage = options.computerImage?.trim() || DEFAULT_SANDBOX_COMPUTER_IMAGE;
     this.cpus = options.cpus;
     this.memory = options.memory?.trim() || undefined;
     this.readyTimeoutMs =

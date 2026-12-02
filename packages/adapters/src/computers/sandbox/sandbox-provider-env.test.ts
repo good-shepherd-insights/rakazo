@@ -1,3 +1,4 @@
+import { OFFICIAL_COMPUTER_IMAGE } from "@rakazo/core";
 import { describe, expect, it } from "vitest";
 import { resolveSandboxProvider, sandboxProviderOptionsFromEnv } from "./sandbox-provider-env.js";
 
@@ -175,7 +176,7 @@ describe("sandboxProviderOptionsFromEnv", () => {
       sandboxProviderOptionsFromEnv({
         KUBERNETES_SANDBOX_NAMESPACE: " rakazo-computers ",
         KUBERNETES_SANDBOX_RUNTIME_CLASS_NAME: "kata",
-        KUBERNETES_SANDBOX_COMPUTER_IMAGE: "ghcr.io/elie222/rakazo/computer@sha256:abc",
+        KUBERNETES_SANDBOX_COMPUTER_IMAGE: `${OFFICIAL_COMPUTER_IMAGE}@sha256:abc`,
         KUBERNETES_SANDBOX_CPU_LIMIT: "2",
         KUBERNETES_SANDBOX_MEMORY_LIMIT: "4Gi",
         KUBERNETES_SANDBOX_POD_LABELS: '{"team":"bots"}',
@@ -185,7 +186,7 @@ describe("sandboxProviderOptionsFromEnv", () => {
     ).toMatchObject({
       kubernetesNamespace: "rakazo-computers",
       kubernetesRuntimeClassName: "kata",
-      kubernetesComputerImage: "ghcr.io/elie222/rakazo/computer@sha256:abc",
+      kubernetesComputerImage: `${OFFICIAL_COMPUTER_IMAGE}@sha256:abc`,
       kubernetesCpuLimit: "2",
       kubernetesMemoryLimit: "4Gi",
       kubernetesPodLabels: { team: "bots" },
@@ -203,7 +204,7 @@ describe("sandboxProviderOptionsFromEnv", () => {
         INCUS_SANDBOX_CLIENT_KEY: "client-key-line-1\nclient-key-line-2",
         INCUS_SANDBOX_SERVER_CERT: "server-cert-line-1\\nserver-cert-line-2",
         INCUS_SANDBOX_PROJECT: "rakazo",
-        INCUS_SANDBOX_COMPUTER_IMAGE: "ghcr.io/elie222/rakazo/computer:v1.2.3",
+        INCUS_SANDBOX_COMPUTER_IMAGE: `${OFFICIAL_COMPUTER_IMAGE}:v1.2.3`,
         INCUS_SANDBOX_CPU_LIMIT: "1",
         INCUS_SANDBOX_MEMORY_LIMIT: "1536MiB",
         INCUS_SANDBOX_PROCESS_LIMIT: "1024",
@@ -214,7 +215,7 @@ describe("sandboxProviderOptionsFromEnv", () => {
       incusClientKey: "client-key-line-1\nclient-key-line-2",
       incusServerCert: "server-cert-line-1\nserver-cert-line-2",
       incusProject: "rakazo",
-      incusComputerImage: "ghcr.io/elie222/rakazo/computer:v1.2.3",
+      incusComputerImage: `${OFFICIAL_COMPUTER_IMAGE}:v1.2.3`,
       incusCpuLimit: "1",
       incusMemoryLimit: "1536MiB",
       incusProcessLimit: "1024",
@@ -227,14 +228,14 @@ describe("sandboxProviderOptionsFromEnv", () => {
       sandboxProviderOptionsFromEnv({
         EXE_SANDBOX_KEY: "exe1.test-key",
         EXE_SANDBOX_TAG: "rakazo-computers",
-        EXE_SANDBOX_COMPUTER_IMAGE: "ghcr.io/elie222/rakazo/computer:v1.2.3",
+        EXE_SANDBOX_COMPUTER_IMAGE: `${OFFICIAL_COMPUTER_IMAGE}:v1.2.3`,
         EXE_SANDBOX_CPUS: "4",
         EXE_SANDBOX_MEMORY: "8GB",
       }),
     ).toMatchObject({
       exeKey: "exe1.test-key",
       exeTag: "rakazo-computers",
-      exeComputerImage: "ghcr.io/elie222/rakazo/computer:v1.2.3",
+      exeComputerImage: `${OFFICIAL_COMPUTER_IMAGE}:v1.2.3`,
       exeCpus: 4,
       exeMemory: "8GB",
     });

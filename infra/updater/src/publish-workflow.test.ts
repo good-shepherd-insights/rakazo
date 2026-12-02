@@ -7,6 +7,9 @@ const workflowsDir = path.resolve(import.meta.dirname, "../../../.github/workflo
 const workflowText = readFileSync(path.join(workflowsDir, "publish-server-image.yml"), "utf8");
 const publisherDir = path.resolve(workflowsDir, "../actions/publish-image");
 const publisherText = readFileSync(path.join(publisherDir, "action.yml"), "utf8");
+const publishedImages = JSON.parse(
+  readFileSync(path.resolve(workflowsDir, "../actions/list-images/images.json"), "utf8"),
+) as Array<{ name: string }>;
 const scannerText = readFileSync(
   path.resolve(workflowsDir, "../actions/setup-trivy/action.yml"),
   "utf8",
@@ -26,7 +29,7 @@ interface WorkflowJob {
   uses?: string;
   "runs-on"?: string;
   permissions?: Record<string, string>;
-  strategy?: { matrix?: { arch?: string[]; include?: Array<Record<string, string>> } };
+  strategy?: { matrix?: { arch?: string[]; image?: string } };
   steps: WorkflowStep[];
   concurrency?: { group: string; queue?: string; "cancel-in-progress": boolean };
 }
@@ -35,6 +38,7 @@ const workflow = parse(workflowText) as {
   concurrency: { group: string; "cancel-in-progress": string };
   on: Record<string, { branches?: string[]; tags?: string[] } | null>;
   jobs: {
+    images: WorkflowJob;
     validate: WorkflowJob;
     build: WorkflowJob;
     "build-depot": WorkflowJob;
@@ -50,19 +54,21 @@ const suites = parse(readFileSync(path.join(workflowsDir, "test-suites.yml"), "u
 };
 const publisher = parse(publisherText) as { runs: { steps: WorkflowStep[] } };
 const publicationAction = "./.github/actions/publish-image";
+const localActions = new Set([
+  publicationAction,
+  "./.github/actions/setup-trivy",
+  "./.github/actions/list-images",
+]);
 
 describe("server image publish workflow", () => {
   it("builds every architecture natively instead of emulating arm64", () => {
     expect(workflowText).not.toContain("setup-qemu-action");
     const build = workflow.jobs.build;
-    expect(build["runs-on"]).toContain("matrix.runner");
     expect(build.strategy?.matrix?.arch).toEqual(["amd64", "arm64"]);
-    const runners = Object.fromEntries(
-      (build.strategy?.matrix?.include ?? [])
-        .filter((entry) => entry.arch !== undefined)
-        .map((entry) => [entry.arch, entry.runner]),
+    expect(build["runs-on"]).toBe(
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub Actions expression
+      "${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}",
     );
-    expect(runners).toEqual({ amd64: "ubuntu-latest", arm64: "ubuntu-24.04-arm" });
   });
 
   it("publishes Depot images in their build job and combines native architecture builds separately", () => {
@@ -73,7 +79,7 @@ describe("server image publish workflow", () => {
     );
     expect(depot.permissions?.attestations).toBe("write");
     const publish = workflow.jobs.publish;
-    expect(publish.needs).toEqual(["build"]);
+    expect(publish.needs).toEqual(["images", "build"]);
     expect(publish.if).toContain("needs.build.result == 'success'");
     expect(publish.steps.some((step) => step.uses === publicationAction)).toBe(true);
     expect(publish.permissions?.attestations).toBe("write");
@@ -108,11 +114,32 @@ describe("server image publish workflow", () => {
     for (const step of after.filter((step) => step.id !== "depot")) {
       expect(step.if).toContain("steps.build.outcome == 'success'");
     }
-    expect(Object.keys(depot.outputs ?? {}).sort()).toEqual(["app", "computer", "updater"]);
+    // Job outputs cannot be named from the matrix, so every published image needs its own key.
+    expect(Object.keys(depot.outputs ?? {}).sort()).toEqual(
+      publishedImages.map((image) => image.name).sort(),
+    );
     const fallback = workflow.jobs.build;
-    expect(fallback.needs).toEqual(["build-depot"]);
+    expect(fallback.needs).toEqual(["images", "build-depot"]);
     expect(fallback.if).toContain("!cancelled()");
     expect(fallback.if).toContain("contains(needs.build-depot.outputs.*, 'failed')");
+  });
+
+  it("mirrors only where the mirror gate names a namespace, and sends its token only there", () => {
+    // infra/compose/mirror-namespace.smoke.sh covers which refs the gate lets through.
+    const gate = workflow.jobs.images.steps.find((step) => step.id === "mirror");
+    expect(gate?.run).toBe("bash .github/actions/publish-image/mirror-namespace.sh");
+    const mirrored = [workflow.jobs["build-depot"], workflow.jobs.publish].map((job) =>
+      job.steps.find((step) => step.uses === publicationAction),
+    );
+    for (const step of mirrored) {
+      expect(String(step?.with?.["mirror-image"])).toMatch(
+        /^\$\{\{ needs\.images\.outputs\.mirror != '' && /,
+      );
+      expect(String(step?.with?.["mirror-token"])).toMatch(
+        /^\$\{\{ needs\.images\.outputs\.mirror != '' && secrets\.LEGACY_GHCR_TOKEN \|\| '' \}\}$/,
+      );
+    }
+    expect(workflowText).not.toMatch(/github\.repository ==/);
   });
 
   it("checks credentials before publishing Depot tags or making native digests available", () => {
@@ -208,13 +235,12 @@ describe("server image publish workflow", () => {
     const build = validate.steps.find((step) => step.uses?.startsWith("docker/build-push-action@"));
     expect(build?.with?.push).toBe(false);
     // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub Actions cache scope
-    const cacheScope = "scope=pr-${{ github.event.pull_request.number }}-${{ matrix.name }}";
+    const cacheScope = "scope=pr-${{ github.event.pull_request.number }}-${{ matrix.image.name }}";
     expect(build?.with?.["cache-from"]).toContain(cacheScope);
     expect(build?.with?.["cache-to"]).toContain(cacheScope);
     for (const text of [workflowText, publisherText, scannerText]) {
       for (const match of text.matchAll(/uses:\s+([^\s#]+)/g)) {
-        if (match[1] === publicationAction || match[1] === "./.github/actions/setup-trivy")
-          continue;
+        if (localActions.has(match[1] ?? "")) continue;
         expect(match[1], match[1]).toMatch(/@[0-9a-f]{40}$/);
       }
     }

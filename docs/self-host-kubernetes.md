@@ -50,6 +50,8 @@ revision `235018325032825a5e12f856c4ac0481c168aa5d`. They are a reproducible sta
 point, not a promise of the latest release. When upgrading, select a matching pair,
 update every app image (including Jobs) and the computer image setting, and review
 release notes and migrations. PostgreSQL is pinned separately to version 18.
+On a fork, these digests still name upstream's images: replace them with a pair from the fork's own
+namespace once it has published one.
 
 ## Prepare settings before starting anything
 
