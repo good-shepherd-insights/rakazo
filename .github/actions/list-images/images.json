@@ -1,0 +1,10 @@
+[
+  { "name": "app", "dockerfile": "infra/compose/Dockerfile", "context": ".", "revision": true },
+  { "name": "updater", "dockerfile": "infra/updater/Dockerfile", "context": ".", "revision": true },
+  {
+    "name": "computer",
+    "dockerfile": "infra/sandboxes/computer/Dockerfile",
+    "context": "infra/sandboxes/computer",
+    "revision": false
+  }
+]

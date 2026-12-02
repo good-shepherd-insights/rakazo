@@ -10,6 +10,7 @@ import type {
   UnreferencedMachineRecords,
 } from "@rakazo/adapter-kit";
 import { SandboxUnavailableError } from "@rakazo/adapter-kit";
+import { DEFAULT_SANDBOX_COMPUTER_IMAGE } from "@rakazo/core";
 import { COMPUTER_CACHE_ENV } from "@rakazo/core/node/desktop-runtime";
 import { getLogger } from "@rakazo/logging";
 import { Agent, request as httpRequest } from "undici";
@@ -29,7 +30,6 @@ import { sandboxNotFoundError } from "../../../computers/sandbox/sandbox-errors.
 
 const DEFAULT_PROJECT = "default";
 // Pin a release tag or digest with INCUS_SANDBOX_COMPUTER_IMAGE in production.
-const DEFAULT_COMPUTER_IMAGE = "ghcr.io/elie222/rakazo/computer:edge";
 // The Docker computer's default ceilings, in Incus units.
 const DEFAULT_CPU_LIMIT = "2";
 const DEFAULT_MEMORY_LIMIT = "2GiB";
@@ -155,7 +155,7 @@ export class IncusSandboxProvider extends ImageComputerSandbox {
     super("incus", "Incus");
     this.machines = options.unreferencedMachines;
     this.project = options.project?.trim() || DEFAULT_PROJECT;
-    this.computerImage = options.computerImage?.trim() || DEFAULT_COMPUTER_IMAGE;
+    this.computerImage = options.computerImage?.trim() || DEFAULT_SANDBOX_COMPUTER_IMAGE;
     this.cpuLimit = options.cpuLimit?.trim() || DEFAULT_CPU_LIMIT;
     this.memoryLimit = options.memoryLimit?.trim() || DEFAULT_MEMORY_LIMIT;
     this.processLimit = options.processLimit?.trim() || DEFAULT_PROCESS_LIMIT;

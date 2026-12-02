@@ -7,6 +7,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { PassThrough } from "node:stream";
+import { OFFICIAL_COMPUTER_IMAGE } from "@rakazo/core";
 import { deferred } from "@rakazo/core/test-async";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RunDocker } from "./docker-cli.js";
@@ -354,7 +355,7 @@ describe("NativeStackController", () => {
       API_PORT: "40001",
       SANDBOX_PROVIDER: "local-vm",
       LOCAL_VM_CLI: CLI,
-      LOCAL_VM_COMPUTER_IMAGE: "ghcr.io/elie222/rakazo/computer:v1.0.0",
+      LOCAL_VM_COMPUTER_IMAGE: `${OFFICIAL_COMPUTER_IMAGE}:v1.0.0`,
       OPENROUTER_API_KEY: "sk-or-test",
       WEB_ORIGIN: "http://127.0.0.1:5173",
       SANDBOX_HOST_URL: "http://127.0.0.1:47000",
@@ -375,7 +376,7 @@ describe("NativeStackController", () => {
       "pull",
       "--progress",
       "plain",
-      "ghcr.io/elie222/rakazo/computer:v1.0.0",
+      `${OFFICIAL_COMPUTER_IMAGE}:v1.0.0`,
     ]);
 
     // Running services keep the menu's off-switch available after a server switch.

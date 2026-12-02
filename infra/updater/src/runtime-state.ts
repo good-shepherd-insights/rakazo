@@ -6,18 +6,14 @@ import {
   imageRef,
   isGitCommit,
   isValidImageTag,
+  OFFICIAL_COMPUTER_IMAGE,
   PREVIOUS_IMAGE_TAG_ENV,
   selectLatestRelease,
 } from "@rakazo/core";
 import { bestEffort } from "@rakazo/logging";
 import type { UpdaterCommandRunner } from "./index.js";
 import type { UpdaterConfig } from "./updater-logic.js";
-import {
-  COMPUTER_IMAGE_ENV,
-  OFFICIAL_COMPUTER_IMAGE,
-  readEnvAssignment,
-  UpdateRefused,
-} from "./updater-logic.js";
+import { COMPUTER_IMAGE_ENV, readEnvAssignment, UpdateRefused } from "./updater-logic.js";
 
 export const COMPUTER_TAG_ENV = "RAKAZO_COMPUTER_IMAGE_TAG";
 export const PREVIOUS_COMPUTER_TAG_ENV = "RAKAZO_COMPUTER_IMAGE_TAG_PREVIOUS";

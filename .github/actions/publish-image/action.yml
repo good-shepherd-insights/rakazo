@@ -38,9 +38,9 @@ runs:
         DIGESTS_DIRECTORY: ${{ inputs.digests-directory }}
         TAGS: ${{ steps.meta.outputs.tags }}
       run: bash "$ACTION_PATH/publish.sh"
-    # The repository moved to an organization, but installs made before the move pull the images
-    # from the personal account's packages, which do not move with it. Every tag this run published
-    # is copied there too, under its own login so the primary one stays as it was.
+    # Installs that pull from another namespace (such as the account a repository moved from) keep
+    # receiving updates: every tag this run published is copied there too, under its own login so
+    # the primary one stays as it was.
     - name: Mirror the published tags
       if: inputs.mirror-image != ''
       shell: bash

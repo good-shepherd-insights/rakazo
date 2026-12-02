@@ -1,0 +1,28 @@
+name: List published images
+description: The images this repository publishes and the GHCR namespace they publish to.
+# images.json lists every image the server runs. The supervisor is not one: it runs from `app` on
+# the internal network, and only the updater image contains the Docker CLI. Images marked
+# `revision` declare GIT_SHA, so GET /health can report the exact source commit.
+outputs:
+  namespace:
+    description: ghcr.io/<owner>/<repo> for the repository running the workflow, lowercased.
+    value: ${{ steps.list.outputs.namespace }}
+  images:
+    description: JSON list of { name, dockerfile, context, revision }.
+    value: ${{ steps.list.outputs.images }}
+  names:
+    description: JSON list of image names.
+    value: ${{ steps.list.outputs.names }}
+runs:
+  using: composite
+  steps:
+    - id: list
+      shell: bash
+      env:
+        LIST: ${{ github.action_path }}/images.json
+      run: |
+        set -euo pipefail
+        # Image names must be lowercase; a repository's owner or name may not be.
+        echo "namespace=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+        echo "images=$(jq -c . "$LIST")" >> "$GITHUB_OUTPUT"
+        echo "names=$(jq -c 'map(.name)' "$LIST")" >> "$GITHUB_OUTPUT"

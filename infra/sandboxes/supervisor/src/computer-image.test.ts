@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { PassThrough, Readable } from "node:stream";
 import { setTimeout as delay } from "node:timers/promises";
+import { OFFICIAL_COMPUTER_IMAGE } from "@rakazo/core";
 import { getLogger } from "@rakazo/logging";
 import Docker from "dockerode";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -18,7 +19,7 @@ import { COMPUTER_IMAGE_CONTEXT_FILES } from "./computer-spec.js";
 
 const context = path.resolve(import.meta.dirname, "../../computer");
 const noContext = path.join(import.meta.dirname, "no-such-computer-context");
-const published = "ghcr.io/elie222/rakazo/computer:edge";
+const published = `${OFFICIAL_COMPUTER_IMAGE}:edge`;
 const local = "rakazo/computer:local";
 const image = { "container.image.name": published };
 const progressLine = '{"status":"Downloading"}\n';

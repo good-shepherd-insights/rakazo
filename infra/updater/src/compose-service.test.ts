@@ -2,7 +2,12 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { RECREATED_SERVICES } from "@rakazo/core";
+import {
+  OFFICIAL_COMPUTER_IMAGE,
+  OFFICIAL_SERVER_IMAGE,
+  publishedImage,
+  RECREATED_SERVICES,
+} from "@rakazo/core";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 
@@ -68,7 +73,7 @@ describe("the updater compose service", () => {
   it("is opt-in because it grants root-equivalent Docker access", () => {
     expect(updater.profiles).toEqual(["updater"]);
     expect(updater.environment?.RAKAZO_COMPUTER_IMAGE).toBe(
-      `\${RAKAZO_COMPUTER_IMAGE:-ghcr.io/elie222/rakazo/computer}`,
+      `\${RAKAZO_COMPUTER_IMAGE:-${OFFICIAL_COMPUTER_IMAGE}}`,
     );
     expect(updater.environment?.RAKAZO_AUTO_UPDATE_INTERVAL_HOURS).toBe(
       interpolated("RAKAZO_AUTO_UPDATE_INTERVAL_HOURS", "0"),
@@ -122,8 +127,8 @@ describe("the updater compose service", () => {
   });
 
   it("uses the official registry namespace and digest-pins third-party runtime images", () => {
-    expect(updater.image).toContain("ghcr.io/elie222/rakazo/updater");
-    expect(compose.services.api?.image).toContain("ghcr.io/elie222/rakazo/app");
+    expect(updater.image).toContain(publishedImage("updater"));
+    expect(compose.services.api?.image).toContain(OFFICIAL_SERVER_IMAGE);
     expect(compose.services.postgres?.image).toMatch(
       /^\$\{POSTGRES_IMAGE:-postgres:18@sha256:edb0c08dc33befd0262ab3b5cf1c4f3f8cfd8b09e88c05b45adee29d6761ddb6\}$/,
     );

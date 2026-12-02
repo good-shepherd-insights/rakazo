@@ -1,4 +1,5 @@
 import { generateKeyPairSync, randomBytes } from "node:crypto";
+import { OFFICIAL_COMPUTER_IMAGE } from "@rakazo/core";
 import { parse } from "shell-quote";
 import { describe, expect, it } from "vitest";
 import { ExeSdkClient, parseKey, userAgent } from "./exe-client.js";
@@ -155,7 +156,7 @@ describe("ExeSdkClient", () => {
     const created = await client.create(
       {
         name: "rakazo-box",
-        image: "ghcr.io/elie222/rakazo/computer:v1",
+        image: `${OFFICIAL_COMPUTER_IMAGE}:v1`,
         comment: "rakazo computer for bot bot-a",
         cpus: 4,
       },
@@ -167,7 +168,7 @@ describe("ExeSdkClient", () => {
     expect(argv).toEqual(
       expect.arrayContaining([
         "--name=rakazo-box",
-        "--image=ghcr.io/elie222/rakazo/computer:v1",
+        `--image=${OFFICIAL_COMPUTER_IMAGE}:v1`,
         "--sandbox",
         "--no-email",
         "--comment=rakazo computer for bot bot-a",

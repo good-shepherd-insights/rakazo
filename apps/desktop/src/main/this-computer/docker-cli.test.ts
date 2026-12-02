@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { OFFICIAL_COMPUTER_IMAGE } from "@rakazo/core";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   classifyDockerFailure,
@@ -223,7 +224,7 @@ describe("classifyDockerFailure", () => {
     ["Error response from daemon: manifest unknown", "image-not-found"],
     ["pull access denied for ghcr.io/x/y, repository does not exist", "image-not-found"],
     [
-      'Error response from daemon: failed to resolve reference "ghcr.io/elie222/rakazo/computer:v0.3.5": ghcr.io/elie222/rakazo/computer:v0.3.5: not found',
+      `Error response from daemon: failed to resolve reference "${OFFICIAL_COMPUTER_IMAGE}:v0.3.5": ${OFFICIAL_COMPUTER_IMAGE}:v0.3.5: not found`,
       "image-not-found",
     ],
     ["Get https://ghcr.io/v2/: dial tcp: lookup ghcr.io: no such host", "network"],

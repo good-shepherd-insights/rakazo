@@ -35,6 +35,7 @@ import {
   upsertEnvAssignments,
   validateUpdateRequest,
 } from "./compose-update.js";
+import { OFFICIAL_REPO_URL } from "./published-repo.js";
 
 const target = {
   composeFiles: ["/srv/rakazo/infra/compose/docker-compose.prod.yml"],
@@ -440,7 +441,7 @@ describe("update plans", () => {
     const steps = composeUpdatePlan({
       strategy: "build",
       target,
-      repoUrl: "https://github.com/someone/rakazo",
+      repoUrl: "https://github.com/example/rakazo",
       branch: "trunk",
       repointRemote: true,
     });
@@ -468,7 +469,7 @@ describe("update plans", () => {
   });
 
   it("keeps the repository URL in argv rather than in any compose input", () => {
-    const repoUrl = "https://github.com/someone/rakazo";
+    const repoUrl = "https://github.com/example/rakazo";
     const steps = composeUpdatePlan({
       strategy: "build",
       target,
@@ -637,10 +638,10 @@ describe("managed env assignments", () => {
 describe("sidecar boundary validation", () => {
   it("normalizes a request the API already validated", () => {
     expect(
-      validateUpdateRequest({ repoUrl: "https://github.com/elie222/rakazo.git", branch: " main " }),
+      validateUpdateRequest({ repoUrl: `${OFFICIAL_REPO_URL}.git`, branch: " main " }),
     ).toEqual({
       request: {
-        repoUrl: "https://github.com/elie222/rakazo.git",
+        repoUrl: `${OFFICIAL_REPO_URL}.git`,
         branch: "main",
         official: true,
       },
@@ -649,12 +650,12 @@ describe("sidecar boundary validation", () => {
 
   it("marks a fork as unofficial so the sidecar picks the build path", () => {
     const result = validateUpdateRequest({
-      repoUrl: "https://github.com/someone/rakazo",
+      repoUrl: "https://github.com/example/rakazo",
       branch: "main",
     });
     expect(result).toEqual({
       request: {
-        repoUrl: "https://github.com/someone/rakazo",
+        repoUrl: "https://github.com/example/rakazo",
         branch: "main",
         official: false,
       },

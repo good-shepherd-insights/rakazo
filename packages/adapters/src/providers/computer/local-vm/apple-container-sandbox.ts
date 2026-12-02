@@ -4,6 +4,7 @@ import type { Readable } from "node:stream";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { AdapterContext, ComputerRef } from "@rakazo/adapter-kit";
 import { SandboxUnavailableError } from "@rakazo/adapter-kit";
+import { DEFAULT_SANDBOX_COMPUTER_IMAGE } from "@rakazo/core";
 import { COMPUTER_CACHE_ENV } from "@rakazo/core/node/desktop-runtime";
 import { getLogger } from "@rakazo/logging";
 import type { RawExecEvent } from "../../../computers/sandbox/exec-computer.js";
@@ -18,7 +19,6 @@ import {
 } from "../../../computers/sandbox/image-computer-sandbox.js";
 import { sandboxNotFoundError } from "../../../computers/sandbox/sandbox-errors.js";
 
-const DEFAULT_COMPUTER_IMAGE = "ghcr.io/elie222/rakazo/computer:edge";
 const DEFAULT_CPUS = "2";
 const DEFAULT_MEMORY = "2g";
 const DEFAULT_READY_TIMEOUT_MS = 120_000;
@@ -94,7 +94,7 @@ export class AppleContainerSandboxProvider extends ImageComputerSandbox {
   constructor(options: AppleContainerSandboxOptions = {}) {
     super(KIND, "VM");
     this.cli = options.cli?.trim() || "container";
-    this.computerImage = options.computerImage?.trim() || DEFAULT_COMPUTER_IMAGE;
+    this.computerImage = options.computerImage?.trim() || DEFAULT_SANDBOX_COMPUTER_IMAGE;
     this.cpus = options.cpus?.trim() || DEFAULT_CPUS;
     this.memory = options.memory?.trim() || DEFAULT_MEMORY;
     this.readyTimeoutMs = options.readyTimeoutMs ?? DEFAULT_READY_TIMEOUT_MS;

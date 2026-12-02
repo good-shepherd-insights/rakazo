@@ -4,7 +4,7 @@ The Blueprint in [`render.yaml`](../../render.yaml) runs Rakazo on one Render we
 
 ## Deploy
 
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/elie222/rakazo)
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/good-shepherd-insights/rakazo)
 
 1. Open the Blueprint. Enter your email in `OWNER_EMAIL`.
 2. Wait for the first build and deploy to finish. Open the service's `onrender.com` address.
@@ -15,7 +15,7 @@ The service needs a paid instance type, because Render attaches disks only to pa
 
 ## How it runs
 
-- The service builds a thin image on top of the published `ghcr.io/elie222/rakazo/app` release named by `RAKAZO_IMAGE_TAG`. It starts with the same entrypoint as the [Railway template](../railway/README.md).
+- The service builds a thin image on top of the published `ghcr.io/good-shepherd-insights/rakazo/app` release named by `RAKAZO_IMAGE_TAG`. It starts with the same entrypoint as the [Railway template](../railway/README.md).
 - The initial ordinary account is created before the public web server starts. Public registration is closed on every start; this template is intended for a personal deployment.
 - Every install gets separate random authentication, encryption, screen and initial owner secrets. Keep `ENCRYPTION_KEY` stable across redeploys.
 - Postgres accepts connections only from Render's private network. Only the web port is published; the API binds to loopback.

@@ -17,17 +17,26 @@ RUN /tmp/apt-security.sh \
   && rm -rf /var/lib/apt/lists/*
 RUN npm install --global --ignore-scripts npm@11.21.2 && npm cache clean --force
 WORKDIR /app
+# Manifests land before the sources so editing a source file does not re-run the install, and the
+# store is a cache mount so a lockfile change reuses whatever was already downloaded.
 COPY pnpm-workspace.yaml pnpm-lock.yaml package.json .pnpmfile.cjs ./
 COPY patches patches
+COPY packages/contracts/package.json packages/contracts/
+COPY packages/core/package.json packages/core/
+COPY packages/ui-tokens/package.json packages/ui-tokens/
+COPY packages/logging/package.json packages/logging/
+COPY infra/updater/package.json infra/updater/
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store corepack enable \
+  && pnpm install --frozen-lockfile --prod --store-dir=/pnpm/store --filter "@rakazo/updater..."
 COPY packages/contracts packages/contracts
 COPY packages/core packages/core
 COPY packages/ui-tokens packages/ui-tokens
 COPY packages/logging packages/logging
 COPY infra/updater infra/updater
-RUN corepack enable && pnpm install --frozen-lockfile --prod --filter "@rakazo/updater..."
 RUN /tmp/apt-security.sh --check && rm -f /tmp/apt-security.sh
 WORKDIR /app/infra/updater
 ARG GIT_SHA
 ENV GIT_SHA=$GIT_SHA
+EXPOSE 7092
 # Keep Node as the container process so SIGTERM reaches the graceful shutdown handler.
 CMD ["node", "--import", "tsx", "src/index.ts"]

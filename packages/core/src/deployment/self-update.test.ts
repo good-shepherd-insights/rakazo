@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { OFFICIAL_REPO_URL, PUBLISHED_REPO } from "./published-repo.js";
 import {
   detectRestartSupervisor,
   isOfficialRepoUrl,
   normalizeRepoUrl,
   normalizeUpdateBranch,
-  OFFICIAL_REPO_URL,
   parseGitStatusPorcelain,
   RESTART_SUPERVISOR_ENV,
   repoIdentity,
@@ -13,11 +13,9 @@ import {
 
 describe("normalizeRepoUrl", () => {
   it("accepts the official repository and https forks", () => {
-    expect(normalizeRepoUrl(OFFICIAL_REPO_URL)).toEqual({
-      url: "https://github.com/elie222/rakazo",
-    });
-    expect(normalizeRepoUrl("  https://github.com/me/rakazo.git/  ")).toEqual({
-      url: "https://github.com/me/rakazo.git",
+    expect(normalizeRepoUrl(OFFICIAL_REPO_URL)).toEqual({ url: OFFICIAL_REPO_URL });
+    expect(normalizeRepoUrl("  https://github.com/example/rakazo.git/  ")).toEqual({
+      url: "https://github.com/example/rakazo.git",
     });
     expect(normalizeRepoUrl("https://git.example.com:8443/team/rakazo.git")).toEqual({
       url: "https://git.example.com:8443/team/rakazo.git",
@@ -25,11 +23,11 @@ describe("normalizeRepoUrl", () => {
   });
 
   it("accepts ssh remotes in both spellings", () => {
-    expect(normalizeRepoUrl("git@github.com:me/rakazo.git")).toEqual({
-      url: "git@github.com:me/rakazo.git",
+    expect(normalizeRepoUrl("git@github.com:example/rakazo.git")).toEqual({
+      url: "git@github.com:example/rakazo.git",
     });
-    expect(normalizeRepoUrl("ssh://git@github.com/me/rakazo.git")).toEqual({
-      url: "ssh://git@github.com/me/rakazo.git",
+    expect(normalizeRepoUrl("ssh://git@github.com/example/rakazo.git")).toEqual({
+      url: "ssh://git@github.com/example/rakazo.git",
     });
   });
 
@@ -37,49 +35,53 @@ describe("normalizeRepoUrl", () => {
     for (const input of [
       "",
       "   ",
-      "http://github.com/me/rakazo",
-      "git://github.com/me/rakazo",
+      "http://github.com/example/rakazo",
+      "git://github.com/example/rakazo",
       "file:///etc/passwd",
       "/srv/rakazo",
       "https://github.com",
       "https://github.com/onlyone",
       "https://github.com/me/../../etc",
-      "https://user:secret@github.com/me/rakazo",
-      "https://token@github.com/me/rakazo",
-      "ssh://bad%0auser@github.com/me/rakazo",
-      "https://github.com/me/rakazo?x=1",
-      "https://github.com/me/rakazo#frag",
+      "https://user:secret@github.com/example/rakazo",
+      "https://token@github.com/example/rakazo",
+      "ssh://bad%0auser@github.com/example/rakazo",
+      "https://github.com/example/rakazo?x=1",
+      "https://github.com/example/rakazo#frag",
       "https://github.com/me/rak azo",
       "--upload-pack=touch /tmp/pwned",
       "-o ProxyCommand=id",
-      `https://github.com/me/rakazo${"x".repeat(400)}`,
+      `https://github.com/example/rakazo${"x".repeat(400)}`,
     ]) {
       expect(normalizeRepoUrl(input), input).toHaveProperty("error");
     }
   });
 
   it("rejects an embedded newline that could smuggle a second argument", () => {
-    expect(normalizeRepoUrl("https://github.com/me/rakazo\n--exec=id")).toHaveProperty("error");
+    expect(normalizeRepoUrl("https://github.com/example/rakazo\n--exec=id")).toHaveProperty(
+      "error",
+    );
   });
 });
 
 describe("repoIdentity", () => {
   it("treats every spelling of the same remote as one repository", () => {
-    const identity = "github.com/elie222/rakazo";
-    expect(repoIdentity("https://github.com/elie222/rakazo")).toBe(identity);
-    expect(repoIdentity("https://github.com/elie222/rakazo.git")).toBe(identity);
-    expect(repoIdentity("git@github.com:elie222/rakazo.git")).toBe(identity);
-    expect(repoIdentity("ssh://git@github.com/Elie222/Rakazo")).toBe(identity);
+    const identity = "github.com/example/rakazo";
+    expect(repoIdentity("https://github.com/example/rakazo")).toBe(identity);
+    expect(repoIdentity("https://github.com/example/rakazo.git")).toBe(identity);
+    expect(repoIdentity("git@github.com:example/rakazo.git")).toBe(identity);
+    expect(repoIdentity("ssh://git@github.com/Example/Rakazo")).toBe(identity);
     expect(repoIdentity("not a url")).toBeNull();
   });
 
-  it("only calls the real upstream official", () => {
-    expect(isOfficialRepoUrl("git@github.com:elie222/rakazo.git")).toBe(true);
-    expect(isOfficialRepoUrl("https://github.com/rakazobot/rakazo.git")).toBe(true);
-    expect(isOfficialRepoUrl("git@github.com:rakazobot/rakazo.git")).toBe(true);
-    expect(isOfficialRepoUrl("https://github.com/attacker/rakazo")).toBe(false);
-    expect(isOfficialRepoUrl("https://github.com/rakazobot/rakazo-fork")).toBe(false);
-    expect(isOfficialRepoUrl("https://githubb.com/elie222/rakazo")).toBe(false);
+  it("only calls the published repository official, in any spelling", () => {
+    const [owner, name] = PUBLISHED_REPO.split("/");
+    expect(isOfficialRepoUrl(`${OFFICIAL_REPO_URL}.git`)).toBe(true);
+    expect(isOfficialRepoUrl(`git@github.com:${owner}/${name}.git`)).toBe(true);
+    expect(isOfficialRepoUrl(`ssh://git@github.com/${owner?.toUpperCase()}/${name}`)).toBe(true);
+    // Another owner's copy builds from source: this repository's packages never held its images.
+    expect(isOfficialRepoUrl(`https://github.com/attacker/${name}`)).toBe(false);
+    expect(isOfficialRepoUrl(`${OFFICIAL_REPO_URL}-fork`)).toBe(false);
+    expect(isOfficialRepoUrl(`https://githubb.com/${PUBLISHED_REPO}`)).toBe(false);
   });
 });
 

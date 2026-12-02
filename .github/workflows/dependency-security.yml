@@ -71,7 +71,15 @@ jobs:
     timeout-minutes: 5
     outputs:
       tags: ${{ steps.tags.outputs.tags }}
+      namespace: ${{ steps.images.outputs.namespace }}
+      images: ${{ steps.images.outputs.names }}
     steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/actions/list-images
+      - id: images
+        uses: ./.github/actions/list-images
       - name: Select main and latest published version release
         id: tags
         env:
@@ -95,13 +103,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [app, computer, updater]
+        image: ${{ fromJSON(needs.image-tags.outputs.images) }}
         arch: [amd64, arm64]
         tag: ${{ fromJSON(needs.image-tags.outputs.tags) }}
     steps:
-      - id: repo
-        # Image names must be lowercase; a repository's owner or name may not be.
-        run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
@@ -113,7 +118,7 @@ jobs:
       - uses: ./.github/actions/setup-trivy
       - name: Scan published image
         env:
-          IMAGE_REF: ${{ steps.repo.outputs.image }}/${{ matrix.image }}:${{ matrix.tag }}
+          IMAGE_REF: ${{ needs.image-tags.outputs.namespace }}/${{ matrix.image }}:${{ matrix.tag }}
           IMAGE_PLATFORM: linux/${{ matrix.arch }}
         run: |
           trivy image --image-src remote --platform "$IMAGE_PLATFORM" --scanners vuln --format json --output image-vulnerabilities.json "$IMAGE_REF"

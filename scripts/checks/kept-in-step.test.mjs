@@ -57,20 +57,17 @@ test("the updater's default project name is the one production Compose pins", ()
   );
 });
 
-test("Kubernetes computers use the published Compose image repository", () => {
-  const [image] = capture(
-    "infra/compose/docker-compose.images.yml",
-    /^ {4}image: (\$\{RAKAZO_COMPUTER_IMAGE:-[^}]+\}:\$\{RAKAZO_COMPUTER_IMAGE_TAG:-[^}]+\})$/m,
-  )
-    .match(/:-([^}]+)\}:\$\{RAKAZO_COMPUTER_IMAGE_TAG:-([^}]+)\}/)
-    .slice(1);
-  assert.equal(
-    // Source/main deployments retain their development channel; published installs use stable.
-    capture(
-      "packages/adapters/src/providers/computer/kubernetes/kubernetes-sandbox.ts",
-      /DEFAULT_COMPUTER_IMAGE = "([^"]+)";/,
-    ).split(":")[0],
-    image,
+test("core names the images CI publishes", () => {
+  const core = capture(
+    "packages/core/src/deployment/published-repo.ts",
+    /export const PUBLISHED_IMAGES = \[([^\]]*)\] as const;/,
+  );
+  const published = JSON.parse(
+    readFileSync(path.join(root, ".github/actions/list-images/images.json"), "utf8"),
+  );
+  assert.deepEqual(
+    [...core.matchAll(/"([^"]+)"/g)].map(([, name]) => name),
+    published.map((image) => image.name),
   );
 });
 
