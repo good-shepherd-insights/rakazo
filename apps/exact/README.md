@@ -21,11 +21,11 @@ an archived chat is restored or deleted from the list. A transcript draws what
 chats hold besides text: questions and approvals with their choices, requests for a code, a key,
 a login, a card or an address typed into the card, a tool's questions, the tools a bot used, a failed
 run with its retry, pictures and files (and attaching them from the composer), each bot's name in a
-group, and Markdown tables. Settings (account, appearance, approvals, skills, memory, Space, server) open in the
+group, and Markdown tables. Settings (account, appearance, approvals, vault, skills, memory, Space, server) open in the
 Mac's Settings window, a sheet on a phone and a dialog on the web. Skills lists your own and the built-in skills, and creates, edits, shares with
 the organization and deletes them. Memory lists the notes the Space's bots share, each edited (a note
 changed meanwhile asks whether to save this edit or take the latest) or deleted. Approvals sets how much bots ask
-before acting, the rules that allow, ask about or block a tool, and the spending limit. A chat's title opens its bot's
+before acting, the rules that allow, ask about or block a tool, and the spending limit. Vault lists the logins, cards, contacts, API keys and variables bots can use, by kind and by search: each opens with its protected values shown after the person confirms it's them, its recent uses, Edit, which bots may use it, and Remove, and a password manager's CSV export is imported. A chat's title opens its bot's
 settings: name and email address, model and thinking, its switches (notifications, own computer,
 read aloud and its voice, check-ins, other bots), instructions and their history, how other bots
 see it, its open work (added, completed, reopened) and its memory notes, export, clear conversation, archive and delete. A group chat's title opens its settings: rename it, change its members, or delete it. A bot's routines are listed beside its chat, where
@@ -66,7 +66,7 @@ schedules and other triggers, model and thinking, Run now, Make a copy and its r
 
 ## Shared code
 
-The app shares server address validation, a bot's email address names, which memory notes are empty or deletable, a group's member limits and default name, and types from `@rakazo/contracts` and sixteen entries of
+The app shares server address validation, a bot's email address names, which memory notes are empty or deletable, a group's member limits and default name, and types from `@rakazo/contracts` and seventeen entries of
 `@rakazo/core`, so it behaves as the other clients do: `live-thread` folds thread events, `thread-cards` reads questions (and what answers them), tool work,
 files and failed runs, what a message offers (copy, reply, reactions), who a reply names, a chat's preview line and the bots a message names, `avatar-art` draws bot avatars, group avatars and chat colours,
 `app-catalog` orders the app catalog and tells what is connected, `routine-presets` holds the
@@ -76,8 +76,10 @@ chats and sections, `chat-snooze` says when a snoozed chat wakes and offers the 
 `model-providers` tells what models a bot can switch to and how a picker groups them, `action-approval`
 names approval rules and what each can switch to, `spending` reads and shows a spending limit, and
 `organizations` says who may manage, delete or share with an organization and who an address typed into a
-Space's invite belongs to, `bot-templates` names the apps a template works with, and
-`open-work-list` says which of a bot's open work its settings show.
+Space's invite belongs to, `bot-templates` names the apps a template works with,
+`open-work-list` says which of a bot's open work its settings show, and `vault` with the contracts'
+`vault-items`, `vault-import` and `bot-secrets` tells which bots may use a vault item, what a save
+sends and what an import adds.
 
 Exact reads a package's types only from `.d.ts` files, and those packages export source.
 `bun run shared` compiles what the app uses into `shared/`. Run it after changing either package.

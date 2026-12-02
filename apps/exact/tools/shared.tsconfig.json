@@ -28,6 +28,7 @@
     "../../../packages/core/src/primitives/search.ts",
     "../../../packages/core/src/bots/bot-templates.ts",
     "../../../packages/core/src/bots/open-work-list.ts",
+    "../../../packages/core/src/integrations/vault.ts",
     "../../../packages/contracts/src/index.ts"
   ]
 }

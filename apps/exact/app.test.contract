@@ -2858,3 +2858,157 @@ test "a bot's settings list its memory notes once it has learned something, and 
   clock settle
   expect text "note-content" == "Prefer journals"
   expect tree has "note-delete"
+test "the Vault lists items by kind, shows a login's password once the person confirms it's them, and hides it again" on web, macos
+  answer fetch "https://rakazo.test/rpc/vault/list" with 200 {"json": [{"name": "example", "origin": "https://example.test", "auth": {"type": "login"}, "title": "example.test", "note": "", "preview": {"username": "ada"}, "policy": "ask", "allBots": true, "botIds": [], "createdAt": "2026-01-01T08:00:00.000Z", "updatedAt": "2026-01-01T08:00:00.000Z"}, {"name": "travel_card", "origin": "", "auth": {"type": "card"}, "title": "Travel card", "note": "", "preview": {"card": {"brand": "Visa", "last4": "4242", "expMonth": 4, "expYear": 2030}}, "policy": "allow", "allBots": true, "botIds": [], "createdAt": "2026-01-01T08:00:00.000Z", "updatedAt": "2026-01-01T08:00:00.000Z"}]}
+  answer fetch "https://rakazo.test/rpc/spaceSettings/overrides" with 200 {"json": []}
+  answer fetch "https://rakazo.test/rpc/bots/emailAddresses" with 200 {"json": {"addresses": [{"botId": "b1", "botName": "Research", "address": "research@mail.rakazo.test"}]}}
+  answer fetch "https://rakazo.test/rpc/vault/activity" with 200 {"json": [{"at": "2026-01-01T08:30:00.000Z", "botName": "Research", "site": "https://example.test", "chat": null}]}
+  answer fetch "https://rakazo.test/rpc/vault/reveal" with 403 {"json": {"message": "Confirm it's you", "code": "IDENTITY_CONFIRMATION_REQUIRED"}}
+  type "server" "rakazo.test"
+  type "email" "ada@rakazo.test"
+  type "password" "correct-password"
+  tap "sign-in-submit"
+  clock data
+  type "home" "/settings/vault"
+  clock data
+  clock settle
+  expect text "settings-title" == "Vault"
+  expect tree has "vault-item-example"
+  expect tree has "vault-email-b1"
+  tap "vault-filter-card"
+  expect tree missing "vault-item-example"
+  tap "vault-filter-all"
+  tap "vault-item-example"
+  clock data
+  expect text "vault-value-username" == "ada"
+  expect text "vault-value-password" == "••••••••"
+  expect text "vault-value-bots" == "Ask first"
+  expect tree has "vault-item-uses"
+  tap "vault-show-password"
+  clock data
+  expect tree has "vault-confirm"
+  answer fetch "https://rakazo.test/api/auth/confirm-identity" with 200 {"status": true}
+  answer fetch "https://rakazo.test/rpc/vault/reveal" with 200 {"json": {"fields": [{"label": "Username", "value": "ada", "hidden": false}, {"label": "Password", "value": "fake-password-1", "hidden": true}]}}
+  type "vault-confirm-password" "correct-password"
+  tap "vault-confirm-submit"
+  clock data
+  expect text "vault-value-field-1" == "fake-password-1"
+  expect tree missing "vault-confirm"
+  clock +30000
+  clock settle
+  expect text "vault-value-password" == "••••••••"
+  tap "vault-show-password"
+  clock data
+  expect text "vault-value-field-1" == "fake-password-1"
+  tap "vault-item-back"
+  clock settle
+  tap "vault-item-example"
+  clock data
+  expect text "vault-value-password" == "••••••••"
+
+test "a new API key and a new variable are saved from the Vault, and a refused name says why" on web, macos
+  answer fetch "https://rakazo.test/rpc/vault/list" with 200 {"json": []}
+  answer fetch "https://rakazo.test/rpc/spaceSettings/overrides" with 200 {"json": []}
+  answer fetch "https://rakazo.test/rpc/bots/emailAddresses" with 200 {"json": {"addresses": []}}
+  answer fetch "https://rakazo.test/rpc/bots/list" with 200 {"json": [{"id": "b1", "name": "Research", "color": "#3EC5A8", "archivedAt": null}]}
+  answer fetch "https://rakazo.test/rpc/vault/activity" with 200 {"json": []}
+  type "server" "rakazo.test"
+  type "email" "ada@rakazo.test"
+  type "password" "correct-password"
+  tap "sign-in-submit"
+  clock data
+  type "home" "/settings/vault"
+  clock data
+  clock settle
+  expect tree has "vault-empty"
+  tap "vault-new"
+  tap "vault-new-variable"
+  clock data
+  expect text "vault-editor-title" == "New variable"
+  type "vault-variable" "home"
+  type "vault-value" "fake-value"
+  tap "vault-save"
+  clock data
+  expect text "vault-save-error" == "$HOME is reserved. Choose another name."
+  tap "vault-editor-back"
+  tap "vault-new"
+  tap "vault-new-api_key"
+  clock data
+  expect tree has "vault-access"
+  expect tree missing "vault-policy-ask"
+  tap "vault-api-type-header"
+  type "vault-origin" "https://api.example.test"
+  type "vault-header-name" "X-Api-Key"
+  type "vault-value" "fake-key"
+  tap "vault-bots-chosen"
+  tap "vault-bot-b1"
+  answer fetch "https://rakazo.test/rpc/vault/put" with 200 {"json": {"name": "api_example", "origin": "https://api.example.test", "auth": {"type": "header", "name": "X-Api-Key"}, "title": "api.example.test", "note": "", "policy": "allow", "allBots": false, "botIds": ["b1"], "createdAt": "2026-01-01T08:00:00.000Z", "updatedAt": "2026-01-01T08:00:00.000Z"}}
+  answer fetch "https://rakazo.test/rpc/vault/list" with 200 {"json": [{"name": "api_example", "origin": "https://api.example.test", "auth": {"type": "header", "name": "X-Api-Key"}, "title": "api.example.test", "note": "", "policy": "allow", "allBots": false, "botIds": ["b1"], "createdAt": "2026-01-01T08:00:00.000Z", "updatedAt": "2026-01-01T08:00:00.000Z"}]}
+  tap "vault-save"
+  clock data
+  clock settle
+  expect text "vault-item-title" == "api.example.test"
+  expect text "vault-value-type" == "Header X-Api-Key"
+  expect text "vault-value-bots" == "Chosen bots"
+
+test "editing a Vault login starts from its revealed fields, and a removed item leaves the list" on web, macos
+  answer fetch "https://rakazo.test/rpc/vault/list" with 200 {"json": [{"name": "example", "origin": "https://example.test", "auth": {"type": "login"}, "title": "example.test", "note": "", "preview": {"username": "ada"}, "policy": "allow", "allBots": true, "botIds": [], "createdAt": "2026-01-01T08:00:00.000Z", "updatedAt": "2026-01-01T08:00:00.000Z"}]}
+  answer fetch "https://rakazo.test/rpc/spaceSettings/overrides" with 200 {"json": ["credentials"]}
+  answer fetch "https://rakazo.test/rpc/bots/emailAddresses" with 200 {"json": {"addresses": []}}
+  answer fetch "https://rakazo.test/rpc/bots/list" with 200 {"json": [{"id": "b1", "name": "Research", "color": "#3EC5A8", "archivedAt": null}]}
+  answer fetch "https://rakazo.test/rpc/vault/activity" with 200 {"json": []}
+  answer fetch "https://rakazo.test/rpc/vault/reveal" with 200 {"json": {"fields": [{"label": "Username", "value": "ada", "hidden": false}, {"label": "Password", "value": "fake-password-1", "hidden": true}]}}
+  type "server" "rakazo.test"
+  type "email" "ada@rakazo.test"
+  type "password" "correct-password"
+  tap "sign-in-submit"
+  clock data
+  type "home" "/settings/vault"
+  clock data
+  clock settle
+  expect tree has "vault-own-space"
+  tap "vault-item-example"
+  clock data
+  expect text "vault-value-bots" == "This Space keeps its own vault, so its bots can't use account items."
+  tap "vault-item-edit"
+  clock data
+  clock settle
+  expect text "vault-editor-title" == "example.test"
+  tap "vault-field-hidden-1"
+  expect text "vault-field-value-1" == "fake-password-1"
+  expect text "vault-access-note" == "This Space keeps its own vault, so its bots can't use account items."
+  expect tree missing "vault-bots"
+  tap "vault-editor-back"
+  clock settle
+  tap "vault-item-remove"
+  clock settle
+  answer fetch "https://rakazo.test/rpc/vault/remove" with 200 {"json": {"ok": true, "removed": true}}
+  answer fetch "https://rakazo.test/rpc/vault/list" with 200 {"json": []}
+  tap "vault-remove-confirm"
+  clock data
+  clock settle
+  expect tree has "vault-empty"
+
+test "a CSV export is reviewed on this device, then imported into the Vault" on web
+  answer fetch "https://rakazo.test/rpc/vault/list" with 200 {"json": []}
+  answer fetch "https://rakazo.test/rpc/spaceSettings/overrides" with 200 {"json": []}
+  answer fetch "https://rakazo.test/rpc/bots/emailAddresses" with 200 {"json": {"addresses": []}}
+  type "server" "rakazo.test"
+  type "email" "ada@rakazo.test"
+  type "password" "correct-password"
+  tap "sign-in-submit"
+  clock data
+  type "home" "/settings/vault"
+  clock data
+  clock settle
+  tap "vault-new"
+  tap "vault-import"
+  pick "vault-import-file" "fixtures/logins.csv"
+  clock data
+  expect text "vault-import-count-toAdd" == "2"
+  expect tree has "vault-import-notHttps"
+  answer fetch "https://rakazo.test/rpc/vault/import" with 200 {"json": {"added": 2, "skipped": {"notHttps": 0, "noPassword": 0, "duplicate": 0, "invalid": 0, "limit": 0}, "notSaved": []}}
+  tap "vault-import-submit"
+  clock data
+  expect tree has "vault-import-added"
+  expect tree has "vault-import-delete"

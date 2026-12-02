@@ -11,8 +11,10 @@ use sheetSide from "../ui/sheet.contract"
 use ApprovalsPane from "./approvals.contract"
 use SkillsPane from "../knowledge/skills.contract"
 use MemoryPane from "../knowledge/memory.contract"
+use VaultPane from "../vault/vault.contract"
+use VaultIcon from "../ui/icons.contract"
 
-fn panes(): Pane[] = [Pane(id="account", title="Account", symbol="symbol:person"), Pane(id="appearance", title="Appearance", symbol="symbol:moon"), Pane(id="approvals", title="Approvals", symbol="symbol:lock"), Pane(id="skills", title="Skills", symbol="symbol:book"), Pane(id="memory", title="Memory", symbol="symbol:bookmark"), Pane(id="spaces", title="Spaces", symbol="symbol:layers"), Pane(id="organization", title="Organization", symbol="symbol:people"), Pane(id="server", title="Server", symbol="symbol:globe")]
+fn panes(): Pane[] = [Pane(id="account", title="Account", symbol="symbol:person"), Pane(id="appearance", title="Appearance", symbol="symbol:moon"), Pane(id="approvals", title="Approvals", symbol="symbol:lock"), Pane(id="vault", title="Vault", symbol=""), Pane(id="skills", title="Skills", symbol="symbol:book"), Pane(id="memory", title="Memory", symbol="symbol:bookmark"), Pane(id="spaces", title="Spaces", symbol="symbol:layers"), Pane(id="organization", title="Organization", symbol="symbol:people"), Pane(id="server", title="Server", symbol="symbol:globe")]
 
 fn paneTitle(id: string): string = match first(panes().filter(p => p.id == id)) { case some(p) => p.title, case none => "Settings" }
 
@@ -100,7 +102,10 @@ component SettingsScreen
                   :active
                     background-color="secondary"
                   row width=24 justify-content="center" flex-shrink=0
-                    image p.symbol color="muted-foreground" aria-hidden="true"
+                    if p.symbol == ""
+                      VaultIcon(size=17, ink="muted-foreground")
+                    else
+                      image p.symbol color="muted-foreground" aria-hidden="true"
                   text p.title flex=1
                   image "symbol:forward-chevron" color="faint-foreground" font="-exact-footnote" aria-hidden="true"
     else
@@ -142,7 +147,10 @@ component SectionList
           :hover
             background-color="secondary"
           row width=20 justify-content="center" flex-shrink=0
-            image p.symbol aria-hidden="true"
+            if p.symbol == ""
+              VaultIcon(size=16, ink=(p.id == shown ? "foreground" : "muted-foreground"))
+            else
+              image p.symbol aria-hidden="true"
           text p.title font-weight=(p.id == shown ? 500 : 400)
 
 component PaneBody
@@ -170,6 +178,8 @@ component PaneBody
       MemoryPane(inset=inset, spaceId=spaceId)
     else if pane == "spaces"
       SpacesPane(inset=inset, spaces=spaces)
+    else if pane == "vault"
+      VaultPane(inset=inset)
     else if pane == "space"
       SpacePane(inset=inset, spaceId=(subject == "" ? spaceId : subject), shownSpaceId=spaceId, lone=(spaces.length == 1), nameChanged=renamed,
         moved=moved, revision=revision)
