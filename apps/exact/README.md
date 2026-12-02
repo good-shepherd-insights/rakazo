@@ -21,8 +21,10 @@ an archived chat is restored or deleted from the list. A transcript draws what
 chats hold besides text: questions and approvals with their choices, requests for a code, a key,
 a login, a card or an address typed into the card, a tool's questions, the tools a bot used, a failed
 run with its retry, pictures and files (and attaching them from the composer), each bot's name in a
-group, and Markdown tables. Settings (account, appearance, approvals, Space, server) open in the
-Mac's Settings window, a sheet on a phone and a dialog on the web. Approvals sets how much bots ask
+group, and Markdown tables. Settings (account, general, approvals, Space, AI data sharing, Labs, server) open in the
+Mac's Settings window, a sheet on a phone and a dialog on the web. Account changes the name and
+password, renames or deletes the account's passkeys, removes trusted sites and deletes the account.
+General sets the appearance, bot style, language, timezone and the account's chat preferences. Approvals sets how much bots ask
 before acting, the rules that allow, ask about or block a tool, and the spending limit. A chat's title opens its bot's
 settings: name and email address, model and thinking, its switches (notifications, own computer,
 read aloud and its voice, check-ins, other bots), instructions and their history, how other bots
@@ -64,13 +66,13 @@ schedules and other triggers, model and thinking, Run now, Make a copy and its r
 
 ## Shared code
 
-The app shares server address validation, a bot's email address names, a group's member limits and default name, and types from `@rakazo/contracts` and thirteen entries of
+The app shares server address validation, a bot's email address names, a group's member limits and default name, the Labs features, and types from `@rakazo/contracts` and sixteen entries of
 `@rakazo/core`, so it behaves as the other clients do: `live-thread` folds thread events, `thread-cards` reads questions (and what answers them), tool work,
 files and failed runs, what a message offers (copy, reply, reactions), who a reply names, a chat's preview line and the bots a message names, `avatar-art` draws bot avatars, group avatars and chat colours,
 `app-catalog` orders the app catalog and tells what is connected, `routine-presets` holds the
 routine schedule presets, drafts, copies and run history the web's editor uses, `search` keys, dedupes and previews the Space search's results, `bot-sections` groups the chat list into pinned
 chats and sections, `chat-snooze` says when a snoozed chat wakes and offers the snooze presets,
-`signup-policy` tells a sign-up that waits for its email to be confirmed, and `bot-model` with
+`signup-policy` tells a sign-up that waits for its email to be confirmed, `ui-locale` names the app languages, `device-timezone` compares timezones, `password-policy` holds the password length limits, and `bot-model` with
 `model-providers` tells what models a bot can switch to and how a picker groups them, `action-approval`
 names approval rules and what each can switch to, `spending` reads and shows a spending limit, and
 `organizations` says who may manage or delete an organization and who an address typed into a
@@ -157,6 +159,6 @@ The Exact alpha builds with its own toolchain and is outside Rakazo's production
 
 ## Not here yet
 
-Voice and calls, meetings, pages, push notifications, passkeys and single sign-on, billing,
+Voice and calls, meetings, pages, push notifications, signing in or adding a passkey, single sign-on, billing,
 translations, Android and Windows. In a transcript: the richer cards (charts, apps, helpers) are not drawn. A file to send is at most
 2.9 MB, since it travels inside one request and a native request holds 4 MiB.

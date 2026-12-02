@@ -26,6 +26,10 @@
     "../../../packages/core/src/runs/action-approval.ts",
     "../../../packages/core/src/billing/spending.ts",
     "../../../packages/core/src/primitives/search.ts",
+    "../../../packages/core/src/locale/ui-locale.ts",
+    "../../../packages/core/src/locale/device-timezone.ts",
+    "../../../packages/core/src/account/password-policy.ts",
+    "../../../packages/contracts/src/labs.ts",
     "../../../packages/contracts/src/index.ts"
   ]
 }

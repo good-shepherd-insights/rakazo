@@ -16,6 +16,10 @@
 //   action-approval.js the approval rule labels, choices and effects of `@rakazo/core`, with action-approval.d.ts
 //   spending.js      how `@rakazo/core` reads and shows a spending limit's amount, with spending.d.ts
 //   search.js        how `@rakazo/core` keys, dedupes and previews Space search results, with search.d.ts
+//   ui-locale.js     the app languages `@rakazo/core` names for language pickers, with ui-locale.d.ts
+//   device-timezone.js how `@rakazo/core` reads and compares the device's timezone, with device-timezone.d.ts
+//   password-policy.js the password length limits of `@rakazo/core`, with password-policy.d.ts
+//   labs.js          the Labs features an account opts into, from `@rakazo/contracts`
 //   network-host.js  the server address validation from `@rakazo/contracts`
 //   groups.js        a group's member limits and default name from `@rakazo/contracts`
 //   bot-email.js     how `@rakazo/contracts` suggests and checks a bot's email address name
@@ -51,6 +55,10 @@ const CODE = {
   "action-approval": "core/src/runs/action-approval",
   spending: "core/src/billing/spending",
   search: "core/src/primitives/search",
+  "ui-locale": "core/src/locale/ui-locale",
+  "device-timezone": "core/src/locale/device-timezone",
+  "password-policy": "core/src/account/password-policy",
+  labs: "contracts/src/labs",
 };
 const ENTRIES = { ...TYPES_ONLY, ...CODE };
 

@@ -7,6 +7,7 @@
 export const iconRoles = {
   add: { lucide: "plus", sf: "plus", exact: "add" },
   advanced: { lucide: "sliders-horizontal", sf: "slider.horizontal.3", exact: "adjust" },
+  aiDataSharing: { lucide: "shield", sf: "hand.raised", exact: "info" },
   alert: { lucide: "circle-alert", sf: "exclamationmark.circle", exact: "alert" },
   approvals: { lucide: "shield-check", sf: "checkmark.shield", exact: "lock" },
   appearance: { lucide: "moon", sf: "moon", exact: "moon" },
@@ -19,10 +20,12 @@ export const iconRoles = {
   copy: { lucide: "copy", sf: "doc.on.doc", exact: "copy" },
   document: { lucide: "file-text", sf: "doc", exact: "document" },
   download: { lucide: "download", sf: "arrow.down.to.line", exact: "download" },
+  edit: { lucide: "pencil", sf: "pencil", exact: "pencil" },
   email: { lucide: "mail", sf: "envelope", exact: "mail" },
   forward: { lucide: "chevron-right", sf: "chevron.right", exact: "forward-chevron" },
   git: { lucide: "git-branch", sf: "arrow.triangle.branch", exact: "link" },
   history: { lucide: "history", sf: "clock.arrow.circlepath", exact: "history" },
+  labs: { lucide: "flask-conical", sf: "flask", exact: "package" },
   message: { lucide: "message-square", sf: "message", exact: "messages" },
   /** No Exact symbol draws a building, so Exact shows its people. */
   organization: { lucide: "building-2", sf: "building.2", exact: "people" },
@@ -42,6 +45,7 @@ export const iconRoles = {
   search: { lucide: "search", sf: "magnifyingglass", exact: "search" },
   send: { lucide: "arrow-up", sf: "arrow.up", exact: "send" },
   server: { lucide: "globe", sf: "globe", exact: "globe" },
+  settings: { lucide: "settings", sf: "gearshape", exact: "settings" },
   share: { lucide: "share", sf: "square.and.arrow.up", exact: "share" },
   spaces: { lucide: "layers", sf: "square.3.layers.3d", exact: "layers" },
   sparkles: { lucide: "sparkles", sf: "sparkles", exact: "sparkles" },
