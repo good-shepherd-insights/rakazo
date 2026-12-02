@@ -21,7 +21,7 @@ an archived chat is restored or deleted from the list. A transcript draws what
 chats hold besides text: questions and approvals with their choices, requests for a code, a key,
 a login, a card or an address typed into the card, a tool's questions, the tools a bot used, a failed
 run with its retry, pictures and files (and attaching them from the composer), each bot's name in a
-group, and Markdown tables. Settings (account, general, approvals, Space, AI data sharing, Labs, server) open in the
+group, and Markdown tables. Settings (account, general, approvals, Spaces, organization, AI data sharing, Labs, server) open in the
 Mac's Settings window, a sheet on a phone and a dialog on the web. Account changes the name and
 password, renames or deletes the account's passkeys, removes trusted sites and deletes the account.
 General sets the appearance, bot style, language, timezone and the account's chat preferences. Approvals sets how much bots ask
