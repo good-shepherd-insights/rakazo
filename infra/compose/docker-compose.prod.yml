@@ -52,6 +52,7 @@ x-app-environment: &app-environment # Runtime
   AUTH_RATE_LIMIT_ENABLED:
   USER_DEVICES_ENABLED:
   RAKAZO_MESSAGE_USER_MAX_CHARS:
+  RAKAZO_BOT_MEMORY_MAX_KB:
   TEACH_RECORDING_TTL_MS:
   STUCK_WORK_NOTIFY_AFTER_MS:
   STUCK_WORK_EXPIRE_AFTER_MS:
@@ -398,6 +399,9 @@ services:
       - random_page_cost=1.1
       - -c
       - effective_io_concurrency=200
+      # Hybrid post-quantum key exchange first for clients that offer it (Postgres 18 defaults to X25519).
+      - -c
+      - ssl_groups=X25519MLKEM768:X25519:prime256v1
     restart: unless-stopped
     logging: *logging
     security_opt:
