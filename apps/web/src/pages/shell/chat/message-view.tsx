@@ -18,6 +18,7 @@ import {
   messageAuthorName,
   otherAuthor,
 } from "@rakazo/core";
+import { skippedImageLabel } from "@rakazo/i18n/image-skip";
 import { BotAvatar, cn, resolvePersonaColorDef } from "@rakazo/ui-web";
 import { UserRound } from "lucide-react";
 import { memo, useCallback, useMemo } from "react";
@@ -65,6 +66,7 @@ import {
   McpApprovalCard,
 } from "./message-cards";
 import { MessageHoverActions } from "./message-hover-actions";
+import { ProductsBlockView } from "./products-block";
 import { RoutineEventRow } from "./routine-event-row";
 
 export const MessageView = memo(function MessageView({
@@ -225,7 +227,8 @@ export const MessageView = memo(function MessageView({
   // A message with text and attachments anchors it on its first text bubble.
   const textAnchorIndex = firstTextIndex;
   const canReadAloud =
-    textAnchorIndex !== -1 || message.blocks.some((block) => block.kind === "feedback_receipt");
+    textAnchorIndex !== -1 ||
+    message.blocks.some((block) => block.kind === "feedback_receipt" || block.kind === "products");
   const hoverAnchorIndex =
     textAnchorIndex === -1 ? blocks.findIndex((block) => block.kind === "ask") : textAnchorIndex;
   const peerReceipt = isPeerReceiptBlocks(message.blocks);
@@ -237,6 +240,7 @@ export const MessageView = memo(function MessageView({
       onReply={onReply}
       onMarkUnread={onMarkUnread}
       markedUnread={markedUnread}
+      skipImageTarget={meId && message.author?.id === meId ? artifactTarget : undefined}
       onReact={onReact}
       speech={
         voiceReady && !isLive && canReadAloud && message.role !== "user"
@@ -537,6 +541,7 @@ export const MessageView = memo(function MessageView({
               />
             );
           }
+          if (block.kind === "products") return <ProductsBlockView key={i} items={block.items} />;
           if (block.kind === "chart") {
             return (
               <div key={i} className="flex justify-start">
@@ -623,7 +628,10 @@ export const MessageView = memo(function MessageView({
             return (
               <div
                 key={i}
-                className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}
+                className={cn(
+                  "flex flex-col gap-1",
+                  message.role === "user" ? "items-end" : "items-start",
+                )}
               >
                 {pictures.length === 1 ? (
                   <ArtifactImage
@@ -634,6 +642,16 @@ export const MessageView = memo(function MessageView({
                 ) : (
                   <MessageImageRow images={pictures} />
                 )}
+                {run
+                  .filter((image) => image.skipModel)
+                  .map((image) => (
+                    <span
+                      key={image.artifactId}
+                      className="max-w-full wrap-anywhere text-label text-muted-foreground"
+                    >
+                      {skippedImageLabel(image.name)}
+                    </span>
+                  ))}
               </div>
             );
           }
