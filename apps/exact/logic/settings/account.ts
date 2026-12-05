@@ -1,4 +1,5 @@
 import type { AccountSecurity } from "@rakazo/contracts";
+import { identityConfirmationProviders } from "@rakazo/contracts/auth";
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "@rakazo/core/password-policy";
 import { bestEffort } from "@rakazo/logging/best-effort";
 import type { Result, Sources } from "../../app.contract.d.ts";
@@ -11,8 +12,10 @@ import {
   rethrowBake,
   rpc,
   serverBase,
+  serverRequest,
 } from "../api/client.ts";
 import { capabilities, forgetSession } from "../auth/session.ts";
+import { withUploadFile } from "../thread/attachments.ts";
 import { callRecordIdsForOwner, removeCallRecord } from "../thread/call-records.ts";
 import { withCallLifecycle } from "../thread/voice-call.ts";
 
@@ -36,7 +39,7 @@ const CREATED = new Intl.DateTimeFormat("en-US", { dateStyle: "medium" });
 
 type PasskeyBody = { id?: unknown; name?: unknown; createdAt?: unknown } | null;
 
-async function readSecurity(
+export async function readAccountSecurity(
   store: Parameters<typeof auth>[0],
   options?: Parameters<typeof auth>[3],
 ): Promise<AccountSecurity> {
@@ -47,6 +50,15 @@ async function readSecurity(
     if (error instanceof ApiError && error.status === 404) return LEGACY_SECURITY;
     throw error;
   }
+}
+
+export function identityConfirmationMethods(security: AccountSecurity) {
+  const password = security.hasPassword;
+  return {
+    password,
+    emailCode: !password && security.emailDeletion,
+    signIn: !password && identityConfirmationProviders(security).length > 0,
+  };
 }
 
 /** How a deletion is confirmed: the password, a code sent by email, nothing after a fresh SSO sign-in, or "" when only another client can confirm it. */
@@ -65,18 +77,21 @@ export const accountSources: Pick<
   Sources,
   | "accountSecurity"
   | "accountDataPage"
+  | "importAccountBackup"
   | "changePassword"
   | "passkeys"
   | "renamePasskey"
   | "deletePasskey"
   | "trustedSites"
   | "removeTrustedSite"
+  | "mcpClients"
+  | "disconnectMcpClient"
   | "requestDeletionCode"
   | "deleteAccount"
 > = {
   accountSecurity: async (_args, store) => {
     try {
-      const security = await readSecurity(store);
+      const security = await readAccountSecurity(store);
       return {
         loaded: true,
         password: security.hasPassword && security.passwordChangeEnabled !== false,
@@ -98,6 +113,44 @@ export const accountSources: Pick<
     });
     return { url, error };
   },
+
+  importAccountBackup: ([file], store, storage) =>
+    reply(async () => {
+      const base = serverBase(store);
+      const token = store.get(KEPT.token);
+      const current = () => token === store.get(KEPT.token) && base === serverBase(store);
+      if (!token) throw new Refusal("Sign in to import a backup.");
+      await withUploadFile(
+        storage,
+        "zip",
+        (staged) => storage.fs.copyFile(file, staged),
+        async (staged) => {
+          if (!current()) throw new Refusal("The account changed. Choose the backup again.");
+          const response = await serverRequest(
+            store,
+            "/api/account/import",
+            { method: "POST", exactBodyFrom: staged, redirect: "error" },
+            {
+              base,
+              token,
+              space: null,
+              timeout: 300_000,
+              headers: { "content-type": "application/zip" },
+            },
+          );
+          if (!response.ok) {
+            const json = response.headers.get("content-type")?.startsWith("application/json")
+              ? ((await response.json()) as { error?: unknown })
+              : null;
+            throw new Refusal(
+              typeof json?.error === "string" && json.error
+                ? json.error
+                : "Could not import the backup.",
+            );
+          }
+        },
+      );
+    }),
 
   changePassword: ([currentPassword, newPassword, confirmation], store) =>
     reply(async () => {
@@ -167,6 +220,21 @@ export const accountSources: Pick<
       await rpc(store, "trustedLinkSites/remove", { site }, { space: null });
     }),
 
+  mcpClients: async (_args, store) => {
+    try {
+      const clients = await rpc(store, "mcpClients/list", undefined, { space: null });
+      return { items: clients.map(({ id, label }) => ({ key: id, title: label || "MCP client" })) };
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) return { items: [] };
+      throw error;
+    }
+  },
+
+  disconnectMcpClient: ([id], store) =>
+    reply(async () => {
+      await rpc(store, "mcpClients/disconnect", { id }, { space: null });
+    }),
+
   requestDeletionCode: (_args, store) =>
     reply(async () => {
       await auth(store, "request-account-deletion", { method: "POST", body: {} });
@@ -177,7 +245,7 @@ export const accountSources: Pick<
       const token = store.get(KEPT.token);
       if (!token) throw new Refusal("The session changed. Confirm deletion again.");
       const base = serverBase(store);
-      const security = await readSecurity(store, { base, token });
+      const security = await readAccountSecurity(store, { base, token });
       const proof = security.hasPassword
         ? { password }
         : code.trim()
