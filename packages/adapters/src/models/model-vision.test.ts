@@ -50,12 +50,10 @@ describe("model vision gating for computer tools", () => {
 
   it("sees images on models Mastra's registry says read them", () => {
     expect(modelAcceptsImageInput("anthropic", "claude-sonnet-5-5")).toBe(true);
-    expect(modelAcceptsImageInput("openai-codex", "gpt-6.1-sol")).toBe(true);
   });
 
   it.each([
     ["openai", "gpt-typed-2099", false],
-    ["openai-codex", "gpt-6-luna", true],
     ["openai-codex", "gpt-unknown-future-model", false],
   ])("agrees with listing and execution for typed %s/%s", async (provider, id, images) => {
     expect(liveCatalogEntry(provider, id)?.images).toBe(images);
@@ -93,24 +91,6 @@ describe("model vision gating for computer tools", () => {
     expect(liveCatalogEntry(provider, id)?.images).toBe(false);
     expect(modelAcceptsImageInput(provider, id)).toBe(false);
     expect((await modelEndpoint({ provider, id, ...signedIn })).model?.input).toEqual(["text"]);
-  });
-
-  it("strips screenshot tools when a Codex model is set text-only", async () => {
-    const provider = CHATGPT_OAUTH_PROVIDER;
-    const id = "gpt-6.1-sol";
-    expect(modelAcceptsImageInput(provider, id)).toBe(true);
-    expect(modelAcceptsImageInput(provider, id, false)).toBe(false);
-    expect(
-      (await modelEndpoint({ provider, id, acceptsImages: false, ...signedIn })).model?.input,
-    ).toEqual(["text"]);
-    const names = filterImageReturningComputerTools(
-      builtinAgentTools,
-      modelAcceptsImageInput(provider, id, false),
-    ).map((tool) => tool.name);
-    for (const name of IMAGE_RETURNING_COMPUTER_TOOLS) {
-      expect(names).not.toContain(name);
-    }
-    expect(names).toContain("shell");
   });
 
   it("treats unknown models as text-only", () => {

@@ -98,13 +98,11 @@ describe("traces", () => {
   const endpoint: RuntimeModelEndpoint = {
     provider: "test",
     modelId: "m",
-    protocol: "chat-completions",
-    baseUrl: "http://127.0.0.1:1",
-    headers: {},
+    router: undefined,
+    providerOptions: {},
     model: {
       id: "m",
       name: "m",
-      api: "openai-completions",
       provider: "test",
       baseUrl: "http://127.0.0.1:1",
       reasoning: false,
@@ -164,7 +162,7 @@ describe("traces", () => {
     });
     const model = retriedToolTurn();
     const runtime = new MastraAgentRuntime({
-      resolveModel: async () => ({ ...endpoint, languageModel: () => model }),
+      resolveModel: async () => ({ ...endpoint, router: model }),
       traces: { provider: async () => provider, shutdown: () => provider.shutdown() },
     });
     const request = {

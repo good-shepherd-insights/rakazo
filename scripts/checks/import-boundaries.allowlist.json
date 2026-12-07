@@ -75,7 +75,6 @@
   "lazy": [
     "packages/adapters/src/models/catalog/model-catalog.ts -> @mastra/code-sdk/auth/storage",
     "packages/adapters/src/models/sign-in/codex-account-models.ts -> @mastra/code-sdk/providers/openai-codex",
-    "packages/adapters/src/providers/model/model-providers.ts -> @mastra/code-sdk/auth/providers/github-copilot",
     "packages/adapters/src/providers/model/model-providers.ts -> @mastra/code-sdk/auth/storage",
     "packages/adapters/src/providers/model/openai-codex/codex-claims.ts -> @mastra/code-sdk/auth/providers/openai-codex"
   ]

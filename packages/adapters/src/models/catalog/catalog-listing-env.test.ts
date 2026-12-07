@@ -32,7 +32,7 @@ it("narrows to the deployment allowlist", async () => {
     RAKAZO_MODEL_PROVIDER_ALLOWLIST: "anthropic,openai-compatible,deepinfra",
   });
   expect(new Set(entries.map((entry) => entry.provider))).toEqual(
-    new Set(["anthropic", "openai-compatible"]),
+    new Set(["anthropic", "openai-compatible", "deepinfra"]),
   );
 });
 

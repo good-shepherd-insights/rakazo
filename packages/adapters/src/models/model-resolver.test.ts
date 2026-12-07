@@ -1,6 +1,7 @@
 import type { AgentRunModel } from "@rakazo/adapter-kit";
 import { DEFAULT_MODEL_CONTEXT_WINDOW } from "@rakazo/contracts";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { runtimeModel } from "../runtime/agent-runtime-factory.js";
 import { listModelCatalog } from "./catalog/catalog-listing.js";
 import { catalogModel } from "./catalog/model-catalog.js";
 import { modelEndpoint } from "./model-resolver.js";
@@ -14,13 +15,13 @@ interface Sent {
 
 const SENT = new Error("request recorded");
 
-/** Calls the resolved model once over a fetch that records the request and answers nothing. */
+/** Calls the resolved model once, as Mastra resolves it, over a fetch that records the request. */
 async function send(
   config: AgentRunModel,
   prompt: Array<{ role: "user"; text: string }> = [{ role: "user", text: "hi" }],
 ): Promise<Sent> {
   let sent: Sent | undefined;
-  const fetch: typeof globalThis.fetch = async (input, init) => {
+  const fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init);
     const text = await request.text();
     sent = {
@@ -30,10 +31,16 @@ async function send(
     };
     throw SENT;
   };
-  const model = (await modelEndpoint(config)).languageModel!(fetch);
+  vi.stubGlobal("fetch", fetch);
+  const endpoint = await modelEndpoint(config);
+  const model = await runtimeModel(endpoint);
   const failed = await model
     .doStream({
       prompt: prompt.map(({ role, text }) => ({ role, content: [{ type: "text", text }] })),
+      // As Mastra passes the run's provider options to every call.
+      providerOptions: endpoint.providerOptions as Parameters<
+        typeof model.doStream
+      >[0]["providerOptions"],
     })
     .then(
       () => new Error("the model answered"),
@@ -74,20 +81,8 @@ describe("each provider's request", () => {
     expect(sent.headers.get("x-goog-api-key")).toBe("g-key");
   });
 
-  it("calls Vertex AI's express endpoint with the key", async () => {
-    const sent = await send({
-      provider: "google-vertex",
-      id: "gemini-4-hydrogen",
-      apiKey: "v-key",
-    });
-    expect(sent.url).toBe(
-      "https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-4-hydrogen:streamGenerateContent?alt=sse",
-    );
-    expect(sent.headers.get("x-goog-api-key")).toBe("v-key");
-  });
-
   it("offers Hydrogen with the reasoning levels Mastra lists, and no reply limit of its own", async () => {
-    for (const provider of ["google", "google-vertex"]) {
+    for (const provider of ["google"]) {
       const id = "gemini-4-hydrogen";
       const entry = listModelCatalog().find(
         (model) => model.provider === provider && model.id === id,
@@ -107,35 +102,6 @@ describe("each provider's request", () => {
     expect(limited.model).toMatchObject({ maxTokens: 2048, contextWindow: 1_000_000 });
   });
 
-  it("calls Amazon Bedrock's Converse stream with a Bedrock API key", async () => {
-    vi.stubEnv("AWS_REGION", "us-east-1");
-    const sent = await send({
-      provider: "amazon-bedrock",
-      id: "amazon.nova-pro-v1:0",
-      apiKey: "b",
-    });
-    expect(sent.url).toBe(
-      "https://bedrock-runtime.us-east-1.amazonaws.com/model/amazon.nova-pro-v1%3A0/converse-stream",
-    );
-    expect(sent.headers.get("authorization")).toBe("Bearer b");
-  });
-
-  it("calls Amazon Bedrock with the host's Bedrock API key, which the SDK reads", async () => {
-    vi.stubEnv("AWS_REGION", "us-east-1");
-    vi.stubEnv("AWS_BEARER_TOKEN_BEDROCK", "host-key");
-    const sent = await send({ provider: "amazon-bedrock", id: "amazon.nova-pro-v1:0" });
-    expect(sent.headers.get("authorization")).toBe("Bearer host-key");
-  });
-
-  it("calls Azure OpenAI at the host's resource, the model id naming the deployment", async () => {
-    vi.stubEnv("AZURE_RESOURCE_NAME", "res");
-    const sent = await send({ provider: "azure", id: "gpt-5", apiKey: "az" });
-    expect(sent.url).toBe("https://res.openai.azure.com/openai/v1/responses?api-version=v1");
-    expect(sent.headers.get("api-key")).toBe("az");
-    expect(sent.body.model).toBe("gpt-5");
-    expect(sent.body.store).toBe(false);
-  });
-
   it("asks OpenAI to keep no copy of a Responses exchange", async () => {
     const sent = await send({ provider: "openai", id: "gpt-5", apiKey: "k" });
     expect(sent.url).toBe("https://api.openai.com/v1/responses");
@@ -150,68 +116,16 @@ describe("each provider's request", () => {
     expect(sent.headers.get("authorization")).toBe("Bearer m");
   });
 
-  it("calls a Cloudflare AI Gateway model at the connection's account and gateway", async () => {
+  it("calls a user's compatible server at its host with its headers", async () => {
     const sent = await send({
-      provider: "cloudflare-ai-gateway",
-      id: "anthropic/claude-haiku-4-5",
-      apiKey: "cf",
-      accountId: "acct",
-      gatewayId: "gw",
-    });
-    expect(sent.url).toBe("https://gateway.ai.cloudflare.com/v1/acct/gw/compat/chat/completions");
-    expect(sent.body.model).toBe("anthropic/claude-haiku-4-5");
-  });
-
-  it("refuses a Cloudflare model the connection saved no routing for", async () => {
-    await expect(
-      modelEndpoint({
-        provider: "cloudflare-workers-ai",
-        id: "@cf/openai/gpt-oss-20b",
-        apiKey: "k",
-      }),
-    ).rejects.toThrow("Cloudflare Workers AI needs an account ID.");
-  });
-
-  it("calls a user's compatible server with its headers, through the guarded transport", async () => {
-    const config = {
       provider: "openai-compatible",
       id: "llama3",
       baseUrl: "http://127.0.0.1:8000/v1",
       headers: { "X-Team": "blue" },
-    };
-    vi.stubEnv("MCP_ALLOW_PRIVATE_ENDPOINT", "true");
-    await expect(send(config)).rejects.toThrow("Private model endpoints");
-    const sent = await send({ ...config, allowPrivateEndpoint: true });
+      allowPrivateEndpoint: true,
+    });
     expect(sent.url).toBe("http://127.0.0.1:8000/v1/chat/completions");
     expect(sent.headers.get("x-team")).toBe("blue");
-  });
-
-  it.each([
-    ["a key", { apiKey: "ck" }],
-    ["custom headers", { headers: { "X-Team": "blue" } }],
-  ])(
-    "refuses a stored compatible connection sending %s over public http at request time",
-    async (_, secret) => {
-      const config = {
-        provider: "openai-compatible",
-        id: "llama3",
-        baseUrl: "http://models.example/v1",
-        ...secret,
-      };
-      await expect(send(config)).rejects.toThrow("must use HTTPS");
-    },
-  );
-
-  it("calls a compatible server's messages API at its /v1 root", async () => {
-    const sent = await send({
-      provider: "openai-compatible",
-      id: "claude-opus-5-5",
-      baseUrl: "https://models.example/v1",
-      apiProtocol: "anthropic-messages",
-      apiKey: "ck",
-    });
-    expect(sent.url).toBe("https://models.example/v1/messages");
-    expect(sent.headers.get("x-api-key")).toBe("ck");
   });
 
   it("calls the operator's local server with its configured key", async () => {

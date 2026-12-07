@@ -2,6 +2,8 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import type { ToolsInput } from "@mastra/core/agent";
 import { Agent } from "@mastra/core/agent";
+import type { LanguageModel, MastraModelConfig } from "@mastra/core/llm";
+import { resolveModelConfig } from "@mastra/core/llm";
 import { Mastra } from "@mastra/core/mastra";
 import type { Processor, ProcessorStreamWriter } from "@mastra/core/processors";
 import { TokenLimiterProcessor, ToolSearchProcessor } from "@mastra/core/processors";
@@ -20,7 +22,6 @@ import type {
   AgentRuntimeEvent,
   AgentSteeringMessage,
 } from "@rakazo/adapter-kit";
-import type { LanguageModel } from "ai";
 import type { Pool } from "pg";
 import {
   isTerminatingReplyResult,
@@ -36,7 +37,6 @@ import {
   startSteeringText,
   withPromptContext,
 } from "../../../runtime/context/turn-history.prompt.js";
-import { conversationSessionId } from "../../../runtime/conversation-session.js";
 import { modelFailure } from "../../../runtime/runtime-errors.js";
 import type { RuntimeModelEndpoint, RuntimeModelResolver } from "../../../runtime/runtime-model.js";
 import type { RunTool, ToolCallResult } from "../../../runtime/tools/tool-host.js";
@@ -49,10 +49,10 @@ import {
 } from "../../../runtime/tools/tool-host.js";
 import type { Traces } from "../../../telemetry/traces.js";
 import { keptStore, override, redacted, toolOutputOf, UNSEALED } from "./mastra-kept.js";
-import { runSettings } from "./mastra-thinking.js";
+import { runProviderOptions } from "./mastra-thinking.js";
 import { observabilityFor, tracingOptions } from "./mastra-tracing.js";
 
-interface MastraOptions extends Pick<AgentRuntimeOptions, "modelFetch" | "sealer" | "pool"> {
+interface MastraOptions extends Pick<AgentRuntimeOptions, "sealer" | "pool"> {
   /** Where a run's configured model is called: endpoint and credentials. */
   resolveModel: RuntimeModelResolver;
   /** The process's trace export, which Mastra's spans go to when OTLP is configured. */
@@ -180,7 +180,7 @@ function history(request: AgentRunRequest, remember: boolean) {
 /** The agent a turn runs, which the runtime's one Mastra agent reads from the call's context. */
 type TurnAgent = {
   instructions: string;
-  model: LanguageModel;
+  model: MastraModelConfig;
   tools: ToolsInput;
   memory?: Memory;
   /** Runs a call to one of the turn's tools. */
@@ -194,6 +194,13 @@ const turnOf = (requestContext: RequestContext) =>
 
 /** What the turn a call is part of keeps for what Mastra gives no context: ids and paused runs. */
 type TurnScope = { id: () => string; runs: WorkflowsStorage };
+
+/** Mastra's router's model for an endpoint's `router`; every model it gives takes v2 calls. */
+type RunModel = (
+  router: unknown,
+) => Promise<Extract<LanguageModel, { specificationVersion: "v2" }>>;
+// primitive: resolveModelConfig
+export const runModel = resolveModelConfig as RunModel;
 
 // hand-rolled: HR-40 UNAPPROVED (awaiting owner approval)
 /**
@@ -314,12 +321,8 @@ export class MastraAgentRuntime implements AgentRuntime {
           });
           return JSON.stringify({ ...checkpoint, runtimeRunId: runId });
         }, executionId);
-      const sessionId = conversationSessionId(request.threadId, botId);
-      // Mastra's default error processors retry a failed call (`maxRetries` defaults to 0 here).
-      const model = target.languageModel!(this.options.modelFetch, {
-        sessionId,
-        userId: context?.userId,
-      });
+      // Mastra's model router calls it; its default error processors retry a failed call.
+      const model = target.router as MastraModelConfig;
       // A tool's result that is the turn's final reply.
       let reply: string | undefined;
       const { listed, deferred } = searchedRunTools(request.tools, host);
@@ -433,8 +436,9 @@ export class MastraAgentRuntime implements AgentRuntime {
           abortSignal: signal,
           // Upper bound on model calls in one turn; each call that uses tools leads to another.
           maxSteps: 200,
-          // The run's reply limit and thinking level, which Mastra passes to every model call.
-          modelSettings: runSettings(target, request.model.thinkingLevel),
+          // The run's reply limit (else the provider's own) and thinking level, for every call.
+          modelSettings: { maxOutputTokens: target.model.maxTokens },
+          providerOptions: runProviderOptions(target, request.model.thinkingLevel),
           ...(remember && { memory: { thread, resource, options: memoryOptions } }),
           // A step's calls run one at a time, after the reply finished: a call that pauses the
           // turn stops the calls after it, which Mastra runs when the run resumes, and no call is

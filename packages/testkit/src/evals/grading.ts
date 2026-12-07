@@ -1,6 +1,4 @@
-import { createHash } from "node:crypto";
-import { getLogger, serializeError } from "@rakazo/logging";
-import type { Criterion, EvalCase, Evidence } from "./cases.js";
+import type { EvalCase, Evidence } from "./cases.js";
 import type { EvalJudge } from "./judge.js";
 import type { FailureCategory, TrialResult } from "./report.js";
 import { redact, restoreEvidence } from "./report.js";
@@ -50,8 +48,6 @@ export async function judgeOutcome(
       deadline,
     );
     result.judgment = { pass: judgment.pass, reason: redact(judgment.reason, secrets) };
-    const judgedOn = result.evidence ? judgeInputHash(scenario, result.evidence) : null;
-    if (judgedOn) result.judgedOn = judgedOn;
     result.criteria.push({ id: SEMANTIC_OUTCOME, pass: judgment.pass });
   } catch (error) {
     throw new EvalFailure(
@@ -111,57 +107,6 @@ export function settle(scenario: EvalCase, result: TrialResult, harnessIssues: r
 }
 
 /**
- * The deterministic criteria the current case gives a stored trial's evidence, or null when the
- * trial kept none or the case cannot read it (its shape changed since).
- */
-function currentCriteria(scenario: EvalCase, trial: TrialResult): Criterion[] | null {
-  if (!trial.evidence) return null;
-  try {
-    return scenario.grade(restoreEvidence(trial.evidence) as Evidence);
-  } catch (error) {
-    getLogger().warn("A stored eval trial could not be graded by its case; it will be rerun", {
-      caseId: scenario.id,
-      trial: trial.trial,
-      error: serializeError(error),
-    });
-    return null;
-  }
-}
-
-/** Whether a stored trial can be graded again: a trial that kept its evidence reached grading. */
-export function regradable(scenario: EvalCase, trial: TrialResult) {
-  return trial.evidence ? currentCriteria(scenario, trial) !== null : !trial.criteria.length;
-}
-
-/** What the current case would ask the judge about the stored evidence, or null when it cannot. */
-export function judgeInputHash(scenario: EvalCase, storedEvidence: unknown): string | null {
-  if (!scenario.judge) return null;
-  let input: unknown;
-  try {
-    input = scenario.judge(restoreEvidence(storedEvidence) as Evidence);
-  } catch (error) {
-    getLogger().warn("A stored eval trial could not be given to its case's judge", {
-      caseId: scenario.id,
-      error: serializeError(error),
-    });
-    return null;
-  }
-  return createHash("sha256").update(JSON.stringify(input)).digest("hex").slice(0, 16);
-}
-
-/**
- * Whether the current case gives the trial the verdicts it was stored with: the same deterministic
- * criteria, and the same question to the judge when the judge graded it.
- */
-export function gradedAsStored(scenario: EvalCase, trial: TrialResult) {
-  if (!trial.evidence) return true;
-  const stored = trial.criteria.filter((c) => c.id !== SEMANTIC_OUTCOME);
-  if (JSON.stringify(currentCriteria(scenario, trial)) !== JSON.stringify(stored)) return false;
-  if (!scenario.judge || !trial.judgment) return true;
-  return !!trial.judgedOn && trial.judgedOn === judgeInputHash(scenario, trial.evidence);
-}
-
-/**
  * A stored trial graded again with the current case and judge, from the evidence it kept, without
  * running the bot. A trial that never reached grading is unchanged.
  */
@@ -177,7 +122,6 @@ export async function regradeTrial(
   const grading = { judge, deadline: Date.now() + timeoutMs, secrets: [] };
   result.criteria = scenario.grade(evidence);
   delete result.judgment;
-  delete result.judgedOn;
   try {
     await judgeOutcome(scenario, evidence, result, grading);
     settle(scenario, result, stored.harnessIssues ?? []);

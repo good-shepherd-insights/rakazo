@@ -20,16 +20,7 @@ import {
   PRODUCT_JUDGE_VERSION,
   wakesRoutines,
 } from "../evals/cases.js";
-import {
-  caseFingerprint,
-  caseKey,
-  codeRevision,
-  firstRequestFetch,
-  requestBodyFetch,
-  runFingerprint,
-  workingDiffHash,
-} from "../evals/fingerprint.js";
-import { regradeTrial } from "../evals/grading.js";
+import { codeRevision, workingDiffHash } from "../evals/fingerprint.js";
 import { GROUP_ROUTING_EVAL_CASES, GROUP_ROUTING_FIXTURE_VERSION } from "../evals/group-routing.js";
 import { HISTORY_FIXTURE_VERSION, HISTORY_JUDGE_VERSION } from "../evals/history-fixtures.js";
 import type { DiagnosticToolObservation, HistoryDiagnostic } from "../evals/history-observer.js";
@@ -38,7 +29,6 @@ import type { EvalJudge, JudgeInput } from "../evals/judge.js";
 import { createEvalJudge, judgeSettings } from "../evals/judge.js";
 import type { EvalPricing, MeasuredCall } from "../evals/measurement.js";
 import { measureCalls, SpendBudget, validatePricing } from "../evals/measurement.js";
-import type { TrialResult } from "../evals/report.js";
 import {
   emptyTrial,
   holdBackJudged,
@@ -48,7 +38,6 @@ import {
   validateControls,
 } from "../evals/report.js";
 import { ROUTINE_MODE_SUITE } from "../evals/routine-mode.js";
-import type { CasePlan } from "../evals/run-store.js";
 import { RunStore } from "../evals/run-store.js";
 import {
   APPS_EVAL_CASES,
@@ -128,8 +117,6 @@ import {
   WEBHOOK_SILENCE_JUDGE_VERSION,
 } from "../evals/suites/webhook-silence.js";
 import type { ObservedToolCall, ObservedToolList } from "../evals/tool-calls.js";
-import type { DiagnosticWireObservation } from "../evals/wire-observer.js";
-import { diagnosticWireFetch } from "../evals/wire-observer.js";
 import { APPROVAL_OPTIONS, refuseApprovalOptions, runApprovalSuite } from "./approval-eval.js";
 import type { DisposablePostgres } from "./postgres.js";
 import { disposableDatabaseEnv, startPostgres } from "./postgres.js";
@@ -145,7 +132,6 @@ async function main() {
       "spend-cap-usd": { type: "string", default: "5" },
       live: { type: "boolean", default: false },
       "stop-on-failure": { type: "boolean", default: false },
-      "wire-diagnostics": { type: "boolean", default: false },
       list: { type: "boolean", default: false },
       connection: { type: "string" },
       "judge-connection": { type: "string" },
@@ -154,8 +140,6 @@ async function main() {
       model: { type: "string" },
       "api-key-env": { type: "string" },
       "base-url": { type: "string" },
-      /** JSON object merged into every eval model request body, such as a gateway's routing. */
-      "request-body": { type: "string" },
       "context-window": { type: "string" },
       "max-output-tokens": { type: "string" },
       trials: { type: "string", default: "1" },
@@ -166,9 +150,8 @@ async function main() {
       runtime: { type: "string", default: "mastra" },
       "reply-mode": { type: "string" },
       output: { type: "string", default: "test-report/evals/report.json" },
-      /** A private folder of finished runs; reuses stored trials whose fingerprint matches. */
+      /** A private folder of finished runs. */
       store: { type: "string" },
-      fresh: { type: "boolean", default: false },
       /** Adds an existing report file to the store, without running anything. */
       import: { type: "string" },
       label: { type: "string" },
@@ -185,7 +168,6 @@ async function main() {
     console.log(`Stored ${entry.legacy ? "legacy " : ""}run ${entry.fingerprint}`);
     return;
   }
-  if (values.fresh && !store) throw new Error("--fresh only applies with --store");
   refuseApprovalOptions(values);
   if (values.suite === "approval")
     return runApprovalSuite(values, {
@@ -303,8 +285,6 @@ async function main() {
     : suite.fixtureVersion;
   if (new Set(cases.map((c) => c.id)).size !== cases.length)
     throw new Error("Case ids must be unique across the suite and --cases-file");
-  if (values["wire-diagnostics"] && values.suite !== "history")
-    throw new Error("Synthetic wire diagnostics require the history suite");
   const strategies = [...new Set(values.strategy?.length ? values.strategy : ["current"])];
   if (
     strategies.some(
@@ -346,7 +326,6 @@ async function main() {
   const output = path.resolve(values.output!);
   let budget: SpendBudget | undefined;
   let probeTotals: { costUsd: number | null; modelCalls: number } | undefined;
-  const standIns: TrialResult[] = [];
   const judgeCalls = new Map<string, MeasuredCall>();
   const report = {
     version: 2,
@@ -375,15 +354,6 @@ async function main() {
     ),
     codeRevision: codeRevision(),
     workingDiffHash: workingDiffHash(),
-    /**
-     * Per case and strategy: a hash of the first model request as sent (ids and dates
-     * normalized), the model settings, the case's fixture version and data, and the trial
-     * controls. The run's combines them. The judge is separate, so a new rubric regrades.
-     */
-    fingerprint: {
-      run: null as string | null,
-      cases: {} as Record<string, string | null>,
-    },
     promptOrder: "stable guidance before changing context",
     pricing: null as EvalPricing | null,
     judge: null as null | {
@@ -421,19 +391,14 @@ async function main() {
     summary: summarize(trials),
   };
   const save = () => {
-    report.fingerprint.run = runFingerprint(report.fingerprint.cases);
     report.summary = summarize(report.trials);
     if (report.judge) {
       const measured = measureCalls([...judgeCalls.values()], report.judge.pricing ?? undefined);
       report.judge.modelCalls = measured.modelCalls;
       report.judge.costUsd = measured.costUsd;
     }
-    // Only new spend: stored trials were paid for by the run that made them, and a stand-in pays
-    // only for calls before its first turn, since the calls it stopped never reached the provider.
-    const attempted = [
-      ...trials.filter((trial) => trial.status !== "not-run" && !trial.origin),
-      ...standIns.filter((trial) => (trial.costUsd ?? 0) > 0),
-    ];
+    // Only new spend: stored trials were paid for by the run that made them.
+    const attempted = trials.filter((trial) => trial.status !== "not-run" && !trial.origin);
     const costs = [
       ...attempted.map((trial) => trial.costUsd),
       ...(probeTotals ? [probeTotals.costUsd] : []),
@@ -526,11 +491,7 @@ async function main() {
   }
   report.pricing = pricing ?? null;
   budget = new SpendBudget(report.spendCapUsd, pricing);
-  const liveBudget = budget;
   const connection = subject.connection;
-  const requestBody = values["request-body"]
-    ? z.record(z.string(), z.unknown()).parse(JSON.parse(values["request-body"]))
-    : undefined;
   report.model = connection.modelId!;
   report.provider = connection.provider;
   Object.assign(report, { cacheCapabilities: connection.cacheCapabilities ?? null });
@@ -753,39 +714,12 @@ async function main() {
     // Import runtime modules only after generation; their barrel exports load Prisma.
     const { createApp } = await import("@rakazo/api/app");
     const { runTrial } = await import("../evals/runner.js");
-    const { dispatcherFetch } = await import("@rakazo/adapters");
     const { EvalSandboxProvider } = await import("../evals/sandbox.js");
     const { observeToolCalls } = await import("../evals/tool-calls.js");
     // Mastra keeps each chat on the eval database, as the app's runtime does, so clearing a chat
     // forgets it.
     const pool = (await import("@rakazo/db")).createPool(databaseUrl);
     memoryPool = pool;
-    type StoredPlan = Exclude<CasePlan, { kind: "run" }>;
-    const plans = new Map<string, CasePlan>();
-    const fromStore = async (
-      plan: StoredPlan,
-      trial: number,
-      scenario: EvalCase,
-    ): Promise<TrialResult> => {
-      const source = plan.trials.find((t) => t.trial === trial)!;
-      const origin = {
-        kind: plan.kind === "reuse" ? ("reused" as const) : ("regraded" as const),
-        fingerprint: plan.from.fingerprint,
-        startedAt: plan.from.startedAt,
-      };
-      if (plan.kind === "regrade")
-        return {
-          ...(await regradeTrial(scenario, source, judge, controls.timeoutMs)),
-          trial,
-          origin,
-        };
-      // A trial reused again still names the run that paid for it.
-      return {
-        ...structuredClone(source),
-        trial,
-        origin: source.origin?.kind === "reused" ? source.origin : origin,
-      };
-    };
     for (let i = 0; i < trials.length; i++) {
       if (heldBack.has(trials[i]!.caseId)) continue;
       if (stopRequested) {
@@ -797,168 +731,99 @@ async function main() {
       }
       const planned = trials[i]!;
       const scenario = selected.find((c) => c.id === planned.caseId)!;
-      const wireDiagnostics: DiagnosticWireObservation[] = [];
-      const observeWire =
-        values["wire-diagnostics"] &&
-        (scenario.id === "history-1000-long-tool-loop" ||
-          scenario.id === "history-10000-long-tool-loop");
-      const key = caseKey(scenario.id, planned.strategy);
-      const known = plans.get(key);
-      // Set when this trial's first request matches a stored run: the run stops before it is sent.
-      const stored: { plan?: StoredPlan } =
-        known && known.kind !== "run" && known.trials.some((t) => t.trial === planned.trial)
-          ? { plan: known }
-          : {};
-      const fingerprintedFetch = firstRequestFetch(
-        observeWire
-          ? diagnosticWireFetch(dispatcherFetch, connection.modelId!, wireDiagnostics)
-          : dispatcherFetch,
-        connection.modelId!,
-        (body) => {
-          const fingerprint = caseFingerprint({
-            request: body,
-            connection,
-            caseVersion: report.caseFixtureVersions[scenario.id] ?? fixtureVersion,
-            scenario,
-            strategy: planned.strategy!,
-            replyMode: replyMode.data,
-            maxToolCalls: controls.maxToolCalls,
-          });
-          const seen = report.fingerprint.cases[key];
-          // A case whose first request differs between trials has no stable fingerprint.
-          report.fingerprint.cases[key] =
-            seen === undefined || seen === fingerprint ? fingerprint : null;
-          if (plans.has(key)) return true;
-          const plan: CasePlan =
-            store && !values.fresh
-              ? store.plan({
-                  scenario,
-                  trials: controls.trials,
-                  strategy: planned.strategy!,
-                  fingerprint,
-                  judge: report.judge,
-                })
-              : { kind: "run" };
-          plans.set(key, plan);
-          if (plan.kind === "run" || !plan.trials.some((t) => t.trial === planned.trial))
-            return true;
-          stored.plan = plan;
-          return liveBudget.refuse();
-        },
-        scenario,
-      );
-      const modelFetch = requestBody
-        ? requestBodyFetch(fingerprintedFetch, connection.modelId!, requestBody)
-        : fingerprintedFetch;
-      if (!stored.plan) {
-        const ran = {
-          ...(await runTrial(scenario, planned.trial, {
-            ...controls,
-            replyMode: replyMode.data,
-            connection,
-            deploymentModel: Boolean(subjectOnPlan),
-            pricing,
-            judge,
-            createApp: async (composio, messaging, witnesses, site) => {
-              const sandbox = new EvalSandboxProvider(scenario.computer);
-              const runtime = await runtimes.createAgentRuntime(subjectRuntime, {
-                modelFetch,
-                pool,
-              });
-              const historyDiagnostics: HistoryDiagnostic[] = [];
-              const toolLoopDiagnostics: DiagnosticToolObservation[] = [];
-              const observedRuntime = observeSyntheticHistory(
-                subjectOnPlan ? subjectOnPlan(runtime) : runtime,
-                historyDiagnostics,
-                [connection.apiKey ?? "", connection.baseUrl ?? ""],
-                toolLoopDiagnostics,
-              );
-              const toolCallObservations: ObservedToolCall[] = [];
-              const toolLists: ObservedToolList[] = [];
-              const handles = await createApp({
-                runtime: observeToolCalls(observedRuntime, toolCallObservations, toolLists),
-                contextStrategy: planned.strategy as AgentContextStrategy,
-                sandbox,
-                databaseUrl,
-                realtimeDatabaseUrl: databaseUrl,
-                dataDir: path.join(dataDir, `${scenario.id}-${planned.strategy}-${planned.trial}`),
-                sandboxProvider: "fake",
-                agentRuntime: "mastra",
-                wakeupDriver: "memory",
-                composio,
-                messaging,
-                web: composio.web,
-                ...(site ? { browser: site } : {}),
-                ...(scenario.botEmail ? { inboundEmail: EVAL_INBOUND_EMAIL } : {}),
-                ...(wakesRoutines(scenario)
-                  ? witnesses
-                  : advancesClock(scenario)
-                    ? { now: witnesses.now }
-                    : {}),
-                messagingOpenSignup: false,
-                defaultProvider: connection.provider,
-                defaultModel: connection.modelId!,
-                deploymentModelKey: undefined,
-                composioApiKey: undefined,
-                cursorApiKey: undefined,
-                cloudAgentProvider: "none",
-                signupsEnabled: "true",
-                signupAllowlist: "",
-                // The operator runs evals against the model server they chose, often on loopback.
-                mcpAllowPrivateEndpoint: true,
-                emailEmulator: true,
-                // Purchase tools appear only for a case that connects a wallet.
-                paymentWalletProvider: "emulator",
-                pipedreamClientId: undefined,
-                pipedreamClientSecret: undefined,
-                pipedreamProjectId: undefined,
-                smtpUrl: undefined,
-                emailProvider: "none",
-                emailApiKey: undefined,
-                emailFrom: undefined,
-                sendblueApiKeyId: undefined,
-                sendblueApiSecret: undefined,
-                slackBotToken: undefined,
-                whatsappAccessToken: undefined,
-                telegramBotToken: undefined,
-                larkAppId: undefined,
-                mcpStdioEnabled: false,
-                mcpStdioAllowedCommands: [],
-              });
-              return {
-                ...handles,
-                harnessIssues: sandbox.harnessIssues,
-                historyDiagnostics,
-                toolLoopDiagnostics,
-                toolCallObservations,
-                toolLists,
-                finalizeBackground: () => handles.jobs.close(),
-                stop: () => handles.stop(),
-                awaitIdle: async () => {
-                  if (!handles.awaitIdle) throw new Error("Eval queue cannot await idle");
-                  await handles.awaitIdle();
-                },
-              };
-            },
-          })),
-          strategy: planned.strategy,
-          ...(observeWire ? { wireDiagnostics } : {}),
-        };
-        // A stand-in whose cleanup failed is kept, so the checks below stop the run.
-        if (!stored.plan || ran.cleanupFailed) {
-          trials[i] = ran;
-          stored.plan = undefined;
-        } else standIns.push(ran);
-      }
-      if (stored.plan)
-        trials[i] = {
-          ...(await fromStore(stored.plan, planned.trial, scenario)),
-          strategy: planned.strategy,
-        };
+      trials[i] = {
+        ...(await runTrial(scenario, planned.trial, {
+          ...controls,
+          replyMode: replyMode.data,
+          connection,
+          deploymentModel: Boolean(subjectOnPlan),
+          pricing,
+          judge,
+          createApp: async (composio, messaging, witnesses, site) => {
+            const sandbox = new EvalSandboxProvider(scenario.computer);
+            const runtime = await runtimes.createAgentRuntime(subjectRuntime, { pool });
+            const historyDiagnostics: HistoryDiagnostic[] = [];
+            const toolLoopDiagnostics: DiagnosticToolObservation[] = [];
+            const observedRuntime = observeSyntheticHistory(
+              subjectOnPlan ? subjectOnPlan(runtime) : runtime,
+              historyDiagnostics,
+              [connection.apiKey ?? "", connection.baseUrl ?? ""],
+              toolLoopDiagnostics,
+            );
+            const toolCallObservations: ObservedToolCall[] = [];
+            const toolLists: ObservedToolList[] = [];
+            const handles = await createApp({
+              runtime: observeToolCalls(observedRuntime, toolCallObservations, toolLists),
+              contextStrategy: planned.strategy as AgentContextStrategy,
+              sandbox,
+              databaseUrl,
+              realtimeDatabaseUrl: databaseUrl,
+              dataDir: path.join(dataDir, `${scenario.id}-${planned.strategy}-${planned.trial}`),
+              sandboxProvider: "fake",
+              agentRuntime: "mastra",
+              wakeupDriver: "memory",
+              composio,
+              messaging,
+              web: composio.web,
+              ...(site ? { browser: site } : {}),
+              ...(scenario.botEmail ? { inboundEmail: EVAL_INBOUND_EMAIL } : {}),
+              ...(wakesRoutines(scenario)
+                ? witnesses
+                : advancesClock(scenario)
+                  ? { now: witnesses.now }
+                  : {}),
+              messagingOpenSignup: false,
+              defaultProvider: connection.provider,
+              defaultModel: connection.modelId!,
+              deploymentModelKey: undefined,
+              composioApiKey: undefined,
+              cursorApiKey: undefined,
+              cloudAgentProvider: "none",
+              signupsEnabled: "true",
+              signupAllowlist: "",
+              // The operator runs evals against the model server they chose, often on loopback.
+              mcpAllowPrivateEndpoint: true,
+              emailEmulator: true,
+              // Purchase tools appear only for a case that connects a wallet.
+              paymentWalletProvider: "emulator",
+              pipedreamClientId: undefined,
+              pipedreamClientSecret: undefined,
+              pipedreamProjectId: undefined,
+              smtpUrl: undefined,
+              emailProvider: "none",
+              emailApiKey: undefined,
+              emailFrom: undefined,
+              sendblueApiKeyId: undefined,
+              sendblueApiSecret: undefined,
+              slackBotToken: undefined,
+              whatsappAccessToken: undefined,
+              telegramBotToken: undefined,
+              larkAppId: undefined,
+              mcpStdioEnabled: false,
+              mcpStdioAllowedCommands: [],
+            });
+            return {
+              ...handles,
+              harnessIssues: sandbox.harnessIssues,
+              historyDiagnostics,
+              toolLoopDiagnostics,
+              toolCallObservations,
+              toolLists,
+              finalizeBackground: () => handles.jobs.close(),
+              stop: () => handles.stop(),
+              awaitIdle: async () => {
+                if (!handles.awaitIdle) throw new Error("Eval queue cannot await idle");
+                await handles.awaitIdle();
+              },
+            };
+          },
+        })),
+        strategy: planned.strategy,
+      };
       save();
       const result = trials[i]!;
       console.log(
-        `${result.caseId} ${result.strategy} trial ${result.trial}: ${result.origin ? `${result.origin.kind} ` : ""}${result.status}${result.category ? ` (${result.category})` : ""}; ${result.toolCalls} tool calls; ${result.latencyMs}ms`,
+        `${result.caseId} ${result.strategy} trial ${result.trial}: ${result.status}${result.category ? ` (${result.category})` : ""}; ${result.toolCalls} tool calls; ${result.latencyMs}ms`,
       );
       if (values["stop-on-failure"] && result.status === "failed") {
         for (const remaining of trials.slice(i + 1))
@@ -979,11 +844,10 @@ async function main() {
     }
     if (trials.some((r) => r.status !== "passed")) process.exitCode = 1;
     if (store) {
-      const fresh = trials.filter((t) => t.status !== "not-run" && t.origin?.kind !== "reused");
-      if (fresh.length) {
+      if (trials.some((t) => t.status !== "not-run")) {
         const entry = store.save(report);
         console.log(`Stored run ${entry.fingerprint} (${entry.path})`);
-      } else console.log("Every trial came from the store; nothing new to save");
+      }
     }
   } finally {
     process.off("SIGINT", requestStop);

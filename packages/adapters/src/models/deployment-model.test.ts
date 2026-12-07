@@ -86,35 +86,6 @@ describe("resolveDeploymentModel", () => {
     });
   });
 
-  it("runs a provider that authenticates from the host without a key", () => {
-    vi.stubEnv("AWS_CONTAINER_CREDENTIALS_RELATIVE_URI", "/v2/credentials/example");
-    const taskRole = {
-      DEFAULT_MODEL_PROVIDER: "amazon-bedrock",
-      DEFAULT_MODEL: "eu.anthropic.claude-sonnet-5",
-      DEFAULT_MODEL_CREDENTIALS: "host",
-    };
-    expect(resolveDeploymentModel(taskRole)).toEqual({
-      provider: "amazon-bedrock",
-      model: "eu.anthropic.claude-sonnet-5",
-      key: undefined,
-      configured: true,
-      hostCredentials: true,
-    });
-  });
-
-  it("runs Vertex on host credentials with the project and location its SDK reads", () => {
-    vi.stubEnv("GOOGLE_APPLICATION_CREDENTIALS", import.meta.filename);
-    vi.stubEnv("GOOGLE_VERTEX_PROJECT", "example-project");
-    vi.stubEnv("GOOGLE_VERTEX_LOCATION", "us-central1");
-    expect(
-      resolveDeploymentModel({
-        DEFAULT_MODEL_PROVIDER: "google-vertex",
-        DEFAULT_MODEL: "gemini-4-hydrogen",
-        DEFAULT_MODEL_CREDENTIALS: "host",
-      }),
-    ).toMatchObject({ configured: true, hostCredentials: true, key: undefined });
-  });
-
   it("leaves a deployment that did not opt in unchanged, even with host credentials", () => {
     vi.stubEnv("AWS_CONTAINER_CREDENTIALS_RELATIVE_URI", "/v2/credentials/example");
     const withoutOptIn = {
@@ -125,21 +96,6 @@ describe("resolveDeploymentModel", () => {
     expect(
       resolveDeploymentModel({ ...withoutOptIn, DEFAULT_MODEL_CREDENTIALS: "true" }).configured,
     ).toBe(false);
-  });
-
-  it("allows Bedrock instance roles without environment credentials, but requires an explicit model", () => {
-    const provider = {
-      DEFAULT_MODEL_PROVIDER: "amazon-bedrock",
-      DEFAULT_MODEL_CREDENTIALS: "host",
-    };
-    expect(resolveDeploymentModel(provider).configured).toBe(false);
-    expect(
-      resolveDeploymentModel({ ...provider, DEFAULT_MODEL: "eu.anthropic.claude-sonnet-5" }),
-    ).toMatchObject({
-      configured: true,
-      hostCredentials: true,
-      key: undefined,
-    });
   });
 
   it("does not assume host authentication for other providers", () => {

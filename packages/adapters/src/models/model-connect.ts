@@ -15,11 +15,6 @@ import { supportedThinkingLevels } from "../runtime/thinking-levels.js";
 import { modelCredentialAuthKind } from "./catalog/catalog-availability.js";
 import { compatibleEndpointPreset } from "./compatible-endpoint-presets.js";
 import {
-  cloudflareModelConfigMessage,
-  cloudflareModelRouting,
-  isCloudflareModelProvider,
-} from "./endpoints/cloudflare-ai-gateway.js";
-import {
   assertAllowedOpenAiCompatibleUrl,
   assertHttpsForKeyedOpenAiCompatibleUrl,
 } from "./endpoints/openai-compatible-url.js";
@@ -193,7 +188,6 @@ export function buildModelConnectPlaintext(
   if (!modelOutputLeavesInputRoom(maxTokens, contextWindow)) {
     throw new Error("Maximum output tokens must leave room for input");
   }
-  const routing = cloudflareRoutingForConnect(input, previous);
   const models = previous?.models ? { models: previous.models } : {};
   if (apiKey) {
     if (apiKey.length < 8) throw new Error("API key must contain at least 8 characters");
@@ -203,7 +197,6 @@ export function buildModelConnectPlaintext(
       key: apiKey,
       ...(maxTokens !== undefined ? { maxTokens } : {}),
       ...limits,
-      ...routing,
       ...zdr,
       ...models,
     });
@@ -217,7 +210,6 @@ export function buildModelConnectPlaintext(
       key: previous.key,
       ...(maxTokens !== undefined ? { maxTokens } : {}),
       ...limits,
-      ...routing,
       ...zdr,
       ...models,
     });
@@ -258,32 +250,6 @@ function tryParseModelSecret(plaintext?: string): StoredModelSecret | undefined 
   } catch {
     return undefined;
   }
-}
-
-/**
- * Cloudflare routing is part of the saved key. Omitted fields keep
- * the previous connection's ids; a blank or unsafe value is rejected.
- */
-function cloudflareRoutingForConnect(
-  input: ModelConnectInput,
-  previous: ReturnType<typeof tryParseModelSecret>,
-): { accountId: string; gatewayId?: string } | undefined {
-  if (!isCloudflareModelProvider(input.provider)) return undefined;
-  const accountId =
-    input.accountId !== undefined
-      ? input.accountId
-      : previous?.kind === "api_key"
-        ? previous.accountId
-        : undefined;
-  const gatewayId =
-    input.gatewayId !== undefined
-      ? input.gatewayId
-      : previous?.kind === "api_key"
-        ? previous.gatewayId
-        : undefined;
-  const routing = cloudflareModelRouting({ provider: input.provider, accountId, gatewayId });
-  if (!routing) throw new Error(cloudflareModelConfigMessage(input.provider));
-  return routing;
 }
 
 /**

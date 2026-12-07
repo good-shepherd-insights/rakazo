@@ -4,7 +4,6 @@ import type { Judgment } from "./judge.js";
 import type { Operation } from "./measurement.js";
 import { OPERATION_KINDS } from "./measurement.js";
 import type { measureWorkflowSteps } from "./step-accounting.js";
-import type { DiagnosticWireObservation } from "./wire-observer.js";
 
 export type FailureCategory = "agent" | "product" | "provider" | "harness" | "incomplete";
 export type TrialResult = {
@@ -14,7 +13,6 @@ export type TrialResult = {
   stepAccounting?: ReturnType<typeof measureWorkflowSteps>;
   historyDiagnostics?: HistoryDiagnostic[];
   toolLoopDiagnostics?: DiagnosticToolObservation[];
-  wireDiagnostics?: DiagnosticWireObservation[];
   /** Largest tool list offered on a run's first model call. */
   offeredTools?: { count: number; bytes: number };
   backgroundFailures?: Record<string, number>;
@@ -32,8 +30,6 @@ export type TrialResult = {
   reason: string | null;
   criteria: Criterion[];
   judgment?: Judgment;
-  /** A hash of what the judge was asked, so a stored verdict stands only while the rubric is unchanged. */
-  judgedOn?: string;
   /** What the trial was graded on, so a new rubric can grade it again without running the bot. */
   evidence?: unknown;
   /** What the offline sandbox could not do in the trial; a regrade weighs a failure as the run did. */

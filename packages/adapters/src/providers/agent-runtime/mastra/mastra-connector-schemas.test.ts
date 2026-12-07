@@ -1,7 +1,6 @@
 import { toStandardSchema } from "@mastra/core/schema";
 import { describe, expect, it } from "vitest";
 import { importOpenApiDocument } from "../../../integrations/installed-connectors.js";
-import { parametersFor } from "../../../runtime/tools/tool-parameters.js";
 
 // Connector schemas as Mastra checks a call against them.
 describe("connector tool schemas", () => {
@@ -45,7 +44,7 @@ describe("connector tool schemas", () => {
         forest: [[{ name: "tree" }]],
       },
     };
-    expect(toStandardSchema(parametersFor(tool) as never)["~standard"].validate(args)).toEqual({
+    expect(toStandardSchema(tool.inputSchema as never)["~standard"].validate(args)).toEqual({
       value: args,
     });
   });

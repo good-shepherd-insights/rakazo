@@ -160,10 +160,6 @@ export const modelProviders = {
     // "No longer available to new users" (the 2.5 family).
     unservedModels: ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro"],
   },
-  "google-vertex": {
-    recommendedModel: "gemini-4-hydrogen",
-    hostCredentials: { source: "Google Cloud" },
-  },
   // Retired, answered with "does not exist" / "no longer available".
   groq: {
     recommendedModel: "openai/gpt-oss-120b",
@@ -189,9 +185,6 @@ export const modelProviders = {
   deepseek: {
     deployment: { keyEnv: "DEEPSEEK_API_KEY", defaultModel: "deepseek-flash" },
   },
-  "cloudflare-workers-ai": { recommendedModel: "@cf/openai/gpt-oss-20b" },
-  azure: { displayName: "Azure OpenAI" },
-  "amazon-bedrock": { hostCredentials: { source: "AWS IAM", resolvedAtRequest: true } },
   [OPENCODE_CLI_PROVIDER_ID]: {
     hostCredentials: { source: OPENCODE_CLI_CREDENTIAL_SOURCE, resolvedAtRequest: true },
   },

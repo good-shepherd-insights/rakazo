@@ -16,7 +16,6 @@ import {
   compatibleEndpointPresetsFor,
 } from "../compatible-endpoint-presets.js";
 import { defaultModelId, defaultModelProvider } from "../default-model-env.js";
-import { cloudflareRoutingFields } from "../endpoints/cloudflare-ai-gateway.js";
 import { localModelCard } from "../local-provider.js";
 import { LOCAL_PROVIDER_ID, localModelIds } from "../local-provider-id.js";
 import { openAiCompatibleVisionModelIds } from "../model-modalities.js";
@@ -163,7 +162,6 @@ function compatibleProvider(): CatalogProvider {
   const model = (id: string, name = id): CatalogModel => ({
     id,
     name,
-    api: "@ai-sdk/openai-compatible",
     provider: OPENAI_COMPATIBLE_PROVIDER_ID,
     baseUrl: "",
     reasoning: false,
@@ -189,7 +187,7 @@ function providerListings(provider: CatalogProvider): CatalogListing[] {
   const definition = modelProviderDefinition(provider.id);
   const signIn = definition?.signIn;
   const compatible = provider.id === OPENAI_COMPATIBLE_PROVIDER_ID;
-  const routingFields = definition?.routingFields ?? cloudflareRoutingFields(provider.id);
+  const routingFields = definition?.routingFields;
   const modelIds = provider.models.map((model) => model.id);
   const placeholder = { id: COMPATIBLE_PLACEHOLDER_ID, name: TYPED_MODEL_LABEL, input: ["text"] };
   const models = provider.typed

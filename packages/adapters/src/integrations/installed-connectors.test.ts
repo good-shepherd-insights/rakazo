@@ -9,7 +9,6 @@ import {
   catalogApprovalRequest,
   createApprovedEffectReplayQueue,
 } from "../approvals/approval-effect.js";
-import { parametersFor } from "../runtime/tools/tool-parameters.js";
 import { parseConnectorToolArgs, SELECTED_SCHEMA_MAX_BYTES } from "../tools/lazy-tool-catalog.js";
 import {
   applyMcpSourcePreset,

@@ -1,6 +1,7 @@
 import type { AgentRunModel } from "@rakazo/adapter-kit";
 import { MODEL_REQUEST_LIMIT_ERROR, normalizeRunError } from "@rakazo/core";
 import { APICallError } from "ai";
+import { runtimeModel } from "../runtime/agent-runtime-factory.js";
 import { MODEL_CONNECT_CHECK_REQUEST } from "./model-connect-check.prompt.js";
 import { modelEndpoint, UnknownModelError } from "./model-resolver.js";
 
@@ -29,7 +30,7 @@ export async function verifyModelServesAgents(
     AgentRunModel,
     "provider" | "id" | "apiKey" | "accountId" | "gatewayId" | "projectId" | "region" | "maxTokens"
   >,
-  options: { fetch?: typeof globalThis.fetch; signal?: AbortSignal } = {},
+  options: { signal?: AbortSignal } = {},
 ): Promise<void> {
   options.signal?.throwIfAborted();
   let endpoint: Awaited<ReturnType<typeof modelEndpoint>>;
@@ -48,7 +49,8 @@ export async function verifyModelServesAgents(
   const ceiling = Math.min(MODEL_CONNECT_CHECK_MAX_TOKENS, endpoint.model.maxTokens ?? Infinity);
   try {
     // A stream is returned once the provider accepted the request; the check needs no more.
-    const { stream } = await endpoint.languageModel!(options.fetch).doStream({
+    const model = await runtimeModel(endpoint);
+    const { stream } = await model.doStream({
       ...MODEL_CONNECT_CHECK_REQUEST,
       maxOutputTokens: ceiling,
       abortSignal: signal,

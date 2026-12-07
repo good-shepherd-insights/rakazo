@@ -6,10 +6,6 @@ import {
 import { canUseCompatibleModelAsDefault } from "@rakazo/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { COMPATIBLE_ENDPOINT_PRESETS } from "./compatible-endpoint-presets.js";
-import {
-  CLOUDFLARE_AI_GATEWAY_CONFIG_MESSAGE,
-  CLOUDFLARE_AI_GATEWAY_PROVIDER_ID,
-} from "./endpoints/cloudflare-ai-gateway.js";
 import { buildModelConnectPlaintext, modelCredentialDto } from "./model-connect.js";
 import { parseModelSecret, serializeModelSecret } from "./model-secret.js";
 import { connectionModelSettings, withModelSettings } from "./model-settings.js";
@@ -260,106 +256,6 @@ describe("openai-codex API key guard", () => {
         gatewayId: "gateway-1",
       }),
     ).toBe("sk-test-key-123");
-  });
-
-  it("stores Workers AI account routing and preserves it without a replacement key", () => {
-    const provider = "cloudflare-workers-ai";
-    const plaintext = connectAsOwner({
-      provider,
-      apiKey: "cf-test-key-value",
-      accountId: "account-fixture",
-    });
-    const saved = { kind: "api_key", key: "cf-test-key-value", accountId: "account-fixture" };
-    expect(parseModelSecret(plaintext)).toEqual(saved);
-    expect(parseModelSecret(connectAsOwner({ provider, maxTokens: 2048 }, plaintext))).toEqual({
-      ...saved,
-      maxTokens: 2048,
-    });
-    expect(
-      parseModelSecret(connectAsOwner({ provider, accountId: "account-updated" }, plaintext)),
-    ).toEqual({ ...saved, accountId: "account-updated" });
-    expect(() => connectAsOwner({ provider, apiKey: "cf-test-key-value" })).toThrow(
-      "Cloudflare Workers AI needs an account ID.",
-    );
-    expect(() => connectAsOwner({ provider, accountId: "../account" }, plaintext)).toThrow(
-      "Cloudflare Workers AI needs an account ID.",
-    );
-  });
-
-  it("stores Cloudflare AI Gateway routing with the key and keeps it on a limit update", () => {
-    const input = {
-      provider: CLOUDFLARE_AI_GATEWAY_PROVIDER_ID,
-      apiKey: "cf-test-key-value",
-      accountId: "acct1234",
-      gatewayId: "gateway-1",
-    };
-    const plaintext = connectAsOwner(input);
-    expect(parseModelSecret(plaintext)).toEqual({
-      kind: "api_key",
-      key: "cf-test-key-value",
-      accountId: "acct1234",
-      gatewayId: "gateway-1",
-    });
-    expect(
-      parseModelSecret(
-        connectAsOwner({ provider: CLOUDFLARE_AI_GATEWAY_PROVIDER_ID, maxTokens: 4096 }, plaintext),
-      ),
-    ).toEqual({
-      kind: "api_key",
-      key: "cf-test-key-value",
-      maxTokens: 4096,
-      accountId: "acct1234",
-      gatewayId: "gateway-1",
-    });
-    expect(
-      modelCredentialDto(
-        {
-          id: "cred-cf",
-          provider: CLOUDFLARE_AI_GATEWAY_PROVIDER_ID,
-          label: "Cloudflare AI Gateway",
-          isDefault: false,
-        },
-        plaintext,
-      ),
-    ).toMatchObject({ accountId: "acct1234", gatewayId: "gateway-1" });
-    expect(() =>
-      connectAsOwner({
-        provider: CLOUDFLARE_AI_GATEWAY_PROVIDER_ID,
-        apiKey: "cf-test-key-value",
-      }),
-    ).toThrow(CLOUDFLARE_AI_GATEWAY_CONFIG_MESSAGE);
-    expect(
-      parseModelSecret(
-        connectAsOwner(
-          { provider: CLOUDFLARE_AI_GATEWAY_PROVIDER_ID, accountId: "acct9999" },
-          plaintext,
-        ),
-      ),
-    ).toEqual({
-      kind: "api_key",
-      key: "cf-test-key-value",
-      accountId: "acct9999",
-      gatewayId: "gateway-1",
-    });
-    expect(
-      parseModelSecret(
-        connectAsOwner(
-          { provider: CLOUDFLARE_AI_GATEWAY_PROVIDER_ID, gatewayId: "gateway-2" },
-          plaintext,
-        ),
-      ),
-    ).toEqual({
-      kind: "api_key",
-      key: "cf-test-key-value",
-      accountId: "acct1234",
-      gatewayId: "gateway-2",
-    });
-    expect(() =>
-      connectAsOwner(
-        { provider: CLOUDFLARE_AI_GATEWAY_PROVIDER_ID, accountId: "acct/secret" },
-        plaintext,
-      ),
-    ).toThrow(CLOUDFLARE_AI_GATEWAY_CONFIG_MESSAGE);
   });
 });
 

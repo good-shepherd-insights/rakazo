@@ -551,7 +551,6 @@
   "packages/adapters/src/runtime/provider-request-shape.ts:ProviderRequestShape",
   "packages/adapters/src/runtime/provider-request-shape.ts:REQUEST_ID_HEADERS",
   "packages/adapters/src/runtime/provider-request-shape.ts:RejectedProviderRequest",
-  "packages/adapters/src/runtime/runtime-model.ts:ModelCall",
   "packages/adapters/src/runtime/thinking-levels.ts:ThinkingModel",
   "packages/adapters/src/runtime/thinking-levels.ts:clampThinkingLevel",
   "packages/adapters/src/runtime/tools/ask-user.ts:redactedAskUserDetail",

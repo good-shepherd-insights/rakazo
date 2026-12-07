@@ -6,7 +6,6 @@ import {
   prepareGraphqlInstall,
 } from "../../../integrations/graphql-connectors.js";
 import { InstalledConnectorProvider } from "../../../integrations/installed-connectors.js";
-import { parametersFor } from "../../../runtime/tools/tool-parameters.js";
 import { parseConnectorToolArgs } from "../../../tools/lazy-tool-catalog.js";
 
 type TypeRef = { kind: string; name?: string; ofType?: TypeRef };
@@ -56,7 +55,7 @@ function toolFor(args: Argument[]): ConnectorTool {
 }
 
 function schemasFor(tool: ConnectorTool): Record<string, unknown>[] {
-  return [tool.inputSchema, JSON.parse(JSON.stringify(parametersFor(tool)))];
+  return [tool.inputSchema, JSON.parse(JSON.stringify(tool.inputSchema))];
 }
 
 type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
@@ -64,7 +63,7 @@ type JsonObject = { [key: string]: JsonValue };
 
 function checkedArguments(tool: ConnectorTool, args: JsonObject) {
   // Mastra's validator, as the runtime checks a call.
-  const result = toStandardSchema(parametersFor(tool) as never)["~standard"].validate(args);
+  const result = toStandardSchema(tool.inputSchema as never)["~standard"].validate(args);
   if ("then" in result || result.issues) throw new Error(JSON.stringify(result));
   return result.value as Record<string, unknown>;
 }

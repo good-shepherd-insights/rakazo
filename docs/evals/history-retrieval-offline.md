@@ -139,13 +139,6 @@ universal vision-token upper bound. Offline HTTP and delegated screenshot tests
 exercise valid PNG and GIF images larger than 1 MB within a 128k model window; computer
 replay also uses that normal window rather than an oversized workaround.
 
-The history CLI's optional `--wire-diagnostics` flag records allowlisted cursor
-controls for the synthetic long-tool-loop cases after SDK serialization. It
-retains neither prompts nor request identifiers, credentials, or URLs. An offline
-The previous runtime HTTP test verifies all twelve dependent tool results, including the terminal
-null cursor, survive serialization and context selection. This makes future live
-failures diagnosable; it does not establish the cause of an earlier failed run.
-
 Reproduce the ordinary offline checks with:
 
 ```sh

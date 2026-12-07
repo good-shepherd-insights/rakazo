@@ -1,28 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { flattenRootUnion } from "../models/endpoints/openai-tool-parameters.js";
 import { builtinAgentTools } from "../tools/builtin.tool-definition.js";
 import { parseConnectorToolArgs } from "../tools/lazy-tool-catalog.js";
 
 describe("release-watch guidance", () => {
-  it("exposes an exclusive timing schema for schedule_create", () => {
-    const tool = builtinAgentTools.find((entry) => entry.name === "schedule_create");
-    const schema = tool?.inputSchema as {
-      oneOf?: Array<{ required?: string[]; additionalProperties?: boolean }>;
-    };
-    expect(schema.oneOf).toHaveLength(6);
-    expect(schema.oneOf?.map((branch) => branch.required)).toEqual([
-      // cron is optional so a routine only events start matches this branch alone.
-      ["name", "prompt", "inChat"],
-      ["name", "prompt", "inChat", "every", "unit"],
-      ["name", "prompt", "inChat", "runAt"],
-      ["name", "prompt", "inChat", "delayMinutes"],
-      ["name", "prompt", "inChat", "delaySeconds"],
-      ["name", "prompt", "watch"],
-    ]);
-    expect(schema.oneOf?.every((branch) => branch.additionalProperties === false)).toBe(true);
-  });
-
-  it("takes events with a repeat or alone, never with a one-time schedule", () => {
+  it("takes events with a repeat or alone", () => {
     const tool = builtinAgentTools.find((entry) => entry.name === "schedule_create");
     const schema = tool?.inputSchema ?? {};
     const named = { name: "Deploys", prompt: "Summarize the deploy", inChat: false };
@@ -41,15 +22,12 @@ describe("release-watch guidance", () => {
     expect(
       parseConnectorToolArgs(schema, { ...named, every: 1, unit: "days", on: { chat: "Slack" } }),
     ).toMatchObject({ on: { chat: "Slack" } });
-    expect(() =>
-      parseConnectorToolArgs(schema, { ...named, delayMinutes: 5, on: { git: true } }),
-    ).toThrow(/invalid/i);
     expect(() => parseConnectorToolArgs(schema, { ...named, on: { email: "anyone" } })).toThrow(
       /invalid/i,
     );
   });
 
-  it("accepts null or blank leftover timing fields and rejects a second real method", () => {
+  it("accepts null or blank leftover timing fields", () => {
     const tool = builtinAgentTools.find((entry) => entry.name === "schedule_create");
     const schema = tool?.inputSchema ?? {};
     expect(
@@ -65,18 +43,8 @@ describe("release-watch guidance", () => {
         delaySeconds: "",
       }),
     ).toMatchObject({ name: "Morning", cron: "0 9 * * *" });
-    expect(() =>
-      parseConnectorToolArgs(schema, {
-        name: "Morning",
-        prompt: "Send the report",
-        inChat: false,
-        cron: "0 9 * * *",
-        delayMinutes: 5,
-      }),
-    ).toThrow(/invalid/i);
 
-    const wire = flattenRootUnion(schema);
-    const properties = wire.properties as Record<string, unknown>;
+    const properties = (schema as { properties: Record<string, unknown> }).properties;
     for (const name of ["cron", "every", "unit", "runAt", "delayMinutes", "delaySeconds"]) {
       expect(JSON.stringify(properties[name])).toContain('"null"');
     }

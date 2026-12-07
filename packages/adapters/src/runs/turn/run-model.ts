@@ -7,12 +7,6 @@ import {
   matchingAdminDeploymentModel,
   resolveDeploymentModel,
 } from "../../models/deployment-model.js";
-import {
-  CLOUDFLARE_AI_GATEWAY_CONFIG_MESSAGE,
-  CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
-  cloudflareModelConfigMessage,
-  cloudflareProviderEnv,
-} from "../../models/endpoints/cloudflare-ai-gateway.js";
 import { assertAllowedOpenAiCompatibleUrl } from "../../models/endpoints/openai-compatible-url.js";
 import { LOCAL_PROVIDER_ID } from "../../models/local-provider-id.js";
 import {
@@ -48,12 +42,7 @@ export function runtimeFallbackModel(runtime: AgentRuntime) {
 }
 
 export function isTerminalModelSetupError(error: unknown): boolean {
-  return (
-    error instanceof UnavailableModelForAuthError ||
-    (error instanceof Error &&
-      (error.message === CLOUDFLARE_AI_GATEWAY_CONFIG_MESSAGE ||
-        error.message === cloudflareModelConfigMessage(CLOUDFLARE_WORKERS_AI_PROVIDER_ID)))
-  );
+  return error instanceof UnavailableModelForAuthError;
 }
 
 export async function fleetPrepareDeps(
@@ -215,11 +204,6 @@ function storedModelRunFields(
     }
   }
   const settings = connectionModelSettings(secret, provider, modelId, credential);
-  cloudflareProviderEnv({
-    provider,
-    accountId: apiKeySecret?.accountId,
-    gatewayId: apiKeySecret?.gatewayId,
-  });
   return {
     baseUrl,
     headers: endpoint?.headers,
@@ -306,7 +290,6 @@ async function resolveModelKeyMaterial(
       if (credential.provider === OPENAI_COMPATIBLE_PROVIDER_ID) {
         throw new UnavailableModelForAuthError(UNKNOWN_PROVIDER_MODEL);
       }
-      cloudflareProviderEnv({ provider });
       return { apiKey: operatorModelKey(deps, provider), redact: [] };
     }
     const plaintext = await deps.secretStore.load(row.ciphertext, row.id);
@@ -339,7 +322,6 @@ async function resolveModelKeyMaterial(
   }
   if (requireStoredSecret)
     throw new ModelConnectionGoneError("Backup model credential is no longer available");
-  cloudflareProviderEnv({ provider });
   const admin = matchingAdminDeploymentModel(adminSettings, provider, modelId);
   return {
     apiKey: admin

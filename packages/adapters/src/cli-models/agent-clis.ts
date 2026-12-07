@@ -18,7 +18,6 @@ export function agentCliModel(descriptor: AcpAgentDescriptor, id: string): Runti
   return {
     id,
     name: id,
-    api: "acp",
     provider: descriptor.id,
     baseUrl: "",
     reasoning: false,

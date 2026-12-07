@@ -18,13 +18,11 @@ import { agentStorage, MastraAgentRuntime, ofBot } from "./mastra-runtime.js";
 const endpoint: RuntimeModelEndpoint = {
   provider: "test",
   modelId: "m",
-  protocol: "chat-completions",
-  baseUrl: "http://127.0.0.1:1",
-  headers: {},
+  router: undefined,
+  providerOptions: {},
   model: {
     id: "m",
     name: "m",
-    api: "openai-completions",
     provider: "test",
     baseUrl: "http://127.0.0.1:1",
     reasoning: false,
@@ -75,10 +73,10 @@ function runtimeFor(
   { resolveModel = async () => endpoint, ...options }: Partial<RuntimeOptions> = {},
 ) {
   return new MastraAgentRuntime({
-    resolveModel: async (config, signal) => ({
-      languageModel: () => model,
-      ...(await resolveModel(config, signal)),
-    }),
+    resolveModel: async (config, signal) => {
+      const resolved = await resolveModel(config, signal);
+      return { ...resolved, router: resolved.router ?? model };
+    },
     ...options,
   });
 }
@@ -158,37 +156,14 @@ describe("MastraAgentRuntime", () => {
     ]);
   });
 
-  it("builds every model of the run for the conversation's session", async () => {
+  it("sends every call the endpoint's provider options, within its reply limit", async () => {
     const { model } = runtimeReplying(textReply("hello"));
-    const languageModel = vi.fn(() => model);
+    const providerOptions = { openai: { reasoningEffort: "high", store: false } };
     const runtime = runtimeFor(model, {
-      resolveModel: async () => ({ ...endpoint, languageModel }),
+      resolveModel: async () => ({ ...endpoint, providerOptions }),
     });
     await collect(runtime.run(request()));
-    expect(languageModel.mock.calls.map((call) => (call as unknown[])[1])).toEqual([
-      { sessionId: "t:b" },
-    ]);
-  });
-
-  it("calls a reasoning model at its configuration's thinking level, within its reply limit", async () => {
-    const { model } = runtimeReplying(textReply("hello"));
-    const thinker = { ...endpoint, model: { ...endpoint.model, reasoning: true } };
-    const runtime = runtimeFor(model, { resolveModel: async () => thinker });
-    const thinking = { model: { provider: "test", id: "m", thinkingLevel: "high" as const } };
-    await collect(runtime.run(request(thinking)));
-    expect(model.doStreamCalls[0]).toMatchObject({ maxOutputTokens: 4096, reasoning: "high" });
-  });
-
-  it("builds the run's model for the run's user, whom OpenRouter is told", async () => {
-    const { model } = runtimeReplying(textReply("hello"));
-    const languageModel = vi.fn(() => model);
-    const runtime = runtimeFor(model, {
-      resolveModel: async (config) => ({ ...endpoint, provider: config.provider, languageModel }),
-    });
-    await collect(runtime.run(request(), { userId: "user-1" }));
-    expect(languageModel.mock.calls.map((call) => (call as unknown[])[1])).toEqual([
-      { sessionId: "t:b", userId: "user-1" },
-    ]);
+    expect(model.doStreamCalls[0]).toMatchObject({ maxOutputTokens: 4096, providerOptions });
   });
 
   it("reports nothing for a step without usage", async () => {
@@ -449,7 +424,7 @@ describe("MastraAgentRuntime", () => {
           ],
         });
         models.set(index, model);
-        return { ...endpoint, modelId: index, languageModel: () => model };
+        return { ...endpoint, modelId: index, router: model };
       },
     });
     const stoppedToolRunning = deferred<void>();

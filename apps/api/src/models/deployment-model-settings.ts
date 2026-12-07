@@ -201,10 +201,7 @@ async function verifyKey(
   signal?: AbortSignal,
 ) {
   try {
-    await deps.modelConnectionCheck?.(
-      { provider, id: modelId, apiKey },
-      { fetch: deps.modelConnectionFetch, signal },
-    );
+    await deps.modelConnectionCheck?.({ provider, id: modelId, apiKey }, { signal });
   } catch (error) {
     // A cancelled save is not a rejected key.
     if (signal?.aborted) throw error;

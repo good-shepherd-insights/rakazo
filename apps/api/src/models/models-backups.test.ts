@@ -381,19 +381,6 @@ describe("role-based model settings API", () => {
       expect((await response.json()).json).toMatchObject({ primary, deploymentPrimary: null });
     });
 
-    it("keeps an approval default served by a connection stored under a provider alias", async () => {
-      clearApprovalEnvironment();
-      vi.stubEnv("RAKAZO_AUTO_REVIEW_PROVIDER", "azure");
-      vi.stubEnv("RAKAZO_AUTO_REVIEW_MODEL", "gpt-4o");
-      const { call } = setup({ credentialProvider: "azure-openai-responses" });
-      const { response } = await call("models/role", { role: "approval" });
-      expect(response.status).toBe(200);
-      expect((await response.json()).json.deploymentPrimary).toEqual({
-        provider: "azure",
-        modelId: "gpt-4o",
-      });
-    });
-
     it.each(["retired", "missing", "unreadable"])(
       "omits an approval default with %s authentication",
       async (state) => {

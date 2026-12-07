@@ -1,35 +1,21 @@
 import type { AgentRunModel } from "@rakazo/adapter-kit";
-import type { ModelApiProtocol } from "@rakazo/contracts";
-import type { LanguageModel } from "ai";
+import type { JSONValue } from "ai";
 
 /** Everything a runtime needs to call a model, independent of the runtime and the catalog. */
 export interface RuntimeModelEndpoint {
   provider: string;
   modelId: string;
-  /** The standard protocol the call speaks; absent when the provider's own API carries it. */
-  protocol?: ModelApiProtocol;
-  baseUrl: string;
   apiKey?: string;
-  headers: Record<string, string>;
   /** The model as called: its window, what it accepts, and any reply limit to request. */
   model: RuntimeModel;
   /**
-   * The AI SDK model, built by the provider's own folder when the endpoint was resolved; absent
-   * where only the protocol, base URL and key describe the call.
+   * What the run calls, as Mastra's agent takes a model: a model router config, or the model a
+   * code-sdk subscription sign-in gives. Typed where Mastra is a dependency.
    */
-  languageModel?: (fetch?: typeof globalThis.fetch, call?: ModelCall) => LanguageModelV4;
+  router: unknown;
+  /** Provider options every call of the run sends. */
+  providerOptions: Record<string, Record<string, JSONValue>>;
 }
-
-/** What one run's model calls share: the conversation's session and the user it runs for. */
-export interface ModelCall {
-  /** For prompt cache keys and provider session affinity. */
-  sessionId?: string;
-  /** Sent where the provider takes an end-user id, such as OpenRouter. */
-  userId?: string;
-}
-
-/** An AI SDK model of the version the runtimes call. */
-export type LanguageModelV4 = Extract<LanguageModel, { specificationVersion: "v4" }>;
 
 /** Resolves a run's configured model to the endpoint to call. */
 export type RuntimeModelResolver = (
@@ -45,8 +31,6 @@ export type RuntimeModelResolver = (
 export interface RuntimeModel {
   id: string;
   name: string;
-  /** The wire protocol, as the runtime's catalog names it. */
-  api: string;
   provider: string;
   baseUrl: string;
   headers?: Record<string, string>;

@@ -96,9 +96,7 @@ repeated answers passed; one strict long-loop completion/component/approval test
 failed. Its earlier observer recorded a valid raw response with `nextCursor`.
 Exact outgoing bodies were not retained, so neither raw presence nor the model's
 claim proves serialization loss. Deterministic wire tests preserve the controls;
-the live failure's cause remains unproven. New opt-in eval wire diagnostics retain
-only bounded synthetic controls after serialization to investigate a future run.
-They do not regrade this failure.
+the live failure's cause remains unproven.
 
 The latest run's 238 provider-priced calls had p50/p95 latency
 10.124/30.259 seconds. Charges, model counts and known token buckets reconciled;
@@ -166,7 +164,3 @@ pnpm exec tsx packages/testkit/src/cli/evals.ts \
   --case history-1000-repeated-recall-v2 \
   --case history-10000-repeated-recall-v2
 ```
-
-Add `--wire-diagnostics` only for the synthetic history loops when model-facing
-control evidence is needed. It forwards transport requests unchanged, restores
-fetch after the workflow, and records no prompts, headers, URLs or raw identifiers.

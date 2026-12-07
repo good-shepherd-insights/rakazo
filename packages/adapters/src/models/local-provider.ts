@@ -52,7 +52,6 @@ export function localModelCard(modelId: string): CatalogModel {
   return {
     id: modelId,
     name: modelId,
-    api: "@ai-sdk/openai-compatible",
     provider: LOCAL_PROVIDER_ID,
     baseUrl: localBaseUrl(),
     reasoning,

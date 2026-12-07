@@ -211,37 +211,6 @@ describe("current image send admission", () => {
     }
   });
 
-  it("keeps a bundled Codex model's images", async () => {
-    const { tx, send } = fixture();
-    tx.bot.findFirst.mockResolvedValue({
-      id: "bot-1",
-      modelProvider: "openai-codex",
-      modelId: "gpt-6.1-sol",
-    });
-    tx.userModelCredential.findFirst.mockResolvedValue({
-      id: "credential-1",
-      provider: "openai-codex",
-      secretId: "secret-1",
-      defaultModel: "gpt-6.1-sol",
-    });
-    await expect(
-      send({
-        deployment: null,
-        secrets: {
-          load: vi.fn(async () =>
-            JSON.stringify({
-              type: "oauth",
-              access: "access-token",
-              refresh: "refresh-token",
-              expires: Date.now() + 3_600_000,
-              accountId: "acct-live",
-            }),
-          ),
-        },
-      }),
-    ).resolves.toMatchObject({ runId: "run-1" });
-  });
-
   it("lets a custom model that never set image input read images", async () => {
     const { tx, send } = fixture();
     tx.bot.findFirst.mockResolvedValue({

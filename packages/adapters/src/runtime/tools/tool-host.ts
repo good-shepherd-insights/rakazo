@@ -12,7 +12,6 @@ import { askUserCard } from "./ask-user.js";
 import { COMPUTER_MODE_TOOLS } from "./computer-mode.js";
 import { reportToolCompletion } from "./tool-completion.js";
 import { toolExecutionId } from "./tool-execution-id.js";
-import { parametersFor } from "./tool-parameters.js";
 import {
   ASK_USER_WAITING_REPLY,
   missingExecutorReply,
@@ -75,7 +74,7 @@ export interface RunTool {
   description: string;
   /** A call that must not run beside a sibling call of the same model step. */
   sequential: boolean;
-  parameters: ReturnType<typeof parametersFor>;
+  parameters: Record<string, unknown>;
   /** Runs a call; `emit` puts its events in the stream of the step that made it. */
   execute(
     toolCallId: string,
@@ -142,7 +141,7 @@ function runTool(
       tool.name === "remember" ||
       tool.name === "request_secret" ||
       PAGE_CHANGING_TOOL_NAMES.has(tool.name),
-    parameters: parametersFor(tool),
+    parameters: tool.inputSchema,
     execute: async (toolCallId, params, emit = host.emit): Promise<ToolCallResult> => {
       host.signal.throwIfAborted();
       if (

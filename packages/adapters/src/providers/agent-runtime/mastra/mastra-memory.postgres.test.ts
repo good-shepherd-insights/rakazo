@@ -24,11 +24,9 @@ const textReply = (text: string) =>
 const endpoint = {
   provider: "test",
   modelId: "m",
-  protocol: "chat-completions",
-  baseUrl: "http://127.0.0.1:1",
-  headers: {},
+  providerOptions: {},
   model: {
-    ...{ id: "m", name: "m", api: "openai-completions", provider: "test", reasoning: false },
+    ...{ id: "m", name: "m", provider: "test", reasoning: false },
     ...{ baseUrl: "http://127.0.0.1:1", input: ["text"], contextWindow: 128_000, maxTokens: 4096 },
   },
 };
@@ -180,7 +178,7 @@ describePostgres("Mastra memory row policies", () => {
         ({
           ...endpoint,
           model: { ...endpoint.model, ...window },
-          languageModel: () => model,
+          router: model,
         }) as never,
       ...{ pool: db!.pool, sealer: documentSealer(db!.prisma) },
     });

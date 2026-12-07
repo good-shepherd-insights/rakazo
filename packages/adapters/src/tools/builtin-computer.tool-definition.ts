@@ -38,7 +38,6 @@ export const attachFileWithScreenshot: ConnectorTool = {
       screenshot: { type: "boolean", const: true },
     },
     required: [],
-    oneOf: [{ required: ["path"] }, { required: ["screenshot"] }],
   },
 };
 

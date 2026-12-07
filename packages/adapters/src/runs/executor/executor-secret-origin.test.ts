@@ -1,7 +1,6 @@
 import type { AgentToolExecutionObserver, ComputerRef } from "@rakazo/adapter-kit";
 import * as Logging from "@rakazo/logging";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { parametersFor } from "../../runtime/tools/tool-parameters.js";
 import { EncryptedSecretStore } from "../../secrets/secrets.js";
 import { conversationTools } from "../../tools/builtin-conversation.tool-definition.js";
 import { createRunExecutor } from "./executor.js";
@@ -63,7 +62,7 @@ async function requestSecretWith(origin: string, extra: Record<string, unknown> 
       ...extra,
     };
     // The tool's zod schema (`~standard`), which Mastra validates with and parses by.
-    const schema = parametersFor(tool) as unknown as {
+    const schema = tool.inputSchema as unknown as {
       "~standard": { validate(value: unknown): { value?: unknown; issues?: readonly unknown[] } };
     };
     const checked = schema["~standard"].validate(args);

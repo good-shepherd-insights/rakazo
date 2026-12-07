@@ -32,7 +32,9 @@ function streamingModel(text: string) {
 
 describe("spoken reply summaries", () => {
   it("are produced on a Mastra deployment", async () => {
+    // Mastra's model router calls the provider with the global fetch.
     const modelFetch = streamingModel("Short spoken summary.");
+    vi.stubGlobal("fetch", modelFetch);
     const model: AgentRunRequest["model"] = {
       provider: "openai-compatible",
       id: "fixture-model",
@@ -41,7 +43,7 @@ describe("spoken reply summaries", () => {
     };
     const summarize = createSpeechSummarizer({
       prisma: {} as never,
-      runtime: await createAgentRuntime("mastra", { modelFetch }),
+      runtime: await createAgentRuntime("mastra"),
       resolveModel: async () => model,
     });
     const actor = { userId: "user-1", spaceId: "space-1" } as Actor;

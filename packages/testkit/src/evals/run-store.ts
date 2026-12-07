@@ -1,12 +1,8 @@
 import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { gunzipSync, gzipSync } from "node:zlib";
-import type { EvalCase } from "./cases.js";
-import { caseKey } from "./fingerprint.js";
-import { gradedAsStored, regradable } from "./grading.js";
+import { gzipSync } from "node:zlib";
 import type { RecordedJudge } from "./judge-identity.js";
-import { judgeDifferences } from "./judge-identity.js";
 import type { TrialResult } from "./report.js";
 
 /** The parts of an eval report the store reads; the rest is kept as written. */
@@ -24,10 +20,10 @@ export type StoredReport = {
   trials: TrialResult[];
 };
 
-/** One line of `index.jsonl`: enough to list, compare and match runs without opening them. */
+/** One line of `index.jsonl`: enough to list and compare runs without opening them. */
 export type RunIndexEntry = {
   fingerprint: string;
-  /** Imported from before fingerprints; listed and viewable, never reused. */
+  /** Saved without a fingerprint, keyed by its content. */
   legacy?: true;
   /** Where an imported report came from, such as its folder and file name. */
   label?: string;
@@ -55,23 +51,11 @@ export type RunIndexEntry = {
   path: string;
 };
 
-export type CasePlan =
-  | { kind: "run" }
-  | { kind: "reuse" | "regrade"; from: RunIndexEntry; trials: TrialResult[] };
-
-/** Trials whose outcome is the bot's, not the harness's, provider's or clock's. */
-const usable = (trial: TrialResult) =>
-  !trial.cleanupFailed &&
-  (trial.status === "passed" ||
-    (trial.status === "failed" && (trial.category === "agent" || trial.category === "product")));
-
 /**
  * Finished eval runs kept by fingerprint: `index.jsonl` with one line per run, and each report
  * gzipped under its fingerprint. Nothing here knows which model or provider ran.
  */
 export class RunStore {
-  private readonly reports = new Map<string, StoredReport>();
-
   constructor(readonly dir: string) {}
 
   entries(): RunIndexEntry[] {
@@ -89,20 +73,9 @@ export class RunStore {
       });
   }
 
-  read(entry: RunIndexEntry): StoredReport {
-    let report = this.reports.get(entry.path);
-    if (!report) {
-      report = JSON.parse(
-        gunzipSync(readFileSync(path.join(this.dir, entry.path))).toString("utf8"),
-      ) as StoredReport;
-      this.reports.set(entry.path, report);
-    }
-    return report;
-  }
-
   /**
    * Saves a report under its fingerprint and indexes it. A report with no fingerprint is legacy:
-   * it is keyed by its content and never matched for reuse.
+   * it is keyed by its content.
    */
   save(report: StoredReport, options: { label?: string } = {}): RunIndexEntry {
     const json = JSON.stringify(report);
@@ -179,54 +152,6 @@ export class RunStore {
       mode: 0o600,
     });
     return entry;
-  }
-
-  /**
-   * How to get a case's trials: from a stored run with the same fingerprint (as they are under the
-   * same judge and checks, regraded under another), or by running it. Prefers a run with enough
-   * trials, then one that needs no regrade, then the newest. Trials keep their numbers; a planned trial with no
-   * usable stored trial of that number still runs.
-   */
-  plan(input: {
-    scenario: EvalCase;
-    strategy: string;
-    /** Trials the run wants; more stored than that does not make a run a better source. */
-    trials: number;
-    fingerprint: string;
-    judge: RecordedJudge | null;
-  }): CasePlan {
-    const key = caseKey(input.scenario.id, input.strategy);
-    const graded = !!(input.scenario.judge || input.scenario.observe);
-    const candidates = this.entries()
-      .filter((entry) => !entry.legacy && entry.cases[key] === input.fingerprint)
-      .map((entry) => {
-        const trials = this.read(entry)
-          .trials.filter(
-            (t) =>
-              t.caseId === input.scenario.id &&
-              t.trial <= input.trials &&
-              (t.strategy ?? "current") === input.strategy &&
-              usable(t) &&
-              regradable(input.scenario, t),
-          )
-          .sort((a, b) => a.trial - b.trial);
-        // Stored verdicts stand only while the judge and the case's own checks give them again.
-        // A judge whose settings went unrecorded may have graded differently, so it regrades.
-        const current =
-          (!graded || judgeDifferences(this.read(entry).judge, input.judge).length === 0) &&
-          trials.every((t) => gradedAsStored(input.scenario, t));
-        return { entry, trials, current };
-      })
-      .filter((candidate) => candidate.trials.length > 0)
-      .sort(
-        (a, b) =>
-          Math.min(b.trials.length, input.trials) - Math.min(a.trials.length, input.trials) ||
-          Number(b.current) - Number(a.current) ||
-          b.entry.startedAt.localeCompare(a.entry.startedAt),
-      );
-    const best = candidates[0];
-    if (!best) return { kind: "run" };
-    return { kind: best.current ? "reuse" : "regrade", from: best.entry, trials: best.trials };
   }
 }
 

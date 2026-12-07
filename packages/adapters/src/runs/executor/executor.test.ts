@@ -5,14 +5,8 @@ import { BACKGROUND_HELPER_TRIGGER, isOwnerStartedRun, ONCE_ROUTINE_CRON } from 
 import type { PrismaClient } from "@rakazo/db";
 import { personalOrManagedOrganizationItemIn, RunHistoryWriteError } from "@rakazo/db";
 import { createLogger, createTestSink, installLogger } from "@rakazo/logging";
-import { streamText } from "ai";
 import { describe, expect, it, vi } from "vitest";
 import { parseUpdateBotPatch } from "../../bots/update-bot-patch.js";
-import {
-  CLOUDFLARE_AI_GATEWAY_CONFIG_MESSAGE,
-  CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
-  cloudflareModelConfigMessage,
-} from "../../models/endpoints/cloudflare-ai-gateway.js";
 import { PRIVATE_MODEL_ENDPOINT_MESSAGE } from "../../models/endpoints/openai-compatible-url.js";
 import { modelEndpoint } from "../../models/model-resolver.js";
 import { mainRole, withModelRoles } from "../../models/model-roles.test-support.js";
@@ -21,6 +15,7 @@ import {
   UnavailableModelForAuthError,
   validateConnectedModelChoice,
 } from "../../models/model-selection.js";
+import { runtimeModel } from "../../runtime/agent-runtime-factory.js";
 import { selectCompactedHistory } from "../../runtime/context/history-compaction.js";
 import {
   dockerComputerToolInstruction,
@@ -74,7 +69,6 @@ describe("bot tool permissions", () => {
     expect(search.description).toContain("direct human app run");
     expect(search.inputSchema).toMatchObject({
       properties: { queries: { maxItems: 5 }, scope: { enum: ["this_chat", "my_chats"] } },
-      oneOf: [{ required: ["query"] }, { required: ["queries"] }, { required: ["kinds"] }],
     });
     expect(tools.find((tool) => tool.name === "read_history")?.inputSchema).toMatchObject({
       properties: { threadId: { type: "string" } },
@@ -3885,17 +3879,21 @@ description: Prepare standup notes
     const endpoint = await modelEndpoint(model);
     let received: string | null = null;
     expect(model).toHaveProperty("headers", { "x-session": "fake-session-secret" });
-    const result = streamText({
-      model: endpoint.languageModel!(async (_input, init) => {
-        received = new Headers(init?.headers).get("x-session");
-        return new Response(
-          'data: {"id":"fake","choices":[{"index":0,"delta":{"role":"assistant","content":"ok"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
-          { headers: { "content-type": "text/event-stream" } },
-        );
-      }),
-      prompt: "fixture",
+    vi.stubGlobal("fetch", async (_input: RequestInfo | URL, init?: RequestInit) => {
+      received = new Headers(init?.headers).get("x-session");
+      return new Response(
+        'data: {"id":"fake","choices":[{"index":0,"delta":{"role":"assistant","content":"ok"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
+        { headers: { "content-type": "text/event-stream" } },
+      );
     });
-    expect(await result.text).toBe("ok");
+    const called = await runtimeModel(endpoint);
+    const { stream } = await called.doStream({
+      prompt: [{ role: "user", content: [{ type: "text", text: "fixture" }] }],
+    });
+    const parts: Array<{ type: string; delta?: string }> = [];
+    for await (const part of stream as unknown as AsyncIterable<(typeof parts)[number]>)
+      parts.push(part);
+    expect(parts.find((part) => part.type === "text-delta")?.delta).toBe("ok");
     expect(received).toBe("fake-session-secret");
   });
 
@@ -4315,7 +4313,7 @@ description: Prepare standup notes
     );
   });
 
-  it.each(["local", "scripted", "amazon-bedrock"])(
+  it.each(["local", "scripted"])(
     "preserves intentional keyless authentication for %s",
     async (provider) => {
       vi.stubEnv("DEFAULT_MODEL_PROVIDER", provider);
@@ -4419,13 +4417,7 @@ description: Prepare standup notes
 });
 
 describe("terminal model setup errors", () => {
-  it("fails an unroutable Cloudflare credential instead of retrying setup", () => {
-    expect(isTerminalModelSetupError(new Error(CLOUDFLARE_AI_GATEWAY_CONFIG_MESSAGE))).toBe(true);
-    expect(
-      isTerminalModelSetupError(
-        new Error(cloudflareModelConfigMessage(CLOUDFLARE_WORKERS_AI_PROVIDER_ID)),
-      ),
-    ).toBe(true);
+  it("fails an unavailable model credential instead of retrying setup", () => {
     expect(isTerminalModelSetupError(new UnavailableModelForAuthError())).toBe(true);
     expect(isTerminalModelSetupError(new Error("socket hang up"))).toBe(false);
   });

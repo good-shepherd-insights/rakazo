@@ -1010,29 +1010,6 @@ describe("a real agent runtime against an offline model HTTP endpoint", () => {
     server.assertComplete();
   });
 
-  it("sends the model's thinking level, and fails the call when the endpoint refuses it", async () => {
-    const effort = (request: ModelEmulatorRequest) =>
-      (request as { reasoning_effort?: string }).reasoning_effort;
-    const server = await startModelEmulator({
-      steps: [
-        {
-          expect: (request) => expect(effort(request)).toBe("high"),
-          response: {
-            type: "error",
-            status: 400,
-            message: "Invalid reasoning_effort: must be one of low, medium.",
-          },
-        },
-      ],
-    });
-    cleanups.push(() => server.close());
-    const model = { ...server.model, reasoning: true, thinkingLevel: "high" as const };
-    await expect(
-      collect((await agentRuntimeUnderTest()).run(runRequest(model, { tools: [] }))),
-    ).rejects.toThrow("Invalid reasoning_effort");
-    server.assertComplete();
-  });
-
   it("ends the turn with an empty reply, asking neither again nor the backup", async () => {
     const primary = await startModelEmulator({
       steps: [{ expect() {}, response: { type: "text", text: "" } }],

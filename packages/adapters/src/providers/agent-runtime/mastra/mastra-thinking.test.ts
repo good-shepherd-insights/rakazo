@@ -1,23 +1,32 @@
+import type { LanguageModel, MastraModelConfig } from "@mastra/core/llm";
+import { resolveModelConfig } from "@mastra/core/llm";
 import type { AgentRunModel } from "@rakazo/adapter-kit";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { modelEndpoint } from "../../../models/model-resolver.js";
-import { runSettings } from "./mastra-thinking.js";
+import { runProviderOptions } from "./mastra-thinking.js";
 
 const SENT = new Error("request recorded");
 
 /** The body a run's call at `level` sends, over a fetch that records it and answers nothing. */
-async function send(config: AgentRunModel, level: AgentRunModel["thinkingLevel"]) {
+async function send(config: AgentRunModel, thinkingLevel: AgentRunModel["thinkingLevel"]) {
   let body: Record<string, unknown> | undefined;
-  const fetch: typeof globalThis.fetch = async (_input, init) => {
+  vi.stubGlobal("fetch", async (_input: RequestInfo | URL, init?: RequestInit) => {
     body = JSON.parse(String(init?.body));
     throw SENT;
-  };
+  });
   const endpoint = await modelEndpoint(config);
-  // Mastra spreads a run's `modelSettings` into each model call.
-  await endpoint.languageModel!(fetch)
+  const model = (await resolveModelConfig(endpoint.router as MastraModelConfig)) as Extract<
+    LanguageModel,
+    { specificationVersion: "v2" }
+  >;
+  await model
     .doStream({
       prompt: [{ role: "user", content: [{ type: "text", text: "hi" }] }],
-      ...runSettings(endpoint, level),
+      // As the Mastra runtime passes them to every call.
+      maxOutputTokens: endpoint.model.maxTokens,
+      providerOptions: runProviderOptions(endpoint, thinkingLevel) as Parameters<
+        typeof model.doStream
+      >[0]["providerOptions"],
     })
     .then(undefined, () => undefined);
   if (!body) throw new Error("no request was sent");
@@ -41,37 +50,9 @@ describe("a run's thinking level", () => {
     expect(sent.body.output_config).toMatchObject({ effort: "medium" });
   });
 
-  it.each([
-    ["minimax", "MiniMax-M3"],
-    ["opencode-go", "minimax-m3"],
-  ])(
-    "asks %s's non-Claude %s on the Anthropic protocol for budget thinking",
-    async (provider, id) => {
-      const sent = await atLevel({ provider, id, apiKey: "k" }, "medium");
-      expect(sent.body.thinking).toMatchObject({ type: "enabled" });
-      expect(sent.body.output_config).toBeUndefined();
-    },
-  );
-
-  it("asks a Claude model behind another host's Anthropic protocol for adaptive thinking", async () => {
-    const config = { provider: "opencode", id: "claude-fable-5", apiKey: "k" };
-    expect((await atLevel(config, "medium")).body.thinking).toMatchObject({ type: "adaptive" });
-  });
-
   it("asks an OpenAI Responses model for the level's reasoning effort", async () => {
     const sent = await atLevel({ provider: "openai", id: "gpt-5", apiKey: "k" }, "high");
     expect(sent.body.reasoning).toMatchObject({ effort: "high" });
-  });
-
-  it("sends a compatible server the AI SDK's reasoning effort", async () => {
-    const config = {
-      provider: "openai-compatible",
-      id: "thinker",
-      baseUrl: "https://models.example/v1",
-      apiKey: "ck",
-      reasoning: true,
-    };
-    expect((await atLevel(config, "medium")).body.reasoning_effort).toBe("medium");
   });
 
   it("sends no effort to a model Mastra's registry lists no reasoning for", async () => {

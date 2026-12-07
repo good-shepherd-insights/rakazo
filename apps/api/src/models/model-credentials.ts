@@ -501,7 +501,7 @@ export function createModelConnector(deps: RouterDeps) {
               region: saved.region,
               maxTokens: saved.maxTokens,
             },
-            { fetch: deps.modelConnectionFetch, signal },
+            { signal },
           );
         }
       }

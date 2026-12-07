@@ -1,11 +1,12 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, expect, it, vi } from "vitest";
+import { runtimeModel } from "../runtime/agent-runtime-factory.js";
 import { modelEndpoint } from "./model-resolver.js";
 
 afterEach(() => vi.unstubAllEnvs());
 
-it("reaches the local server over the default transport with the conversation's session", async () => {
+it("reaches the local server through Mastra's model router", async () => {
   const server = createServer((_request, response) => {
     response.writeHead(200, { "content-type": "text/event-stream" });
     response.end(
@@ -18,7 +19,8 @@ it("reaches the local server over the default transport with the conversation's 
   vi.stubEnv("RAKAZO_LOCAL_MODELS_URL", `http://127.0.0.1:${port}/v1`);
   try {
     const endpoint = await modelEndpoint({ provider: "local", id: "served-model" });
-    const { stream } = await endpoint.languageModel!(undefined, { sessionId: "t:b" }).doStream({
+    const model = await runtimeModel(endpoint);
+    const { stream } = await model.doStream({
       prompt: [{ role: "user", content: [{ type: "text", text: "hi" }] }],
     });
     const parts: Array<{ type: string; delta?: string }> = [];

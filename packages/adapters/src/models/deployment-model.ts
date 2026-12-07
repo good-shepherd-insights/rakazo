@@ -11,7 +11,6 @@ import { LOCAL_PROVIDER_ID, localModelIds } from "./local-provider-id.js";
 
 import { modelProviderDefinition, modelProviders } from "./model-provider-registry.js";
 import { parseModelSecret } from "./model-secret.js";
-import { hostCredentialsAvailable } from "./provider-env-keys.js";
 
 export const DEFAULT_OPENROUTER_MODEL_ID = modelProviders.openrouter.deployment.defaultModel;
 
@@ -44,8 +43,7 @@ export function resolveDeploymentModel(env: NodeJS.ProcessEnv = process.env) {
     defaultModelCredentials(env) === "host" &&
     (provider === LOCAL_PROVIDER_ID
       ? localModelIds(env).includes(explicitModel!)
-      : modelProviderDefinition(provider)?.hostCredentials?.resolvedAtRequest ||
-        hostCredentialsAvailable(provider));
+      : modelProviderDefinition(provider)?.hostCredentials?.resolvedAtRequest === true);
   return {
     provider,
     model: explicitModel || deployment?.defaultModel || DEFAULT_OPENROUTER_MODEL_ID,

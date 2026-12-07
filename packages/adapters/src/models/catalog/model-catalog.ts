@@ -7,7 +7,7 @@ import {
   getModelReasoningOptions,
   modelSupportsAttachments,
 } from "../../providers/agent-runtime/mastra/mastra-model-registry.js";
-import { PROVIDER_FACTORIES } from "../../providers/model/model-providers.js";
+import { SIGNED_IN_PROVIDERS } from "../../providers/model/model-providers.js";
 import type { RuntimeModel } from "../../runtime/runtime-model.js";
 import { isChatModelId } from "../live-model.js";
 import { modelProviderDefinition } from "../model-provider-registry.js";
@@ -42,25 +42,15 @@ function thinking(vendor: string, modelId: string) {
   return { reasoning: options.length > 0, ...(efforts.length ? { thinkingLevels: levels } : {}) };
 }
 
-/**
- * The card for `modelId` at a provider: called with the factory for the provider itself, else
- * for the AI SDK package Mastra's registry names for it, else over OpenAI-compatible chat at the
- * registry's host; what it reads and how it thinks come from Mastra's data.
- */
+/** The card for `modelId` at a provider: its host and what it reads and how it thinks, from Mastra's data. */
 function modelCard(id: string, listed: ProviderConfig | undefined, modelId: string): CatalogModel {
-  const own = PROVIDER_FACTORIES[id];
-  const npm = listed?.modelOverrides?.[modelId]?.npm ?? listed?.npm ?? "";
-  const vendor = own?.vendor ?? id;
   return {
     id: modelId,
     name: modelId,
-    api: own?.load
-      ? id
-      : (own?.api ?? (PROVIDER_FACTORIES[npm] ? npm : "@ai-sdk/openai-compatible")),
     provider: id,
-    baseUrl: own?.baseUrl ?? listed?.modelOverrides?.[modelId]?.api ?? listed?.url ?? "",
-    ...thinking(vendor, modelId),
-    input: modelSupportsAttachments(`${vendor}/${modelId}`) ? ["text", "image"] : ["text"],
+    baseUrl: listed?.modelOverrides?.[modelId]?.api ?? listed?.url ?? "",
+    ...thinking(id, modelId),
+    input: modelSupportsAttachments(`${id}/${modelId}`) ? ["text", "image"] : ["text"],
     // Mastra's registry has no context windows: a connection sets its own, else the default.
     contextWindow: DEFAULT_MODEL_CONTEXT_WINDOW,
   };
@@ -70,19 +60,17 @@ function modelCard(id: string, listed: ProviderConfig | undefined, modelId: stri
 let built: { registry: object; providers: Map<string, CatalogProvider> } | undefined;
 
 /**
- * Every provider Rakazo can call, by Mastra's id: each in Mastra's registry with a host or an AI
- * SDK package Rakazo has, and each with a factory of its own, whose model ids a person types.
+ * Every provider Rakazo can call, by Mastra's id: each in Mastra's registry, and each subscription
+ * sign-in it does not list, whose model ids a person types.
  */
 export function catalogProviders(): ReadonlyMap<string, CatalogProvider> {
   // A new object after each of Mastra's refreshes, so the catalog follows its current registry.
   const registry = GatewayRegistry.getInstance().getProviders();
   if (built?.registry === registry) return built.providers;
-  const own = Object.keys(PROVIDER_FACTORIES).filter((id) => !id.startsWith("@"));
-  const ids = new Set([...Object.keys(registry), ...own]);
+  const ids = new Set([...Object.keys(registry), ...SIGNED_IN_PROVIDERS]);
   const providers = new Map<string, CatalogProvider>();
   for (const id of ids) {
     const listed = registry[id];
-    if (listed && !listed.url && !PROVIDER_FACTORIES[listed.npm ?? id]) continue;
     const recommended = modelProviderDefinition(id)?.recommendedModel;
     const modelIds = listed
       ? listed.models.filter(isChatModelId)

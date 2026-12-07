@@ -2,8 +2,6 @@ import type { Pool } from "pg";
 
 /** What the app gives the runtime it builds; a runtime ignores what it has no use for. */
 export interface AgentRuntimeOptions {
-  /** Explicit transport for tests and synthetic wire diagnostics. */
-  modelFetch?: typeof globalThis.fetch;
   /** The app's database pool, for a runtime that keeps conversation state in Postgres. */
   pool?: Pool;
   /** Seals what a runtime keeps of a run outside the app's tables, under the run's Space's keys. */

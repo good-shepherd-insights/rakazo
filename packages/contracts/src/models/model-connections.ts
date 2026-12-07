@@ -238,7 +238,7 @@ const MODEL_ROUTING_ID = /^[A-Za-z0-9_-]{1,64}$/;
 export const MODEL_ROUTING_ID_MESSAGE =
   "Use only letters, numbers, dashes, and underscores, up to 64 characters.";
 
-export function modelRoutingId(value: string | null | undefined): string | undefined {
+function modelRoutingId(value: string | null | undefined): string | undefined {
   const id = value?.trim() ?? "";
   return MODEL_ROUTING_ID.test(id) ? id : undefined;
 }

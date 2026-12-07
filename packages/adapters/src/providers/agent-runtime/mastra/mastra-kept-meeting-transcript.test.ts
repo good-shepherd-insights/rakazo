@@ -16,13 +16,11 @@ type Endpoint = Awaited<
 const endpoint = {
   provider: "test",
   modelId: "m",
-  protocol: "chat-completions",
-  baseUrl: "http://127.0.0.1:1",
-  headers: {},
+  router: undefined,
+  providerOptions: {},
   model: {
     id: "m",
     name: "m",
-    api: "openai-completions",
     provider: "test",
     baseUrl: "http://127.0.0.1:1",
     reasoning: false,
@@ -61,7 +59,7 @@ function runtimeReplying(...steps: Part[][]) {
     doStream: steps.map((parts) => ({ stream: convertArrayToReadableStream<Part>(parts) })),
   });
   return new MastraAgentRuntime({
-    resolveModel: async () => ({ ...endpoint, languageModel: () => model }),
+    resolveModel: async () => ({ ...endpoint, router: model }),
   });
 }
 
