@@ -38,8 +38,6 @@ export interface AdapterContext {
   organizationId?: string;
   /** Connected external accounts available to this run, including their owning connector. */
   connectedConnections?: ConnectedConnector[];
-  /** @deprecated Prefer connectedConnections so providers with the same app slug cannot collide. */
-  connectedProviders?: string[];
 }
 
 export interface ComputerFile {
@@ -335,8 +333,6 @@ export interface SandboxKindCapabilities {
   sizedUsage?: boolean;
   /** On the desktop app's own server, the person may give bots the host machine instead. */
   offersHostComputer?: boolean;
-  /** Deleting a computer's home is shown to leave nothing behind, so a strict login bot may use it. */
-  homeDeletionLeavesNothing?: boolean;
   /** No sandbox host backs this kind, so every computer operation fails closed. */
   unavailable?: boolean;
 }
@@ -636,12 +632,6 @@ export interface SemanticMemoryReflectRequest {
   botId: string;
   scope: DurableMemoryScope;
 }
-
-export type SemanticMemoryForgetResponse = SemanticMemoryResponse<{
-  id: string;
-  expired: boolean;
-  reason: string | null;
-}>;
 
 export interface AgentInputImage {
   name: string;
@@ -1417,6 +1407,12 @@ export interface ArtifactPut {
   bytes: Uint8Array;
 }
 
+export interface ArtifactStreamPut {
+  name: string;
+  mimeType: string;
+  bytes: AsyncIterable<Uint8Array>;
+}
+
 export interface NotificationMessage {
   /**
    * Verified sender metadata. `avatar` is a bounded thumbnail at most 96px, base64 encoded;
@@ -1739,8 +1735,6 @@ export interface BrowserSnapshotResult {
   /** A JavaScript dialog the page has open on the screen, which page tools cannot answer. */
   dialog?: string;
 }
-
-export type BrowserActKind = "click" | "fill" | "type" | "upload";
 
 export const MAX_BROWSER_UPLOAD_FILES = 10;
 
