@@ -4,6 +4,9 @@ import {
   OMITTED_BEFORE_USE,
   OMITTED_TEXT_BEFORE_USE,
 } from "./tool-result-cut.prompt.js";
+import { shortenToolResultPage } from "./tool-result-recovery.js";
+import { RECOVERABLE_TEXT_OMITTED } from "./tool-result-recovery.prompt.js";
+import { READ_TOOL_RESULT } from "./tool-result-recovery.tool-definition.js";
 
 /**
  * Provider-neutral token estimate for text, without a tokenizer. The weights were calibrated
@@ -378,16 +381,34 @@ export function shortenToolResultText(
   source: string,
   size: number,
   tool: { name?: string; arguments?: unknown } = {},
-  options: { afterUse?: boolean } = {},
+  options: { afterUse?: boolean; recoveryNotice?: string; requireFit?: boolean } = {},
 ): string {
+  if (tool.name === READ_TOOL_RESULT) {
+    const page = shortenToolResultPage(source, size);
+    if (page) return page;
+  }
+  const { recoveryNotice } = options;
+  const lead = recoveryNotice ? `${recoveryNotice}\n` : "";
+  const budget = recoveryNotice ? Math.max(128, size - lead.length) : size;
+  const evidence = lead && source.startsWith(lead) ? source.slice(lead.length) : source;
   const afterUse = options.afterUse || source.includes(OMITTED_AFTER_USE);
-  const marker = afterUse ? OMITTED_AFTER_USE : OMITTED_BEFORE_USE;
-  return (
-    shortenHistoryResult(source, size, tool) ??
-    shortenMcpEnvelope(source, size, marker) ??
-    shortenStructuredResult(source, size, marker) ??
-    shortenPlainText(source, size, afterUse ? OMITTED_AFTER_USE : OMITTED_TEXT_BEFORE_USE)
-  );
+  const marker = recoveryNotice
+    ? RECOVERABLE_TEXT_OMITTED
+    : afterUse
+      ? OMITTED_AFTER_USE
+      : OMITTED_BEFORE_USE;
+  const preview =
+    shortenHistoryResult(evidence, budget, tool) ??
+    shortenMcpEnvelope(evidence, budget, marker) ??
+    shortenStructuredResult(evidence, budget, marker) ??
+    shortenPlainText(
+      evidence,
+      budget,
+      recoveryNotice || afterUse ? marker : OMITTED_TEXT_BEFORE_USE,
+    );
+  return recoveryNotice && options.requireFit && lead.length + preview.length > size
+    ? recoveryNotice
+    : lead + preview;
 }
 
 /** Keep the head and tail halves of plain text around an omission marker. */

@@ -23,7 +23,7 @@ import {
 } from "@rakazo/adapter-kit";
 import type { PrismaClient, ThreadEvents } from "@rakazo/db";
 import { runAsSystem, runAsTenant, SpacePausedError, spacePaused } from "@rakazo/db";
-import { getLogger, warnExpectedFailure } from "@rakazo/logging";
+import { enrichLogContext, getLogger } from "@rakazo/logging";
 import { expireApprovalCard } from "../../approvals/approval-expiry.js";
 import { expireTaughtSkillTeaching } from "../../bots/teaching-session.js";
 import { settleCallRequest } from "../../calls/call-request.js";
@@ -62,6 +62,7 @@ import type { MessagingDelivery } from "../../messaging/messaging-delivery.js";
 import type { TeamChat } from "../../messaging/team-chat/team-chat.js";
 import type { ExpoPushProvider } from "../../notifications/expo-push.js";
 import { pollPurchase } from "../../payments/purchase-poll.js";
+import type { PhoneCallService } from "../../phone-calls/phone-call-service.js";
 import { compactHistory } from "../../runtime/context/history-compaction.js";
 import { expireRunSecrets } from "../../secrets/run-secrets-expiry.js";
 import { retrySecretCleanup } from "../../secrets/secret-cleanup.js";
@@ -126,6 +127,8 @@ export function createBackgroundJobHandlers(deps: {
   paymentWallet?: PaymentWalletProvider | null;
   notifications?: ExpoPushProvider;
   mediaGeneration?: MediaGenerationProvider;
+  /** Absent where telephony is not configured; a call's recovery job is then dropped. */
+  phoneCalls?: PhoneCallService;
   maxUploadSizeBytes?: number;
   meetingCalendarSync?: (job: BackgroundJobPayloads["meeting.calendar-sync"]) => Promise<void>;
   pageRevisionWork?: (requestId: string, attempt?: BackgroundJobAttempt) => Promise<void>;
@@ -179,9 +182,8 @@ export function createBackgroundJobHandlers(deps: {
     });
   const holdWhilePaused = async (spaceId: string | null | undefined) => {
     if (!spaceId || !(await spacePaused(deps.prisma, spaceId))) return;
-    const held = new RetryJobLaterError(PAUSED_SPACE_RECHECK_MS, { held: true });
-    warnExpectedFailure("job.held_space_paused", held, { "space.id": spaceId });
-    throw held;
+    enrichLogContext({ "space.id": spaceId });
+    throw new RetryJobLaterError(PAUSED_SPACE_RECHECK_MS, { held: true });
   };
   const holdForSpaceOf = (find: () => Promise<{ spaceId: string | null } | null>) =>
     runAsSystem("find the Space a background job acts for", async () =>
@@ -411,9 +413,23 @@ export function createBackgroundJobHandlers(deps: {
         await expireDeviceInvocation(deps, invocationId, { cancelBackup: false });
       },
     ),
-    "call.expire": spaceWork(thread, async (payload) => {
-      await settleCallRequest(deps, { ...payload, from: ["ringing"], status: "missed" });
-    }),
+    // A paused Space still settles a call already on the line.
+    "phone_call.recover": async ({ callId }) => {
+      // Fails, so the job is retried, rather than dropping a live call this worker cannot see.
+      if (!deps.phoneCalls) throw new Error("Phone calls are not configured in this process");
+      await deps.phoneCalls.recover(callId);
+    },
+    "call.expire": asOwner(
+      thread,
+      async (payload: BackgroundJobPayloads["call.expire"], _execution, tenant) => {
+        if (!payload.releaseAnswerKey) await holdWhilePaused(tenant.spaceId);
+        await settleCallRequest(deps, {
+          ...payload,
+          from: [payload.releaseAnswerKey ? "answered" : "ringing"],
+          status: "missed",
+        });
+      },
+    ),
     "cloud_agent.poll": spaceWork(cloudAgent, async (payload) => {
       await pollCloudAgent(
         {

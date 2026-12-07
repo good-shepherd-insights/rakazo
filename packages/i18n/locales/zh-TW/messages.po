@@ -34,16 +34,6 @@ msgstr "{0, plural, other {# 個檔案}}"
 msgid "{0, plural, one {# filter} other {# filters}}"
 msgstr "{0, plural, other {# 個篩選器}}"
 
-#. placeholder {0}: referral.rewards
-#: apps/web/src/components/spaces/InviteDialog.tsx
-msgid "{0, plural, one {# free month earned} other {# free months earned}}"
-msgstr "{0, plural, one {已獲得 # 個月免費} other {已獲得 # 個月免費}}"
-
-#. placeholder {0}: item.freeMonths
-#: apps/web/src/pages/auth/AdminAccessPage.tsx
-msgid "{0, plural, one {# free month} other {# free months}}"
-msgstr "{0, plural, other {# 個月免費使用期}}"
-
 #. placeholder {0}: images.length
 #: apps/mobile/components/media/image-attachment-deck.tsx
 msgid "{0, plural, one {# image} other {# images}}"
@@ -54,7 +44,8 @@ msgstr "{0, plural, other {# 張圖片}}"
 msgid "{0, plural, one {# more} other {# more}}"
 msgstr "{0, plural, other {另有 # 項}}"
 
-#. placeholder {0}: skillCount(install)
+#. placeholder {0}: count ?? 0
+#: apps/mobile/app/(settings)/skills.tsx
 #: apps/web/src/components/integrations/skills-dialog.tsx
 msgid "{0, plural, one {# skill} other {# skills}}"
 msgstr "{0, plural, other {# 項技能}}"
@@ -66,10 +57,10 @@ msgstr "{0, plural, other {# 項技能}}"
 msgid "{0, plural, one {# space} other {# spaces}}"
 msgstr "{0, plural, other {# 個空間}}"
 
-#. placeholder {0}: server.health.toolCount
-#: apps/web/src/pages/integrations/McpServersOverlay.tsx
-msgid "{0, plural, one {# tool} other {# tools}}"
-msgstr "{0, plural, other {# 個工具}}"
+#. placeholder {0}: ticked.length
+#: apps/web/src/pages/settings/ExportBotsDialog.tsx
+msgid "{0, plural, one {Export # bot} other {Export # bots}}"
+msgstr "{0, plural, other {匯出 # 個機器人}}"
 
 #. placeholder {0}: picked.length
 #: apps/web/src/pages/shell/bots/bot-export-picker.tsx
@@ -90,11 +81,6 @@ msgstr "{0, plural, other {顯示全部 # 張圖片}}"
 #: apps/web/src/components/models/SubscriptionSignInSteps.tsx
 msgid "{0, plural, one {The code expires in about # minute.} other {The code expires in about # minutes.}}"
 msgstr "{0, plural, other {驗證碼約 # 分鐘後過期。}}"
-
-#. placeholder {0}: bot.name
-#: apps/web/src/pages/settings/UsageSettingsPanel.tsx
-msgid "{0} (deleted)"
-msgstr "{0}（已刪除）"
 
 #. placeholder {0}: file.name
 #: apps/web/src/pages/shell/composer/use-composer-actions.ts
@@ -128,11 +114,6 @@ msgstr "{0} GB"
 msgid "{0} handling"
 msgstr "{0} 處理方式"
 
-#. placeholder {0}: formatBillingAmount(added, "USD", i18n.locale)
-#: apps/web/src/pages/auth/Redeem.tsx
-msgid "{0} in credits added"
-msgstr "已加入 {0} 額度"
-
 #. placeholder {0}: bot.name
 #: apps/web/src/components/call/IncomingCall.tsx
 msgid "{0} is calling you"
@@ -153,11 +134,6 @@ msgstr "{0} 正在執行"
 msgid "{0} KB"
 msgstr "{0} KB"
 
-#. placeholder {0}: usd(creditsUsd)
-#: apps/web/src/components/billing/PlanUsage.tsx
-msgid "{0} left"
-msgstr "剩餘 {0}"
-
 #. placeholder {0}: parts.amount
 #: apps/web/src/components/messages/ArtifactFileCard.tsx
 msgid "{0} MB"
@@ -167,12 +143,6 @@ msgstr "{0} MB"
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 msgid "{0} occurrences"
 msgstr "{0} 次"
-
-#. placeholder {0}: usd(media.leftCents / 100)
-#. placeholder {1}: usd(media.limitCents / 100)
-#: apps/web/src/components/billing/PlanUsage.tsx
-msgid "{0} of {1} left"
-msgstr "剩餘 {0}（共 {1}）"
 
 #. placeholder {0}: entry.label
 #: apps/web/src/pages/settings/OrganizationModelsSettings.tsx
@@ -202,10 +172,9 @@ msgstr "{0}：{1}"
 
 #. placeholder {0}: dayLabel(point.date)
 #. placeholder {1}: number(point.totalTokens)
-#. placeholder {2}: cost(point.costUsd)
 #: apps/web/src/pages/settings/UsageSettingsPanel.tsx
-msgid "{0}: {1} tokens, {2}"
-msgstr "{0}：{1} 個 token，{2}"
+msgid "{0}: {1} tokens"
+msgstr "{0}：{1} 個 token"
 
 #. placeholder {0}: Math.round(used)
 #: apps/web/src/components/billing/PlanUsage.tsx
@@ -222,10 +191,6 @@ msgstr "{agent} 已受邀加入 {group}"
 msgid "{agent} was invited to a group"
 msgstr "{agent} 已受邀加入一個群組"
 
-#: packages/i18n/src/billing.ts
-msgid "{amount} / {period}"
-msgstr "{amount} / {period}"
-
 #: apps/mobile/lib/account/spending-limit.ts
 msgid "{amount} a day"
 msgstr "每天 {amount}"
@@ -241,10 +206,6 @@ msgstr "每週 {amount}"
 #: apps/mobile/lib/account/spending-limit.ts
 msgid "{amount} in total"
 msgstr "總計 {amount}"
-
-#: apps/mobile/app/(settings)/account.tsx
-msgid "{amount} left"
-msgstr "剩餘 {amount}"
 
 #: apps/mobile/lib/account/spending-limit.ts
 msgid "{amount} spent"
@@ -274,6 +235,10 @@ msgstr "我是 {bot}。"
 #: apps/mobile/lib/thread/thread-voice.ts
 msgid "{bot} here. Hi {name}."
 msgstr "我是 {bot}。你好 {name}。"
+
+#: apps/mobile/app/(settings)/messaging.tsx
+msgid "{bot}, linked to {app}"
+msgstr "{bot}，已連結至 {app}"
 
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "{botCount, plural, one {Delete {name} and its # bot?} other {Delete {name} and its # bots?}}"
@@ -328,10 +293,6 @@ msgstr "{count, plural, one {# 列} other {# 列}}"
 msgid "{count, plural, one {# selected} other {# selected}}"
 msgstr "{count, plural, other {已選取 # 項}}"
 
-#: apps/mobile/app/(settings)/skills.tsx
-msgid "{count, plural, one {# skill} other {# skills}}"
-msgstr "{count, plural, other {# 個技能}}"
-
 #: apps/mobile/components/settings/space-bots-model.tsx
 msgid "{count, plural, one {Switch # bot to the space default?} other {Switch # bots to the space default?}}"
 msgstr "{count, plural, other {要將 # 個機器人切換為空間預設模型嗎？}}"
@@ -344,23 +305,9 @@ msgstr "{count} 個代理程式正在工作"
 msgid "{count} connectors"
 msgstr "{count} 個連接器"
 
-#: packages/i18n/src/billing.ts
-msgid "{count} days"
-msgstr "{count} 天"
-
 #: apps/mobile/app/share.tsx
 msgid "{count} files"
 msgstr "{count} 個檔案"
-
-#: apps/mobile/app/(settings)/billing.tsx
-#: apps/mobile/app/invite.tsx
-msgid "{count} free months earned"
-msgstr "已獲得 {count} 個月免費"
-
-#. js-lingui-explicit-id
-#: packages/i18n/src/billing.ts
-msgid "/RQB8K"
-msgstr "{count} 個月"
 
 #: apps/mobile/app/(settings)/plugin.tsx
 #: apps/mobile/components/cards/ask-receipt.tsx
@@ -380,14 +327,6 @@ msgstr "{count} 個已開啟"
 msgid "{count} unread"
 msgstr "{count} 條未讀"
 
-#: packages/i18n/src/billing.ts
-msgid "{count} weeks"
-msgstr "{count} 週"
-
-#: packages/i18n/src/billing.ts
-msgid "{count} years"
-msgstr "{count} 年"
-
 #: packages/i18n/src/activity.ts
 msgid "{count}d ago"
 msgstr "{count} 天前"
@@ -400,21 +339,13 @@ msgstr "{count} 小時前"
 msgid "{count}m ago"
 msgstr "{count} 分鐘前"
 
-#: apps/mobile/app/paywall.tsx
-msgid "{days} days free"
-msgstr "免費 {days} 天"
-
-#: apps/mobile/app/paywall.tsx
-msgid "{days} days free, then {price} / month. Cancel anytime."
-msgstr "免費 {days} 天，之後每月 {price}。可隨時取消。"
-
-#: apps/mobile/app/paywall.tsx
-msgid "{days} days free, then {price} / year. Cancel anytime."
-msgstr "免費 {days} 天，之後每年 {price}。可隨時取消。"
-
 #: apps/web/src/pages/auth/AdminPage.tsx
 msgid "{daysBehind, plural, one {This server is # day behind {latestRelease}.} other {This server is # days behind {latestRelease}.}}"
 msgstr "{daysBehind, plural, other {此伺服器落後 {latestRelease} # 天。}}"
+
+#: apps/mobile/lib/api/server-menu.ts
+msgid "{email} on {server}"
+msgstr "{server} 上的 {email}"
 
 #: apps/mobile/components/thread/message-bubble.tsx
 msgid "{from} messaged {to}"
@@ -440,14 +371,6 @@ msgstr "{hidden, plural, one {還有 # 個先前步驟} other {還有 # 個先�
 msgid "{hiddenSelectedCount, plural, one {# selected model is hidden by your search.} other {# selected models are hidden by your search.}}"
 msgstr "{hiddenSelectedCount, plural, other {搜尋結果未顯示 # 個已選模型。}}"
 
-#: packages/i18n/src/computer-usage.ts
-msgid "{hours} bot computer hours/month"
-msgstr "每月 {hours} 小時機器人電腦時數"
-
-#: packages/i18n/src/computer-usage.ts
-msgid "{hours} bot computer hours/month at Standard size · Up to {size}"
-msgstr "每月 {hours} 小時機器人電腦時數（標準規格）· 最高 {size}"
-
 #: apps/web/src/pages/auth/Invite.tsx
 #: apps/web/src/pages/auth/JoinOrganization.tsx
 msgid "{inviterName} invited you"
@@ -456,6 +379,19 @@ msgstr "{inviterName} 邀請了你"
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
 msgid "{label} (optional)"
 msgstr "{label}（選填）"
+
+#: packages/i18n/src/routine-event-messages.ts
+msgid "{label} has {accepted}"
+msgstr "{label} 包含 {accepted}"
+
+#: packages/i18n/src/routine-event-messages.ts
+msgid "{label} is {accepted}"
+msgstr "{label} 為 {accepted}"
+
+#: apps/mobile/lib/routines/routine.ts
+#: apps/web/src/pages/routines/RoutineList.tsx
+msgid "{label} with {words}"
+msgstr "{label}，條件：{words}"
 
 #: apps/mobile/components/inbox/unread-jump-overlay.tsx
 msgid "{label}, above"
@@ -468,10 +404,6 @@ msgstr "{label}，下方"
 #: apps/web/src/components/messages/markdown-copy.tsx
 msgid "{label}, empty"
 msgstr "{label}，空白"
-
-#: apps/mobile/app/(settings)/account.tsx
-msgid "{left} of {limit} left"
-msgstr "剩餘 {left}（共 {limit}）"
 
 #: apps/web/src/components/teach/SkillDraftCard.tsx
 msgid "{moreSteps, plural, one {and # more} other {and # more}}"
@@ -493,6 +425,10 @@ msgstr "{name}（副本）"
 #: apps/mobile/lib/thread/send/thread-attachments.ts
 msgid "{name} (could not read)"
 msgstr "{name}（無法讀取）"
+
+#: apps/web/src/pages/settings/UsageSettingsPanel.tsx
+msgid "{name} (deleted)"
+msgstr "{name}（已刪除）"
 
 #: apps/mobile/lib/thread/send/thread-attachments.ts
 msgid "{name} (max {count} attachments)"
@@ -519,11 +455,11 @@ msgstr "{name}（不支援的類型）"
 msgid "{name} {part}"
 msgstr "{name} {part}"
 
-#: packages/i18n/src/activity.ts
+#: packages/i18n/src/activity-preview.ts
 msgid "{name} asked"
 msgstr "{name} 問"
 
-#: packages/i18n/src/activity.ts
+#: packages/i18n/src/activity-preview.ts
 msgid "{name} asked: {text}"
 msgstr "{name} 問：{text}"
 
@@ -559,13 +495,9 @@ msgstr "{name} 選項"
 msgid "{name} stopped"
 msgstr "{name} 已停止"
 
-#: apps/mobile/app/(settings)/billing.tsx
-msgid "{name}, {price} / month"
-msgstr "{name}，每月 {price}"
-
-#: apps/mobile/app/(settings)/billing.tsx
-msgid "{name}, {price} / year"
-msgstr "{name}，每年 {price}"
+#: packages/i18n/src/image-skip.ts
+msgid "{name} will be skipped in future turns"
+msgstr "之後的輪次將略過 {name}"
 
 #: apps/mobile/lib/routines/routine.ts
 msgid "{name}, Off"
@@ -578,6 +510,10 @@ msgstr "{name}，開啟"
 #: apps/mobile/components/inbox/organization-menu.tsx
 msgid "{name}, unread chats in another organization"
 msgstr "{name}，其他組織中有未讀聊天"
+
+#: apps/mobile/app/(settings)/account.tsx
+msgid "{name}: account settings, switch or add accounts"
+msgstr "{name}：帳號設定、切換或新增帳號"
 
 #: packages/i18n/src/computer-usage.ts
 msgid "{name}’s computer"
@@ -609,32 +545,6 @@ msgstr "{owner} 的 {peer} 想要連線到你的機器人"
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 msgid "{picked} of {total}"
 msgstr "{picked}/{total}"
-
-#: apps/mobile/app/(settings)/billing.tsx
-#: apps/mobile/app/paywall.tsx
-msgid "{price} / month"
-msgstr "每月 {price}"
-
-#: apps/mobile/app/paywall.tsx
-msgid "{price} / month begins"
-msgstr "開始按每月 {price} 計費"
-
-#: apps/mobile/app/paywall.tsx
-msgid "{price} / month. Cancel anytime."
-msgstr "每月 {price}。可隨時取消。"
-
-#: apps/mobile/app/(settings)/billing.tsx
-#: apps/mobile/app/paywall.tsx
-msgid "{price} / year"
-msgstr "每年 {price}"
-
-#: apps/mobile/app/paywall.tsx
-msgid "{price} / year begins"
-msgstr "開始按每年 {price} 計費"
-
-#: apps/mobile/app/paywall.tsx
-msgid "{price} / year. Cancel anytime."
-msgstr "每年 {price}。可隨時取消。"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-error.ts
@@ -735,6 +645,11 @@ msgstr "{provider} 回應超時。請重試。"
 msgid "{remaining} left"
 msgstr "剩餘 {remaining}"
 
+#: apps/mobile/components/thread/products-block.tsx
+#: apps/web/src/pages/shell/chat/products-block.tsx
+msgid "{reviews, plural, one {# review} other {# reviews}}"
+msgstr "{reviews, plural, other {# 則評價}}"
+
 #: apps/mobile/app/(settings)/account.tsx
 msgid "{runs} runs, {tokens} tokens"
 msgstr "{runs} 次執行，{tokens} 個 token"
@@ -742,10 +657,6 @@ msgstr "{runs} 次執行，{tokens} 個 token"
 #: apps/mobile/app/(settings)/bot-template.tsx
 msgid "{schedule}, paused until you turn it on"
 msgstr "{schedule}，開啟前保持暫停"
-
-#: apps/web/src/pages/settings/BillingSettingsPanel.tsx
-msgid "{seats, plural, one {# seat} other {# seats}}"
-msgstr "{seats, plural, one {# 個席位} other {# 個席位}}"
 
 #: apps/mobile/app/(settings)/team-conversation.tsx
 msgid "{sender} rollup hours"
@@ -807,6 +718,10 @@ msgstr "{summary} 將於 {date} 重設。"
 msgid "{summary} Your backup models also failed."
 msgstr "{summary} 備援模型也失敗。"
 
+#: packages/i18n/src/routine-event.ts
+msgid "{text}; {part}"
+msgstr "{text}；{part}"
+
 #: apps/web/src/pages/space/ActivityList.tsx
 msgid "{title}, {label}"
 msgstr "{title}，{label}"
@@ -820,6 +735,7 @@ msgid "{title}, saved as {savedAs}"
 msgstr "{title}，儲存為 {savedAs}"
 
 #: apps/web/src/components/messages/ToolActivityDisclosure.tsx
+#: apps/web/src/pages/integrations/McpServersOverlay.tsx
 msgid "{toolCount, plural, one {# tool} other {# tools}}"
 msgstr "{toolCount, plural, one {# 個工具} other {# 個工具}}"
 
@@ -830,10 +746,6 @@ msgstr "已用 {used}%"
 #: apps/mobile/components/vault/vault-item-editor.tsx
 msgid "{variable} is reserved. Choose another name."
 msgstr "{variable} 已被保留。請選擇其他名稱。"
-
-#: packages/i18n/src/computer-usage.ts
-msgid "{vcpus} vCPU, {memoryGb} GB, {hours} computer hours a month"
-msgstr "{vcpus} vCPU、{memoryGb} GB、每月 {hours} 小時電腦時數"
 
 #. placeholder {0}: mention.name
 #: apps/web/src/pages/shell/composer/composer-parts.tsx
@@ -947,18 +859,9 @@ msgstr "**星期四**\n"
 "- 下午 4 點後有小雨\n"
 "- 你關注的主題有兩則新報導"
 
-#: apps/web/src/components/billing/CreditChoice.tsx
-msgid "/ month"
-msgstr "/ 月"
-
 #: apps/mobile/components/integrations/connected-apps.tsx
 msgid "1 connector"
 msgstr "1 個連接器"
-
-#: apps/mobile/app/(settings)/billing.tsx
-#: apps/mobile/app/invite.tsx
-msgid "1 free month earned"
-msgstr "已獲得 1 個月免費"
 
 #: apps/mobile/lib/inbox/inbox-swipe.ts
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
@@ -994,6 +897,11 @@ msgstr "7 天"
 msgid "A bit of everything"
 msgstr "什麼都做一點"
 
+#: apps/mobile/app/(settings)/labs.tsx
+#: apps/web/src/pages/settings/LabsSettingsPanel.tsx
+msgid "A bot setting to reply in a few short messages, like texting, with its working kept out of the chat"
+msgstr "機器人設定：像傳簡訊一樣用幾則簡短訊息回覆，處理過程不顯示在聊天中"
+
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "A command's output"
 msgstr "命令的輸出"
@@ -1008,13 +916,14 @@ msgstr "以看板管理機器人可處理的工單"
 msgid "A model approves routine actions and asks you about the rest."
 msgstr "由模型核准例行操作，其餘的再詢問你。"
 
+#: apps/mobile/lib/thread/send/thread-send.ts
+#: apps/web/src/pages/shell/composer/use-composer-actions.ts
+msgid "A reply can quote up to {MAX_REPLY_QUOTES} passages."
+msgstr "一則回覆最多只能引用 {MAX_REPLY_QUOTES} 段內容。"
+
 #: apps/web/src/pages/shell/host-computer-prompt.tsx
 msgid "A sandbox limits access to your computer for added security. Using {hostLabel} lets bots work with your local files and tools."
 msgstr "沙箱會限制對你電腦的存取，以提升安全性。使用 {hostLabel} 可讓機器人使用你的本機檔案和工具。"
-
-#: apps/mobile/app/paywall.tsx
-msgid "A subscription is required to use Rakazo."
-msgstr "使用 Rakazo 需要訂閱。"
 
 #: apps/mobile/lib/bots/bot-template-copy.ts
 #: apps/web/src/components/bot-templates/bot-template-copy.ts
@@ -1025,7 +934,6 @@ msgstr "每週彙整你關注主題的最新變化"
 msgid "About {kb} KB of memory no longer reaches the bot."
 msgstr "約 {kb} KB 的記憶不再提供給機器人。"
 
-#: apps/mobile/components/ui/info-button.tsx
 #: apps/web/src/components/InfoTooltip.tsx
 msgid "About {label}"
 msgstr "關於 {label}"
@@ -1052,7 +960,6 @@ msgid "Access token (optional)"
 msgstr "存取權杖（選填）"
 
 #: apps/mobile/app/(settings)/_layout.tsx
-#: apps/mobile/app/paywall.tsx
 #: apps/mobile/components/inbox/inbox-header.tsx
 #: apps/mobile/components/inbox/inbox-toolbar.tsx
 #: apps/web/src/components/account/AccountMenu.tsx
@@ -1084,9 +991,25 @@ msgstr "帳號標籤"
 msgid "Account menu for {name}"
 msgstr "{name} 的帳號選單"
 
+#: apps/mobile/app/(settings)/account.tsx
+msgid "Account settings"
+msgstr "帳號設定"
+
+#: apps/mobile/components/inbox/server-menu.tsx
+msgid "Account: {title}"
+msgstr "帳號：{title}"
+
+#: apps/mobile/components/inbox/server-menu.tsx
+msgid "Account: {title}, unread chats in another organization"
+msgstr "帳號：{title}，其他組織中有未讀聊天"
+
 #: apps/mobile/components/integrations/integration-detail.tsx
 msgid "Accounts"
 msgstr "帳號"
+
+#: packages/i18n/src/routine-event-messages.ts
+msgid "action"
+msgstr "動作"
 
 #. placeholder {0}: bot.name
 #. placeholder {0}: page.title
@@ -1095,6 +1018,7 @@ msgstr "帳號"
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-roster.tsx
+#: apps/web/src/pages/space/board-views.tsx
 msgid "Actions for {0}"
 msgstr "{0} 的操作"
 
@@ -1109,7 +1033,6 @@ msgstr "{name} 的操作"
 
 #: apps/mobile/app/routine.tsx
 #: apps/web/src/pages/routines/RoutineEditor.tsx
-#: apps/web/src/pages/settings/BillingSettingsPanel.tsx
 #: packages/i18n/src/routine-approval.ts
 msgid "Active"
 msgstr "啟用"
@@ -1162,6 +1085,11 @@ msgstr "新增 {name}"
 msgid "Add a command to run"
 msgstr "新增要執行的命令"
 
+#: apps/mobile/components/thread/thread-composer-dock.tsx
+#: apps/web/src/pages/shell/composer/composer-quotes.tsx
+msgid "Add a comment"
+msgstr "新增留言"
+
 #: apps/web/src/lib/routines/routine-draft.ts
 msgid "Add a file or folder to watch"
 msgstr "新增要監視的檔案或資料夾"
@@ -1207,6 +1135,15 @@ msgstr "請先在語音設定中新增語音供應商。"
 msgid "Add a voice provider key and pick a voice in Voice settings."
 msgstr "請在語音設定中新增語音供應商金鑰並選擇聲音。"
 
+#: apps/web/src/pages/shell/sidebar/shell-sidebar.tsx
+msgid "Add account"
+msgstr "新增帳號"
+
+#: apps/mobile/app/(settings)/account.tsx
+#: apps/mobile/components/inbox/server-menu.tsx
+msgid "Add account…"
+msgstr "新增帳號…"
+
 #: apps/mobile/lib/models/model-settings.ts
 msgid "Add an AI model to keep chatting"
 msgstr "新增一個 AI 模型以繼續聊天"
@@ -1230,14 +1167,17 @@ msgstr "再新增一個"
 msgid "Add another {name}"
 msgstr "再新增一個 {name}"
 
+#: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
+msgid "Add another account"
+msgstr "新增其他帳號"
+
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 msgid "Add calendar event?"
 msgstr "要新增日曆活動嗎？"
 
-#: apps/mobile/app/(settings)/billing.tsx
-#: apps/web/src/components/billing/ModelCredits.tsx
-msgid "Add credits"
-msgstr "加值"
+#: apps/web/src/components/integrations/McpDefaultClientsSettings.tsx
+msgid "Add client"
+msgstr "新增用戶端"
 
 #: apps/mobile/app/(settings)/integrations.tsx
 #: apps/web/src/pages/plugins/add-menu.tsx
@@ -1330,6 +1270,10 @@ msgstr "新增伺服器…"
 msgid "Add skills"
 msgstr "新增技能"
 
+#: apps/web/src/pages/integrations/McpServersOverlay.tsx
+msgid "Add the OAuth client's authorization server."
+msgstr "新增 OAuth 用戶端的授權伺服器。"
+
 #: apps/web/src/components/teach/SkillDraftCard.tsx
 msgid "Add to routine"
 msgstr "加入例行任務"
@@ -1400,6 +1344,7 @@ msgstr "管理員"
 #: apps/mobile/app/bot-settings.tsx
 #: apps/mobile/components/models/compatible-endpoint-form.tsx
 #: apps/mobile/components/routines/routine-schedule-editor.tsx
+#: apps/web/src/components/integrations/McpDefaultClientsSettings.tsx
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
 #: apps/web/src/lib/routines/cron.ts
 #: apps/web/src/pages/integrations/McpServerForm.tsx
@@ -1412,7 +1357,7 @@ msgstr "進階"
 
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
 msgid "Advanced..."
-msgstr "進階..."
+msgstr "進階…"
 
 #: apps/mobile/components/thread/thread-list-controls.tsx
 msgid "Agent"
@@ -1443,14 +1388,6 @@ msgstr "AI 模型"
 msgid "All"
 msgstr "全部"
 
-#: apps/web/src/components/billing/CreditChoice.tsx
-msgid "All {credit} goes to model usage."
-msgstr "全部 {credit} 都用於模型用量。"
-
-#: apps/mobile/app/paywall.tsx
-msgid "All {price} goes to model usage."
-msgstr "{price} 全數用於模型使用。"
-
 #: apps/mobile/app/(settings)/mcp-server.tsx
 #: apps/mobile/app/artifacts.tsx
 #: apps/mobile/components/vault/vault-item-editor.tsx
@@ -1473,6 +1410,11 @@ msgstr "所有檔案"
 #: apps/web/src/pages/settings/UsageSettingsPanel.tsx
 msgid "All models"
 msgstr "所有模型"
+
+#: apps/mobile/app/board.tsx
+#: apps/web/src/pages/space/Board.tsx
+msgid "All on board"
+msgstr "看板全部"
 
 #: apps/mobile/components/settings/space-availability.tsx
 #: apps/web/src/components/integrations/space-availability.tsx
@@ -1553,6 +1495,10 @@ msgstr "請在系統設定中允許 Rakazo 使用語音辨識和麥克風。"
 msgid "Allow speech recognition in Settings, or connect a voice provider that transcribes."
 msgstr "請在設定中允許語音辨識，或連接支援轉寫的語音服務。"
 
+#: apps/mobile/app/(settings)/this-phone.tsx
+msgid "Allow usage access"
+msgstr "允許使用狀況存取"
+
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
 msgid "Allow writing"
 msgstr "允許寫入"
@@ -1602,8 +1548,7 @@ msgstr "一律採取行動"
 msgid "Always allow"
 msgstr "一律允許"
 
-#: apps/mobile/lib/cards/ask-action-label.ts
-#: apps/web/src/components/messages/AskCard.tsx
+#: packages/i18n/src/approval-action.ts
 msgid "Always allow {site}"
 msgstr "一律允許 {site}"
 
@@ -1611,8 +1556,11 @@ msgstr "一律允許 {site}"
 msgid "Always allow routine updates"
 msgstr "一律允許更新例行任務"
 
-#: apps/mobile/lib/cards/ask-action-label.ts
-#: apps/web/src/components/messages/AskCard.tsx
+#: packages/i18n/src/approval-action.ts
+msgid "Always allow these tools"
+msgstr "一律允許這些工具"
+
+#: packages/i18n/src/approval-action.ts
 msgid "Always allow this tool"
 msgstr "一律允許此工具"
 
@@ -1670,7 +1618,7 @@ msgstr "還有 {more} 個"
 msgid "Android blocked notifications."
 msgstr "Android 已阻止通知。"
 
-#: packages/i18n/src/activity.ts
+#: packages/i18n/src/activity-preview.ts
 msgid "Another agent"
 msgstr "其他代理程式"
 
@@ -1679,14 +1627,14 @@ msgid "Another assistant"
 msgstr "其他助理"
 
 #. js-lingui-explicit-id
-#: packages/i18n/src/meeting.ts
+#: packages/i18n/src/meeting-status.ts
 msgid "Another bot"
 msgstr "另一個機器人"
 
 #: apps/mobile/components/calls/IncomingCall.tsx
 #: apps/mobile/lib/calls/incoming-calls.ts
 msgid "Answer"
-msgstr "回答"
+msgstr "接聽"
 
 #: apps/web/src/components/call/IncomingCall.tsx
 msgctxt "incoming call"
@@ -1716,10 +1664,6 @@ msgstr "Anthropic Messages"
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
 msgid "Any"
 msgstr "任何"
-
-#: apps/web/src/pages/auth/Paywall.tsx
-msgid "Any model, with your own key"
-msgstr "使用自己的金鑰連接任何模型"
 
 #: apps/mobile/components/routines/routine-email-trigger.tsx
 msgid "Anyone at @{domain}"
@@ -1763,8 +1707,7 @@ msgstr "所有使用此金鑰的項目都將停止運作。"
 msgid "API key"
 msgstr "API 金鑰"
 
-#: apps/mobile/lib/cards/import-setup.ts
-#: apps/web/src/pages/shell/bots/import-status.ts
+#: packages/i18n/src/import-need.ts
 msgid "API key for {provider}"
 msgstr "{provider} 的 API 金鑰"
 
@@ -1798,6 +1741,7 @@ msgstr "應用程式圖示"
 
 #: apps/mobile/app/(settings)/general.tsx
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
+#: apps/web/src/pages/settings/AppearancePicker.tsx
 msgid "Appearance"
 msgstr "外觀"
 
@@ -1878,6 +1822,12 @@ msgstr "應用程式"
 msgid "Archive"
 msgstr "封存"
 
+#: apps/mobile/lib/board/board-list.ios.tsx
+#: apps/mobile/lib/board/board-list.tsx
+#: apps/web/src/pages/space/board-views.tsx
+msgid "Archive ticket"
+msgstr "封存工單"
+
 #: apps/mobile/components/thread/special-message-card.tsx
 #: apps/web/src/pages/shell/chat/message-view.tsx
 msgid "archived"
@@ -1885,9 +1835,11 @@ msgstr "已封存"
 
 #: apps/mobile/app/(settings)/_layout.tsx
 #: apps/mobile/app/(settings)/vault.tsx
+#: apps/mobile/app/board.tsx
 #: apps/mobile/components/inbox/inbox-rows.tsx
 #: apps/web/src/components/vault/VaultItemAccess.tsx
 #: apps/web/src/pages/shell/sidebar/archived-chats.tsx
+#: apps/web/src/pages/space/Board.tsx
 msgid "Archived"
 msgstr "已封存"
 
@@ -1952,6 +1904,10 @@ msgstr "休眠中"
 msgid "Assign an MCP server to this bot first"
 msgstr "請先為此機器人指派 MCP 伺服器"
 
+#: packages/i18n/src/phone-call.ts
+msgid "Assistant"
+msgstr "助理"
+
 #: packages/i18n/src/cron.ts
 msgid "at {time}"
 msgstr "{time}"
@@ -1981,6 +1937,10 @@ msgstr "附加檔案"
 msgid "Attachment"
 msgstr "附件"
 
+#: packages/i18n/src/routine-event-messages.ts
+msgid "attachments"
+msgstr "附件"
+
 #: apps/mobile/components/integrations/add-custom-integration.tsx
 #: apps/web/src/pages/plugins/source-form.tsx
 msgid "Authentication"
@@ -1995,10 +1955,12 @@ msgid "Authenticator key"
 msgstr "驗證器金鑰"
 
 #: apps/mobile/app/(settings)/mcp-server.tsx
+#: apps/web/src/components/integrations/McpDefaultClientsSettings.tsx
 #: apps/web/src/pages/integrations/McpServerForm.tsx
 msgid "Authorization parameters (optional)"
 msgstr "授權參數（選填）"
 
+#: apps/web/src/components/integrations/McpDefaultClientsSettings.tsx
 #: apps/web/src/pages/integrations/McpServerForm.tsx
 msgid "Authorization server"
 msgstr "授權伺服器"
@@ -2032,11 +1994,6 @@ msgstr "自動化傳送者"
 msgid "Available after saving"
 msgstr "儲存後即可使用"
 
-#: apps/mobile/app/(settings)/billing.tsx
-#: apps/web/src/components/billing/ModelCredits.tsx
-msgid "Available credits"
-msgstr "可用額度"
-
 #: apps/mobile/components/settings/space-availability.tsx
 #: apps/web/src/components/integrations/space-availability.tsx
 msgid "Available in"
@@ -2067,11 +2024,12 @@ msgstr "頭像工作室"
 #: apps/web/src/components/integrations/skills-dialog.tsx
 #: apps/web/src/components/pages/PageReviewHost.tsx
 #: apps/web/src/components/settings/SettingsPageHeader.tsx
-#: apps/web/src/pages/auth/AdminAccessPage.tsx
 #: apps/web/src/pages/auth/AdminDefaultsPage.tsx
 #: apps/web/src/pages/auth/AdminPage.tsx
 #: apps/web/src/pages/auth/Auth.tsx
+#: apps/web/src/pages/ConversationAsksPage.tsx
 #: apps/web/src/pages/integrations/McpServerForm.tsx
+#: apps/web/src/pages/integrations/McpServersOverlay.tsx
 #: apps/web/src/pages/NavLinkPage.tsx
 #: apps/web/src/pages/plugins/AdminPluginsPage.tsx
 #: apps/web/src/pages/plugins/connector-detail.tsx
@@ -2090,6 +2048,10 @@ msgstr "返回"
 #: apps/web/src/pages/shell/keyboard-shortcuts-dialog.tsx
 msgid "Back or forward"
 msgstr "上一頁或下一頁"
+
+#: apps/mobile/app/sign-in.tsx
+msgid "Back to {email}"
+msgstr "返回 {email}"
 
 #: apps/web/src/components/pages/PageNotice.tsx
 msgid "Back to chat"
@@ -2158,23 +2120,12 @@ msgstr "Bearer 權杖"
 msgid "Bearer token (optional)"
 msgstr "Bearer 權杖（選填）"
 
-#: apps/mobile/app/(settings)/_layout.tsx
-#: apps/mobile/app/(settings)/account.tsx
-#: apps/web/src/pages/settings/settings-nav.ts
-msgid "Billing"
-msgstr "帳務"
-
 #: apps/mobile/components/vault/vault-item-editor.tsx
 #: apps/mobile/components/vault/vault-item-sheet.tsx
 #: apps/web/src/components/vault/VaultItemDetail.tsx
 #: apps/web/src/components/vault/VaultItemEditor.tsx
 msgid "Billing address"
 msgstr "帳單地址"
-
-#: apps/mobile/app/paywall.tsx
-#: apps/web/src/components/billing/PlanControls.tsx
-msgid "Billing period"
-msgstr "帳單週期"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/vault.ts
@@ -2219,6 +2170,7 @@ msgid "bot"
 msgstr "機器人"
 
 #: apps/mobile/app/(settings)/messaging.tsx
+#: apps/mobile/app/(settings)/team-conversation.tsx
 #: apps/mobile/app/bot-profile.tsx
 #: apps/mobile/app/computer.tsx
 #: apps/mobile/app/peer-chat.tsx
@@ -2231,6 +2183,7 @@ msgstr "機器人"
 #: apps/mobile/lib/search/search-sheet.ts
 #: apps/mobile/lib/thread/thread-voice.ts
 #: apps/web/src/pages/integrations/IntegrationSetup.tsx
+#: apps/web/src/pages/settings/ExternalConversationSettings.tsx
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 #: apps/web/src/pages/settings/UsageSettingsPanel.tsx
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
@@ -2309,12 +2262,10 @@ msgstr "兩者都有"
 #: apps/mobile/components/vault/vault-item-sheet.tsx
 #: apps/web/src/components/vault/VaultItemAccess.tsx
 #: apps/web/src/components/vault/VaultItemDetail.tsx
+#: apps/web/src/pages/settings/ExportBotsDialog.tsx
+#: apps/web/src/pages/settings/SpaceSettingsPanel.tsx
 msgid "Bots"
 msgstr "機器人"
-
-#: apps/web/src/components/billing/CreditChoice.tsx
-msgid "Bots and browser automation"
-msgstr "機器人與瀏覽器自動化"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/model-disconnect.ts
@@ -2338,14 +2289,6 @@ msgstr "所有未設定自己供應商的空間中的機器人將停止使用它
 msgid "Bots use the accounts of whoever messages them"
 msgstr "機器人會使用傳訊者的帳號"
 
-#: apps/mobile/app/paywall.tsx
-msgid "Bots with their own computer"
-msgstr "擁有專屬電腦的機器人"
-
-#: apps/web/src/pages/auth/Paywall.tsx
-msgid "Bots with their own computer and browser"
-msgstr "擁有專屬電腦與瀏覽器的機器人"
-
 #: apps/web/src/pages/model-settings/space-bots-model.tsx
 msgid "Bots with their own model"
 msgstr "使用自己模型的機器人"
@@ -2361,6 +2304,10 @@ msgstr "領結"
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
 msgid "Brain label"
 msgstr "大腦標籤"
+
+#: packages/i18n/src/routine-event-messages.ts
+msgid "branch"
+msgstr "分支"
 
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/web/src/components/integrations/skills-dialog.tsx
@@ -2419,6 +2366,22 @@ msgstr "通話"
 msgid "Call back"
 msgstr "回撥"
 
+#: packages/i18n/src/phone-call.ts
+msgid "Call ended"
+msgstr "通話已結束"
+
+#: packages/i18n/src/phone-call.ts
+msgid "Call ended · {minutes} min"
+msgstr "通話已結束 · {minutes} 分鐘"
+
+#: packages/i18n/src/phone-call.ts
+msgid "Call ended · {total} sec"
+msgstr "通話已結束 · {total} 秒"
+
+#: packages/i18n/src/phone-call.ts
+msgid "Call failed"
+msgstr "通話失敗"
+
 #: apps/mobile/app/(settings)/voice.tsx
 msgid "Call greeting"
 msgstr "通話問候語"
@@ -2426,6 +2389,12 @@ msgstr "通話問候語"
 #: apps/mobile/app/(settings)/voice.tsx
 msgid "Call sounds"
 msgstr "通話提示音"
+
+#. placeholder {0}: block.toLabel
+#: apps/mobile/components/cards/PhoneCallCard.tsx
+#: apps/web/src/components/phone-calls/PhoneCallCard.tsx
+msgid "Call to {0}"
+msgstr "撥打給 {0}"
 
 #. placeholder {0}: call.botName
 #: apps/web/src/components/call/CallCard.tsx
@@ -2437,6 +2406,7 @@ msgid "Calling you…"
 msgstr "正在打給你…"
 
 #: apps/web/src/components/call/CallCard.tsx
+#: packages/i18n/src/phone-call.ts
 msgid "Calling…"
 msgstr "撥號中…"
 
@@ -2473,7 +2443,6 @@ msgstr "無法讀取影像"
 #: apps/mobile/app/_layout.tsx
 #: apps/mobile/app/(settings)/ai-data-sharing.tsx
 #: apps/mobile/app/(settings)/archived-bots.tsx
-#: apps/mobile/app/(settings)/billing.tsx
 #: apps/mobile/app/(settings)/computers.tsx
 #: apps/mobile/app/(settings)/general.tsx
 #: apps/mobile/app/(settings)/mcp-server.tsx
@@ -2490,6 +2459,7 @@ msgstr "無法讀取影像"
 #: apps/mobile/app/(settings)/wallet.tsx
 #: apps/mobile/app/artifact.tsx
 #: apps/mobile/app/artifacts.tsx
+#: apps/mobile/app/board.tsx
 #: apps/mobile/app/bot-settings.tsx
 #: apps/mobile/app/index.tsx
 #: apps/mobile/app/meeting-calendar.tsx
@@ -2502,14 +2472,14 @@ msgstr "無法讀取影像"
 #: apps/mobile/app/routines.tsx
 #: apps/mobile/app/server.tsx
 #: apps/mobile/app/space-members.tsx
-#: apps/mobile/components/bots/login-bot-group.tsx
 #: apps/mobile/components/bots/profile-edit-dialog.tsx
 #: apps/mobile/components/cards/AskActions.tsx
+#: apps/mobile/components/cards/PhoneCallCard.tsx
 #: apps/mobile/components/computers/computer-home-versions.tsx
 #: apps/mobile/components/computers/computer-maintenance-actions.tsx
-#: apps/mobile/components/computers/computer-size-row.tsx
 #: apps/mobile/components/inbox/bot-organize-modal.tsx
 #: apps/mobile/components/integrations/add-custom-integration.tsx
+#: apps/mobile/components/integrations/mcp-oauth-client-setup.tsx
 #: apps/mobile/components/messages/message-action-menu.tsx
 #: apps/mobile/components/models/model-providers.tsx
 #: apps/mobile/components/settings/account-deletion.tsx
@@ -2518,6 +2488,7 @@ msgstr "無法讀取影像"
 #: apps/mobile/components/thread/message-row.tsx
 #: apps/mobile/components/thread/quote-sheet.tsx
 #: apps/mobile/components/thread/selection-bar.tsx
+#: apps/mobile/components/thread/thread-pins.ts
 #: apps/mobile/components/ui/name-dialog-compose.tsx
 #: apps/mobile/components/ui/name-dialog.tsx
 #: apps/mobile/components/vault/confirm-identity.tsx
@@ -2534,11 +2505,12 @@ msgstr "無法讀取影像"
 #: apps/mobile/lib/thread/send/unsent-send-warning.ts
 #: apps/mobile/lib/thread/thread-voice.ts
 #: apps/web/src/components/account/PasskeySettings.tsx
-#: apps/web/src/components/billing/ModelCredits.tsx
 #: apps/web/src/components/billing/SpendingLimitSettings.tsx
 #: apps/web/src/components/ConfirmDialog.tsx
 #: apps/web/src/components/credential-providers/CredentialProvidersSection.tsx
 #: apps/web/src/components/credential-providers/ProviderLogins.tsx
+#: apps/web/src/components/integrations/McpDefaultClientsSettings.tsx
+#: apps/web/src/components/integrations/McpOAuthClientSetup.tsx
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/components/messages/markdown-link-prompt.tsx
@@ -2546,6 +2518,7 @@ msgstr "無法讀取影像"
 #: apps/web/src/components/settings/ApiKeysSettings.tsx
 #: apps/web/src/components/teach/TeachComputerOverlay.tsx
 #: apps/web/src/components/vault/VaultItemDetail.tsx
+#: apps/web/src/pages/auth/Auth.tsx
 #: apps/web/src/pages/plugins/PluginSubmissionsPanel.tsx
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
@@ -2583,27 +2556,20 @@ msgstr "取消未接受的邀請"
 msgid "Cancel reply"
 msgstr "取消回覆"
 
-#: apps/web/src/pages/settings/BillingSettingsPanel.tsx
-msgid "Canceled"
-msgstr "已取消"
-
 #: apps/mobile/components/thread/special-message-card.tsx
 #: apps/web/src/components/messages/CloudAgentCard.tsx
 msgid "cancelled"
 msgstr "已取消"
 
-#: apps/mobile/components/thread/message-bubble.tsx
-#: apps/web/src/components/messages/AskCard.tsx
-#: packages/i18n/src/activity.ts
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-status.ts
 msgid "Cancelled"
 msgstr "已取消"
 
-#: apps/mobile/app/(settings)/billing.tsx
-#: apps/mobile/lib/cards/run-error-presentation.ts
-#: apps/web/src/components/billing/ModelCredits.tsx
-#: apps/web/src/pages/shell/composer/composer-error.tsx
-msgid "Cancelled trials have no computer hours."
-msgstr "已取消的試用沒有電腦時數。"
+#: apps/mobile/components/thread/message-bubble.tsx
+#: apps/web/src/components/messages/AskCard.tsx
+msgid "Cancelled"
+msgstr "已取消"
 
 #: packages/i18n/src/app-icon.ts
 msgid "Cap"
@@ -2665,10 +2631,6 @@ msgstr "更換模型"
 msgid "Change password"
 msgstr "修改密碼"
 
-#: apps/mobile/app/(settings)/billing.tsx
-msgid "Change plan"
-msgstr "變更方案"
-
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Change server"
 msgstr "更換伺服器"
@@ -2676,6 +2638,10 @@ msgstr "更換伺服器"
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 msgid "Changing…"
 msgstr "正在修改…"
+
+#: packages/i18n/src/routine-event-messages.ts
+msgid "channel"
+msgstr "頻道"
 
 #: apps/web/src/pages/shell/chat/message-cards.tsx
 msgid "Chart failed to render: {error}"
@@ -2760,7 +2726,7 @@ msgstr "檢查更新"
 
 #: apps/web/src/lib/routines/routine-draft.ts
 msgid "Check in."
-msgstr "報到。"
+msgstr "匯報近況。"
 
 #: apps/web/src/lib/routines/routine-draft.ts
 msgid "Check the MCP event arguments"
@@ -2784,7 +2750,6 @@ msgstr "請檢查網路連線後再試一次。"
 
 #: apps/mobile/app/sign-in.tsx
 #: apps/web/src/pages/auth/Auth.tsx
-#: apps/web/src/pages/auth/Redeem.tsx
 msgid "Check your email"
 msgstr "請檢視電子信箱"
 
@@ -2829,10 +2794,6 @@ msgstr "選擇能看見螢幕的模型"
 msgid "Choose a new password"
 msgstr "設定新密碼"
 
-#: apps/mobile/app/(settings)/billing.tsx
-msgid "Choose a plan"
-msgstr "選擇方案"
-
 #: apps/mobile/app/(settings)/organization/models.tsx
 #: apps/web/src/pages/onboarding/model-step.tsx
 msgid "Choose a provider"
@@ -2855,6 +2816,10 @@ msgstr "選擇事件"
 msgid "Choose an MCP server"
 msgstr "選擇 MCP 伺服器"
 
+#: apps/web/src/pages/settings/ExportBotsDialog.tsx
+msgid "Choose at most {max} bots at a time."
+msgstr "一次最多選擇 {max} 個機器人。"
+
 #: apps/web/src/pages/shell/bots/use-agent-import-source.ts
 msgid "Choose at most {max} exports at a time."
 msgstr "一次最多選擇 {max} 個匯出檔。"
@@ -2876,10 +2841,9 @@ msgstr "選擇檔案"
 msgid "Choose folder"
 msgstr "選擇資料夾"
 
-#: apps/web/src/components/billing/CreditChoice.tsx
-#: apps/web/src/components/billing/SubscriptionGate.tsx
-msgid "Choose how to use Rakazo"
-msgstr "選擇 Rakazo 的使用方式"
+#: apps/mobile/lib/api/client-update.ts
+msgid "Choose where you installed Rakazo."
+msgstr "請選擇你安裝 Rakazo 的來源。"
 
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 msgid "Choose your {home} folder, or a backup of it."
@@ -2899,6 +2863,10 @@ msgstr "指定的機器人"
 #: apps/mobile/components/vault/vault-item-editor.tsx
 msgid "Chosen bots"
 msgstr "指定的機器人"
+
+#: packages/i18n/src/routine-event-messages.ts
+msgid "CI result"
+msgstr "CI 結果"
 
 #: apps/mobile/components/vault/vault-item-editor.tsx
 #: apps/mobile/components/vault/vault-item-sheet.tsx
@@ -2958,9 +2926,27 @@ msgstr "清除篩選"
 msgid "Clearing…"
 msgstr "正在清空…"
 
+#: apps/mobile/components/integrations/mcp-oauth-client-setup.tsx
+#: apps/web/src/components/integrations/McpDefaultClientsSettings.tsx
+#: apps/web/src/components/integrations/McpOAuthClientSetup.tsx
+#: apps/web/src/pages/plugins/source-form.tsx
+msgid "Client ID"
+msgstr "用戶端 ID"
+
+#: apps/mobile/components/integrations/mcp-oauth-client-setup.tsx
+#: apps/web/src/components/integrations/McpOAuthClientSetup.tsx
+msgid "Client secret"
+msgstr "用戶端密鑰"
+
+#: apps/mobile/components/integrations/mcp-oauth-client-setup.tsx
+#: apps/web/src/components/integrations/McpDefaultClientsSettings.tsx
+#: apps/web/src/components/integrations/McpOAuthClientSetup.tsx
+#: apps/web/src/pages/plugins/source-form.tsx
+msgid "Client secret (optional)"
+msgstr "用戶端密鑰（選填）"
+
 #: apps/mobile/app/new-group.tsx
 #: apps/mobile/app/page.tsx
-#: apps/mobile/app/paywall.tsx
 #: apps/mobile/app/search.tsx
 #: apps/mobile/app/share.tsx
 #: apps/mobile/app/space-members.tsx
@@ -3074,7 +3060,6 @@ msgstr "雲端電腦"
 #: apps/mobile/components/vault/confirm-identity.tsx
 #: apps/web/src/components/account/ConfirmIdentityDialog.tsx
 #: apps/web/src/components/messages/SecretAskCard.tsx
-#: apps/web/src/pages/auth/Redeem.tsx
 msgid "Code"
 msgstr "程式碼"
 
@@ -3139,13 +3124,17 @@ msgstr "留言"
 msgid "Comment actions"
 msgstr "留言操作"
 
+#: apps/web/src/pages/shell/composer/composer-quotes.tsx
+msgid "Comment on: {excerpt}"
+msgstr "對以下內容留言：{excerpt}"
+
 #: apps/mobile/app/page-review.tsx
 #: apps/web/src/components/pages/PageReviewHost.tsx
 msgid "Comments"
 msgstr "留言"
 
 #. js-lingui-explicit-id
-#: packages/i18n/src/plugin-catalog.ts
+#: packages/i18n/src/plugin-category-messages.ts
 msgid "Communication"
 msgstr "溝通"
 
@@ -3185,11 +3174,6 @@ msgstr "電腦啟動失敗"
 #: apps/web/src/components/computers/ComputerHomeVersions.tsx
 msgid "Computer files"
 msgstr "電腦檔案"
-
-#: apps/mobile/app/(settings)/billing.tsx
-#: apps/web/src/components/billing/ModelCredits.tsx
-msgid "Computer hours left"
-msgstr "剩餘電腦時數"
 
 #: apps/mobile/app/computer.tsx
 #: apps/web/src/pages/shell/computers/computer-panel.tsx
@@ -3359,8 +3343,7 @@ msgstr "連接應用程式"
 msgid "Connect it again"
 msgstr "重新連結"
 
-#: apps/mobile/lib/cards/import-setup.ts
-#: apps/web/src/pages/shell/bots/import-status.ts
+#: packages/i18n/src/import-need.ts
 msgid "Connect it to {app}"
 msgstr "將其連接到 {app}"
 
@@ -3372,10 +3355,6 @@ msgstr "連線 MCP 伺服器「{name}」"
 msgid "Connect MCP server {name}"
 msgstr "連線 MCP 伺服器 {name}"
 
-#: apps/web/src/components/billing/CreditChoice.tsx
-msgid "Connect my own"
-msgstr "連接自己的服務"
-
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
 msgid "Connect OAuth"
 msgstr "連線 OAuth"
@@ -3383,15 +3362,6 @@ msgstr "連線 OAuth"
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "Connect this model's provider first."
 msgstr "請先連結此模型的供應商。"
-
-#: apps/mobile/app/paywall.tsx
-msgid "Connect your AI"
-msgstr "連接你的 AI"
-
-#. js-lingui-explicit-id
-#: packages/i18n/src/run-error.ts
-msgid "Connect your own API key in Models or choose Rakazo credits in Billing."
-msgstr "請在「模型」中連接你自己的 API 金鑰，或在「帳務」中選擇 Rakazo 點數。"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/plugin-catalog.ts
@@ -3415,8 +3385,8 @@ msgstr "已連線"
 
 #. placeholder {0}: selected.name
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
-msgid "Connected {0}."
-msgstr "已連線 {0}。"
+msgid "Connected {0}"
+msgstr "已連線 {0}"
 
 #: apps/mobile/components/cards/McpApprovalCard.tsx
 msgid "Connected."
@@ -3437,6 +3407,8 @@ msgid "Connecting to the screen…"
 msgstr "正在連線至畫面…"
 
 #: apps/mobile/app/(settings)/plugin.tsx
+#: apps/mobile/components/integrations/mcp-oauth-client-setup.tsx
+#: apps/web/src/components/integrations/McpOAuthClientSetup.tsx
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
@@ -3492,7 +3464,6 @@ msgid "Context limit"
 msgstr "上下文長度限制"
 
 #: apps/mobile/app/(settings)/signup-survey.tsx
-#: apps/mobile/app/paywall.tsx
 #: apps/mobile/app/sign-in.tsx
 #: apps/mobile/components/cards/secret-ask-sheet.tsx
 #: apps/mobile/components/thread/ask-block.tsx
@@ -3513,10 +3484,6 @@ msgstr "繼續"
 #: apps/web/src/components/computers/ComputerUpdateProgress.tsx
 msgid "Continue in Background"
 msgstr "在背景繼續"
-
-#: apps/web/src/components/billing/ModelCredits.tsx
-msgid "Continue to checkout"
-msgstr "繼續結帳"
 
 #. placeholder {0}: provider.name
 #: apps/web/src/components/account/SocialSignInButtons.tsx
@@ -3554,17 +3521,19 @@ msgstr "為了儲存與回想脈絡，會傳送對話、名稱和搜尋內容。
 msgid "Conversations, names, memories, searches and bot and Space IDs are sent to store and recall context."
 msgstr "為了儲存與回想脈絡，會傳送對話、名稱、記憶、搜尋內容，以及機器人和空間 ID。"
 
+#: apps/mobile/app/(settings)/mcp-server.tsx
 #: apps/mobile/components/bots/bot-email.tsx
+#: apps/mobile/components/integrations/mcp-oauth-client-setup.tsx
 #: apps/mobile/components/messages/code-copy-button.tsx
 #: apps/web/src/components/BotEmailAddressField.tsx
 #: apps/web/src/components/credential-providers/CredentialProvidersSection.tsx
+#: apps/web/src/components/integrations/McpOAuthClientSetup.tsx
 #: apps/web/src/components/messages/ArtifactFileCard.tsx
 #: apps/web/src/components/messages/markdown-copy.tsx
 #: apps/web/src/components/pages/PagePeople.tsx
 #: apps/web/src/components/pages/PublicPageShell.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
 #: apps/web/src/components/settings/ApiKeysSettings.tsx
-#: apps/web/src/components/spaces/InviteDialog.tsx
 #: apps/web/src/components/vault/BotEmailAddresses.tsx
 #: apps/web/src/components/vault/VaultItemDetail.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
@@ -3625,6 +3594,11 @@ msgstr "複製驗證碼並開啟"
 msgid "Copy diagram source"
 msgstr "複製圖表原始碼"
 
+#: apps/mobile/components/thread/message-row.tsx
+#: apps/web/src/pages/shell/chat/message-hover-actions.tsx
+msgid "Copy id"
+msgstr "複製 ID"
+
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 #: apps/web/src/components/spaces/SpaceMembersSettings.tsx
 msgid "Copy invite link"
@@ -3643,13 +3617,18 @@ msgstr "複製金鑰"
 #: apps/mobile/app/pages.tsx
 #: apps/web/src/components/pages/PublicPageShell.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
-#: apps/web/src/components/spaces/InviteDialog.tsx
 msgid "Copy link"
 msgstr "複製連結"
 
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 msgid "Copy prompt"
 msgstr "複製提示詞"
+
+#: apps/mobile/app/(settings)/mcp-server.tsx
+#: apps/mobile/components/integrations/mcp-oauth-client-setup.tsx
+#: apps/web/src/components/integrations/McpOAuthClientSetup.tsx
+msgid "Copy redirect URI"
+msgstr "複製重新導向 URI"
 
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/PagePeople.tsx
@@ -3664,13 +3643,13 @@ msgstr "複製列"
 msgid "Copy URL"
 msgstr "複製 URL"
 
-#: apps/web/src/pages/settings/UsageSettingsPanel.tsx
-msgid "Cost"
-msgstr "費用"
-
 #: apps/web/src/pages/space/ScratchpadSection.tsx
 msgid "Could not add"
 msgstr "無法新增"
+
+#: apps/mobile/components/inbox/account-switching.ts
+msgid "Could not add an account"
+msgstr "無法新增帳號"
 
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
 msgid "Could not add MCP server"
@@ -3703,6 +3682,10 @@ msgstr "無法核准此伺服器"
 #: apps/mobile/lib/inbox/use-inbox-chat-actions.ts
 msgid "Could not archive bot"
 msgstr "無法封存機器人"
+
+#: apps/mobile/app/board.tsx
+msgid "Could not archive the ticket"
+msgstr "無法封存工單"
 
 #: apps/mobile/lib/thread/send/thread-attachments.ts
 msgid "Could not attach files"
@@ -3860,7 +3843,6 @@ msgstr "無法連線。請從你的 MCP 用戶端重新開始。"
 #: apps/web/src/lib/auth/account-security.ts
 #: apps/web/src/lib/auth/sso-flow.ts
 #: apps/web/src/pages/auth/Auth.tsx
-#: apps/web/src/pages/auth/Redeem.tsx
 #: apps/web/src/pages/shell/computers/use-computer-controls.tsx
 #: packages/i18n/src/user-error.ts
 msgid "Could not continue"
@@ -3912,6 +3894,10 @@ msgstr "無法建立機器人"
 #: apps/web/src/pages/shell/use-routine-editor.ts
 msgid "Could not create the webhook key"
 msgstr "無法建立 Webhook 金鑰"
+
+#: apps/web/src/pages/auth/Auth.tsx
+msgid "Could not create your account"
+msgstr "無法建立你的帳號"
 
 #: apps/web/src/pages/onboarding/Onboarding.tsx
 msgid "Could not create your bot"
@@ -4047,6 +4033,16 @@ msgstr "無法複製機器人"
 msgid "Could not enable tools"
 msgstr "無法啟用工具"
 
+#: apps/mobile/components/cards/PhoneCallCard.tsx
+#: apps/web/src/components/phone-calls/PhoneCallCard.tsx
+msgid "Could not end the call"
+msgstr "無法結束通話"
+
+#: apps/mobile/lib/thread/chat-export.ts
+#: apps/web/src/pages/shell/chat/chat-context-menu.tsx
+msgid "Could not export chat"
+msgstr "無法匯出聊天"
+
 #: apps/web/src/components/audit/AuditLog.tsx
 msgid "Could not export the log."
 msgstr "無法匯出紀錄。"
@@ -4054,10 +4050,6 @@ msgstr "無法匯出紀錄。"
 #: apps/mobile/lib/auth/use-subscription-sign-in.ts
 msgid "Could not finish sign-in"
 msgstr "無法完成登入"
-
-#: apps/web/src/pages/auth/AdminAccessPage.tsx
-msgid "Could not grant access"
-msgstr "無法授予存取權"
 
 #: apps/mobile/lib/calls/call-session.ts
 msgid "Could not hear that."
@@ -4118,12 +4110,6 @@ msgstr "無法載入核准規則"
 msgid "Could not load artifacts."
 msgstr "無法載入成品。"
 
-#: apps/mobile/app/(settings)/billing.tsx
-#: apps/mobile/app/paywall.tsx
-#: apps/web/src/pages/settings/BillingSettingsPanel.tsx
-msgid "Could not load billing"
-msgstr "無法載入帳務資訊"
-
 #: apps/mobile/app/(settings)/archived-bots.tsx
 #: apps/mobile/app/(settings)/bot-template.tsx
 #: apps/mobile/app/bot-settings.tsx
@@ -4154,10 +4140,6 @@ msgstr "無法載入日曆"
 #: apps/mobile/components/inbox/inbox-error-state.tsx
 msgid "Could not load chats"
 msgstr "無法載入聊天清單"
-
-#: packages/i18n/src/computer-usage.ts
-msgid "Could not load computer hours"
-msgstr "無法載入電腦時數"
 
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
 msgid "Could not load computer settings"
@@ -4235,6 +4217,10 @@ msgstr "無法載入記憶"
 msgid "Could not load model settings"
 msgstr "無法載入模型設定"
 
+#: apps/web/src/components/integrations/McpDefaultClientsSettings.tsx
+msgid "Could not load OAuth clients"
+msgstr "無法載入 OAuth 用戶端"
+
 #: apps/mobile/components/models/model-role-settings.tsx
 #: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
 msgid "Could not load organization models"
@@ -4244,8 +4230,10 @@ msgstr "無法載入組織模型"
 msgid "Could not load pages."
 msgstr "無法載入頁面。"
 
+#: apps/mobile/app/(settings)/mcp-server.tsx
 #: apps/mobile/components/integrations/integration-detail.tsx
 #: apps/mobile/components/integrations/tool-permissions.tsx
+#: apps/web/src/pages/integrations/McpServersOverlay.tsx
 #: apps/web/src/pages/plugins/connector-detail.tsx
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 msgid "Could not load permissions"
@@ -4319,6 +4307,8 @@ msgstr "無法載入此檔案。"
 msgid "Could not load this page."
 msgstr "無法載入此頁面。"
 
+#: apps/mobile/components/cards/PhoneCallCard.tsx
+#: apps/web/src/components/phone-calls/PhoneCallCard.tsx
 #: apps/web/src/pages/shell/meetings/meeting-transcript.tsx
 msgid "Could not load transcript"
 msgstr "無法載入文字紀錄"
@@ -4351,14 +4341,6 @@ msgstr "無法登出，請再試一次。"
 #: apps/mobile/app/board.tsx
 msgid "Could not move the ticket"
 msgstr "無法移動工單"
-
-#: apps/mobile/app/paywall.tsx
-#: apps/web/src/components/billing/CreditChoice.tsx
-#: apps/web/src/pages/auth/Paywall.tsx
-#: apps/web/src/pages/onboarding/use-onboarding-model.ts
-#: apps/web/src/pages/settings/BillingSettingsPanel.tsx
-msgid "Could not open billing"
-msgstr "無法開啟帳務頁面"
 
 #: apps/mobile/lib/computers/use-computer-boot.ts
 msgid "Could not open computer"
@@ -4397,6 +4379,10 @@ msgstr "無法開啟文字紀錄"
 #: apps/mobile/components/media/pdf-preview.tsx
 msgid "Could not open this PDF."
 msgstr "無法開啟此 PDF。"
+
+#: apps/mobile/lib/devices/paired-phone.ts
+msgid "Could not pair this phone"
+msgstr "無法配對此手機"
 
 #: apps/mobile/app/pages.tsx
 msgid "Could not pin the page."
@@ -4444,19 +4430,10 @@ msgstr "無法連線到該伺服器"
 msgid "Could not reach the server"
 msgstr "無法連線伺服器"
 
-#: apps/mobile/app/(settings)/model-connection.tsx
-#: apps/web/src/pages/model-settings/use-model-connection-form.ts
-msgid "Could not reach this model server"
-msgstr "無法連線到此模型伺服器"
-
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/shell/bots/use-agent-import-source.ts
 msgid "Could not read these files"
 msgstr "無法讀取這些檔案"
-
-#: apps/web/src/pages/auth/Redeem.tsx
-msgid "Could not redeem the code"
-msgstr "無法使用此兌換碼"
 
 #: apps/mobile/lib/board/board.ts
 msgid "Could not refresh the board. {detail}"
@@ -4503,6 +4480,10 @@ msgstr "無法移除技能"
 #: apps/mobile/app/(settings)/tool-source.tsx
 msgid "Could not remove source"
 msgstr "無法移除此來源"
+
+#: apps/web/src/components/integrations/McpDefaultClientsSettings.tsx
+msgid "Could not remove the client"
+msgstr "無法移除用戶端"
 
 #: apps/web/src/components/vault/VaultSettings.tsx
 msgid "Could not remove the credential"
@@ -4563,14 +4544,14 @@ msgstr "無法還原聊天。請重試。"
 msgid "Could not restore files"
 msgstr "無法還原檔案"
 
+#: apps/mobile/app/board.tsx
+msgid "Could not restore the ticket"
+msgstr "無法還原工單"
+
 #: apps/mobile/components/integrations/use-connection-actions.ts
 #: apps/web/src/pages/plugins/use-plugin-connections.ts
 msgid "Could not revoke connection"
 msgstr "無法撤銷連線授權"
-
-#: apps/web/src/pages/auth/AdminAccessPage.tsx
-msgid "Could not revoke grant"
-msgstr "無法撤銷授權"
 
 #: apps/mobile/app/routine.tsx
 #: apps/web/src/pages/shell/use-routine-editor.ts
@@ -4582,12 +4563,15 @@ msgstr "無法執行例行任務"
 #: apps/mobile/app/(settings)/mcp-server.tsx
 #: apps/mobile/app/(settings)/memory-note.tsx
 #: apps/mobile/app/(settings)/team-conversation.tsx
+#: apps/mobile/app/(settings)/this-phone.tsx
+#: apps/mobile/components/thread/thread-pins.ts
 #: apps/mobile/components/vault/credential-provider-sheets.tsx
 #: apps/mobile/components/vault/vault-item-editor.tsx
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 #: apps/web/src/pages/settings/ExternalConversationSettings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: apps/web/src/pages/shell/chat/message-pins.tsx
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 #: apps/web/src/pages/shell/sidebar/use-chat-snooze.ts
 #: apps/web/src/pages/shell/sidebar/use-space-roster.ts
@@ -4687,6 +4671,10 @@ msgstr "無法儲存該語音模型"
 msgid "Could not save that voice"
 msgstr "無法儲存該語音"
 
+#: apps/web/src/components/integrations/McpDefaultClientsSettings.tsx
+msgid "Could not save the client"
+msgstr "無法儲存用戶端"
+
 #: apps/web/src/components/credential-providers/ProviderLogins.tsx
 #: apps/web/src/components/vault/VaultSettings.tsx
 msgid "Could not save the credential"
@@ -4735,6 +4723,11 @@ msgstr "無法傳送重設郵件"
 msgid "Could not send that"
 msgstr "無法傳送"
 
+#: apps/mobile/components/cards/PhoneCallCard.tsx
+#: apps/web/src/components/phone-calls/PhoneCallCard.tsx
+msgid "Could not send the message"
+msgstr "無法傳送訊息"
+
 #: apps/mobile/components/media/audio-attachment.tsx
 #: apps/mobile/components/media/video-attachment.tsx
 msgid "Could not share file"
@@ -4772,15 +4765,24 @@ msgid "Could not show the webhook key"
 msgstr "無法顯示 Webhook 金鑰"
 
 #: apps/mobile/app/(settings)/plugin.tsx
+#: apps/mobile/components/integrations/mcp-oauth-client-setup.tsx
 #: apps/mobile/lib/integrations/mcp-oauth.ts
+#: apps/web/src/components/integrations/McpOAuthClientSetup.tsx
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 msgid "Could not sign in"
 msgstr "無法登入"
 
 #: apps/mobile/app/(settings)/account.tsx
-#: apps/mobile/app/paywall.tsx
 msgid "Could not sign out"
 msgstr "無法登出"
+
+#: apps/mobile/lib/auth/api-auth.ts
+msgid "Could not sign out of every account"
+msgstr "無法登出所有帳號"
+
+#: packages/i18n/src/image-skip.ts
+msgid "Could not skip image"
+msgstr "無法略過圖片"
 
 #: apps/mobile/lib/thread/thread-voice.ts
 msgid "Could not speak"
@@ -4815,6 +4817,10 @@ msgstr "無法開始教學"
 msgid "Could not start the call"
 msgstr "無法開始通話"
 
+#: apps/mobile/components/thread/special-message-card.tsx
+msgid "Could not stop"
+msgstr "無法停止"
+
 #: apps/mobile/components/cards/AskActions.tsx
 msgid "Could not submit answer"
 msgstr "無法提交回答"
@@ -4830,6 +4836,10 @@ msgstr "無法提交此回答"
 #: apps/web/src/pages/model-settings/space-bots-model.tsx
 msgid "Could not switch {failedNames}. Try again."
 msgstr "無法切換 {failedNames}，請再試一次。"
+
+#: apps/mobile/components/inbox/account-switching.ts
+msgid "Could not switch accounts"
+msgstr "無法切換帳號"
 
 #: apps/mobile/app/computer.tsx
 msgid "Could not switch computer"
@@ -4875,11 +4885,6 @@ msgstr "無法重試"
 msgid "Could not update"
 msgstr "無法更新"
 
-#: apps/mobile/app/(settings)/billing.tsx
-#: apps/web/src/components/billing/ModelCredits.tsx
-msgid "Could not update billing"
-msgstr "無法更新帳務資訊"
-
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
 msgid "Could not update bot access"
 msgstr "無法更新機器人存取權"
@@ -4921,7 +4926,7 @@ msgstr "無法更新通知"
 #: apps/mobile/lib/thread/send/thread-send.ts
 #: apps/web/src/pages/shell/composer/use-composer-actions.ts
 msgid "Could not update reaction"
-msgstr "無法更新反應"
+msgstr "無法更新表情回應"
 
 #: apps/mobile/app/routine.tsx
 #: apps/mobile/app/routines.tsx
@@ -4953,10 +4958,6 @@ msgstr "無法複製。請選取連結後複製。"
 msgid "Couldn't install this app. Try again."
 msgstr "無法安裝此應用程式。請再試一次。"
 
-#: apps/web/src/pages/auth/AdminAccessPage.tsx
-msgid "Couldn't load grants"
-msgstr "無法載入授權記錄"
-
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Couldn't load messaging settings"
 msgstr "無法載入訊息設定"
@@ -4980,6 +4981,10 @@ msgstr "無法載入你的錢包"
 #: apps/mobile/components/thread/thread-error-notice.tsx
 msgid "Couldn't refresh. Showing the last loaded messages."
 msgstr "無法重新整理。正在顯示上次載入的訊息。"
+
+#: apps/web/src/pages/shell/bots/custom-avatars-option.tsx
+msgid "Couldn't start generating avatars"
+msgstr "無法開始產生頭像"
 
 #: apps/mobile/app/computer.tsx
 msgid "Couldn't start the computer"
@@ -5035,6 +5040,16 @@ msgstr "國家/地區"
 #: apps/web/src/pages/space/Board.tsx
 msgid "Create"
 msgstr "建立"
+
+#. placeholder {0}: hint.name
+#: apps/web/src/components/integrations/McpOAuthClientSetup.tsx
+msgid "Create {0} OAuth client"
+msgstr "建立 {0} OAuth 客戶端"
+
+#: apps/mobile/app/(settings)/mcp-server.tsx
+#: apps/mobile/components/integrations/mcp-oauth-client-setup.tsx
+msgid "Create {name} OAuth client"
+msgstr "建立 {name} OAuth 客戶端"
 
 #: apps/mobile/components/integrations/add-custom-integration.tsx
 #: apps/web/src/pages/plugins/source-form.tsx
@@ -5124,26 +5139,9 @@ msgstr "憑證供應商"
 msgid "Credentials are encrypted and never sent to the model."
 msgstr "憑證已加密，不會傳送給模型。"
 
-#: apps/mobile/lib/cards/import-setup.ts
-#: apps/web/src/pages/shell/bots/import-status.ts
+#: packages/i18n/src/import-need.ts
 msgid "Credentials: {names}"
 msgstr "憑證：{names}"
-
-#: apps/web/src/components/billing/PlanControls.tsx
-msgid "Credit amount"
-msgstr "額度金額"
-
-#: apps/mobile/app/(settings)/account.tsx
-#: apps/mobile/app/(settings)/billing.tsx
-#: apps/mobile/app/paywall.tsx
-#: apps/web/src/components/billing/CreditChoice.tsx
-#: apps/web/src/components/billing/PlanUsage.tsx
-msgid "Credits"
-msgstr "額度"
-
-#: apps/web/src/pages/auth/AdminAccessPage.tsx
-msgid "Credits ($)"
-msgstr "額度（美元）"
 
 #: packages/i18n/src/cron.ts
 msgid "Cron"
@@ -5170,9 +5168,9 @@ msgstr "目前"
 msgid "Current password"
 msgstr "目前密碼"
 
-#: apps/mobile/app/paywall.tsx
-msgid "Current plan"
-msgstr "目前方案"
+#: apps/web/src/pages/shell/bots/custom-avatars-option.tsx
+msgid "Custom"
+msgstr "自訂"
 
 #: apps/mobile/components/integrations/use-custom-source-form.ts
 msgid "Custom connector"
@@ -5223,13 +5221,13 @@ msgid "Daily check-ins on unfinished work"
 msgstr "每天追蹤未完成的工作"
 
 #: apps/mobile/app/(settings)/general.tsx
-#: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
+#: apps/web/src/pages/settings/AppearancePicker.tsx
 #: apps/web/src/pages/shell/use-palette-actions.ts
 msgid "Dark"
 msgstr "深色"
 
 #. js-lingui-explicit-id
-#: packages/i18n/src/plugin-catalog.ts
+#: packages/i18n/src/plugin-category-messages.ts
 msgid "Data"
 msgstr "資料"
 
@@ -5241,18 +5239,9 @@ msgstr "資料"
 msgid "Date range"
 msgstr "日期範圍"
 
-#. js-lingui-explicit-id
-#: packages/i18n/src/billing.ts
-msgid "/ITcnz"
-msgstr "天"
-
 #: packages/i18n/src/cron.ts
 msgid "day"
 msgstr "天"
-
-#: apps/mobile/app/paywall.tsx
-msgid "Day {days}"
-msgstr "第 {days} 天"
 
 #: apps/web/src/pages/shell/chat/message-cards.tsx
 msgid "Day-to-day work"
@@ -5290,7 +5279,6 @@ msgstr "已拒絕"
 #: apps/web/src/pages/model-settings/role-model-picker.tsx
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
-#: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
 msgid "Default"
 msgstr "預設"
 
@@ -5408,7 +5396,6 @@ msgid "Delete {name}?"
 msgstr "要刪除 {name} 嗎？"
 
 #: apps/mobile/app/(settings)/profile.tsx
-#: apps/mobile/app/paywall.tsx
 #: apps/web/src/components/account/AccountAccess.tsx
 #: apps/web/src/components/account/AccountMenu.tsx
 msgid "Delete account"
@@ -5429,7 +5416,6 @@ msgid "Delete memories too"
 msgstr "同時刪除記憶"
 
 #: apps/mobile/app/(settings)/organization/index.tsx
-#: apps/mobile/app/paywall.tsx
 #: apps/web/src/components/account/AccountMenu.tsx
 #: apps/web/src/pages/settings/OrganizationSettingsPanel.tsx
 msgid "Delete organization"
@@ -5541,7 +5527,7 @@ msgid "Description"
 msgstr "描述"
 
 #. js-lingui-explicit-id
-#: packages/i18n/src/plugin-catalog.ts
+#: packages/i18n/src/plugin-category-messages.ts
 msgid "Design"
 msgstr "設計"
 
@@ -5569,7 +5555,7 @@ msgid "Detect call language automatically"
 msgstr "自動偵測通話語言"
 
 #. js-lingui-explicit-id
-#: packages/i18n/src/plugin-catalog.ts
+#: packages/i18n/src/plugin-category-messages.ts
 msgid "Developer"
 msgstr "開發者"
 
@@ -5714,8 +5700,8 @@ msgid "Disconnect your memory provider?"
 msgstr "要中斷你的記憶供應商嗎？"
 
 #: apps/web/src/pages/model-settings/use-model-settings.ts
-msgid "Disconnected {disconnectName}."
-msgstr "已中斷連結 {disconnectName}。"
+msgid "Disconnected {disconnectName}"
+msgstr "已中斷 {disconnectName}"
 
 #: apps/mobile/app/(settings)/model-connection.tsx
 msgid "Disconnected {provider}."
@@ -5789,6 +5775,11 @@ msgstr "文件已變更，請重新開啟以編輯最新版本。"
 msgid "Don’t have an account?"
 msgstr "還沒有帳號？"
 
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-status.ts
+msgid "Done"
+msgstr "已完成"
+
 #: apps/mobile/app/(settings)/vault.tsx
 #: apps/mobile/app/bot-settings.tsx
 #: apps/mobile/components/cards/ComputerCard.tsx
@@ -5809,7 +5800,6 @@ msgstr "還沒有帳號？"
 #: apps/web/src/pages/shell/bots/bot-export-picker.tsx
 #: apps/web/src/pages/shell/bots/import-setup-card.tsx
 #: apps/web/src/pages/space/ticket-status.ts
-#: packages/i18n/src/activity.ts
 msgid "Done"
 msgstr "完成"
 
@@ -5821,11 +5811,6 @@ msgstr "點選「完成」會從剪貼簿清除你複製的內容。"
 #: apps/mobile/components/computers/computer-keyboard-bar.tsx
 msgid "Down"
 msgstr "向下"
-
-#: apps/mobile/app/(settings)/billing.tsx
-#: apps/web/src/components/billing/ModelCredits.tsx
-msgid "Downgrade at renewal"
-msgstr "下次續訂時降級"
 
 #: apps/mobile/app/artifact.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
@@ -5900,6 +5885,11 @@ msgstr "編輯"
 msgid "Edit avatar"
 msgstr "編輯頭像"
 
+#. placeholder {0}: host(client.issuer)
+#: apps/web/src/components/integrations/McpDefaultClientsSettings.tsx
+msgid "Edit client for {0}"
+msgstr "編輯 {0} 的用戶端"
+
 #: apps/mobile/app/(settings)/profile.tsx
 #: apps/mobile/app/bot-settings.tsx
 #: apps/mobile/components/ui/name-dialog-compose.tsx
@@ -5908,6 +5898,11 @@ msgstr "編輯頭像"
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
 msgid "Edit name"
 msgstr "編輯名稱"
+
+#: apps/mobile/app/(settings)/plugin.tsx
+#: apps/web/src/components/integrations/plugin-marketplace.tsx
+msgid "Edit OAuth client"
+msgstr "編輯 OAuth 客戶端"
 
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
 msgid "Edit Profile"
@@ -5927,7 +5922,6 @@ msgstr "編輯例行任務"
 #: apps/web/src/components/spaces/SpaceMembersSettings.tsx
 #: apps/web/src/components/vault/VaultItemDetail.tsx
 #: apps/web/src/components/vault/VaultItemEditor.tsx
-#: apps/web/src/pages/auth/AdminAccessPage.tsx
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Email"
 msgstr "電子信箱"
@@ -5947,6 +5941,10 @@ msgstr "電子郵件地址"
 #: packages/i18n/src/user-error.ts
 msgid "Email is not allowed to register"
 msgstr "該電子信箱不允許註冊"
+
+#: packages/i18n/src/user-error.ts
+msgid "Email is not available"
+msgstr "該電子信箱無法使用"
 
 #: apps/mobile/components/vault/confirm-identity.tsx
 #: apps/web/src/components/account/ConfirmIdentityDialog.tsx
@@ -5975,24 +5973,29 @@ msgstr "已啟用的模型"
 msgid "Enabled routine \"{name}\""
 msgstr "已啟用例行任務「{name}」"
 
+#: apps/mobile/components/cards/PhoneCallCard.tsx
+#: apps/web/src/components/phone-calls/PhoneCallCard.tsx
+msgid "End call"
+msgstr "結束通話"
+
 #: apps/mobile/components/routines/routine-end-date.tsx
 msgid "End date"
 msgstr "結束日期"
+
+#: apps/mobile/components/cards/PhoneCallCard.tsx
+#: apps/web/src/components/phone-calls/PhoneCallCard.tsx
+msgid "End this call?"
+msgstr "要結束這通電話嗎？"
 
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
 msgid "End user ID"
 msgstr "終端使用者 ID"
 
-#: apps/mobile/app/(settings)/billing.tsx
 #: apps/mobile/app/routine.tsx
 #: apps/mobile/components/routines/routine-end-date.tsx
 #: apps/web/src/pages/routines/RoutineEditor.tsx
 msgid "Ends"
 msgstr "結束於"
-
-#: packages/i18n/src/billing.ts
-msgid "Ends {day}"
-msgstr "於 {day} 結束"
 
 #: apps/web/src/pages/shell/composer/github-star-prompt.tsx
 msgid "Enjoying Rakazo?"
@@ -6044,10 +6047,6 @@ msgstr "請輸入 HTTPS URL"
 msgid "Enter each site as an HTTPS address a login can be saved for."
 msgstr "請將每個網站填寫為可儲存登入資訊的 HTTPS 網址。"
 
-#: apps/web/src/pages/auth/Redeem.tsx
-msgid "Enter the code sent to {email}"
-msgstr "輸入傳送到 {email} 的驗證碼"
-
 #: apps/web/src/components/models/SubscriptionSignInSteps.tsx
 msgid "Enter this code at {host}"
 msgstr "在 {host} 輸入此驗證碼"
@@ -6060,8 +6059,7 @@ msgstr "環境 ID"
 msgid "Environment variables"
 msgstr "環境變數"
 
-#: apps/mobile/lib/cards/import-setup.ts
-#: apps/web/src/pages/shell/bots/import-status.ts
+#: packages/i18n/src/import-need.ts
 msgid "Environment variables: {names}"
 msgstr "環境變數：{names}"
 
@@ -6222,9 +6220,24 @@ msgstr "到期日"
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/components/audit/AuditLog.tsx
 #: apps/web/src/components/settings/AccountDataSettings.tsx
+#: apps/web/src/pages/settings/SpaceSettingsPanel.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
 msgid "Export"
 msgstr "匯出"
+
+#: apps/web/src/pages/settings/AccountDataPage.tsx
+msgid "Export account data"
+msgstr "匯出帳號資料"
+
+#: apps/web/src/pages/settings/ExportBotsDialog.tsx
+#: apps/web/src/pages/settings/SpaceSettingsPanel.tsx
+msgid "Export bots"
+msgstr "匯出機器人"
+
+#: apps/mobile/lib/thread/chat-export.ts
+#: apps/web/src/pages/shell/chat/bot-context-menu.tsx
+msgid "Export chat"
+msgstr "匯出聊天"
 
 #: apps/web/src/components/settings/AccountDataSettings.tsx
 msgid "Export data"
@@ -6233,6 +6246,11 @@ msgstr "匯出資料"
 #: apps/web/src/components/teach/TeachComputerOverlay.tsx
 msgid "Export this week's list from the CRM and drop it in the shared folder"
 msgstr "從 CRM 匯出本週名單並放到共享資料夾"
+
+#: apps/mobile/lib/thread/chat-export.ts
+#: apps/web/src/pages/shell/chat/chat-context-menu.tsx
+msgid "Exporting chat…"
+msgstr "正在匯出聊天…"
 
 #: apps/mobile/app/space-members.tsx
 #: apps/web/src/components/spaces/SpaceMembersSettings.tsx
@@ -6254,18 +6272,18 @@ msgstr "極高"
 msgid "Extra large"
 msgstr "特大"
 
-#: packages/i18n/src/computer-usage.ts
-msgid "Extra large (uses {rate}× hours)"
-msgstr "特大（消耗 {rate} 倍時數）"
-
 #: apps/mobile/components/thread/special-message-card.tsx
 #: apps/web/src/components/messages/CloudAgentCard.tsx
 msgid "failed"
 msgstr "失敗"
 
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-status.ts
+msgid "Failed"
+msgstr "失敗"
+
 #: apps/mobile/components/thread/special-message-card.tsx
 #: apps/web/src/components/messages/SubagentCard.tsx
-#: packages/i18n/src/activity.ts
 msgid "Failed"
 msgstr "失敗"
 
@@ -6335,12 +6353,17 @@ msgstr "依日期篩選"
 msgid "Filter by who made it"
 msgstr "依建立者篩選"
 
+#: apps/mobile/app/board.tsx
+#: apps/web/src/pages/space/Board.tsx
+msgid "Filter tickets"
+msgstr "篩選工單"
+
 #: apps/web/src/pages/shell/sidebar/shell-sidebar.tsx
 msgid "Filters"
 msgstr "篩選器"
 
 #. js-lingui-explicit-id
-#: packages/i18n/src/plugin-catalog.ts
+#: packages/i18n/src/plugin-category-messages.ts
 msgid "Finance"
 msgstr "財務"
 
@@ -6352,12 +6375,6 @@ msgstr "尋找頁面"
 #: apps/web/src/pages/shell/keyboard-shortcuts-dialog.tsx
 msgid "Find in chat"
 msgstr "在聊天中尋找"
-
-#: apps/mobile/components/models/compatible-endpoint-form.tsx
-#: apps/web/src/pages/model-settings/compatible-model-fields.tsx
-#: apps/web/src/pages/onboarding/model-step.tsx
-msgid "Finding…"
-msgstr "正在查詢…"
 
 #: apps/mobile/app/(settings)/plugin.tsx
 #: apps/mobile/components/integrations/use-connection-actions.ts
@@ -6409,36 +6426,6 @@ msgstr "移至訊息欄"
 msgid "Forgot password?"
 msgstr "忘記密碼？"
 
-#: apps/mobile/app/paywall.tsx
-#: apps/web/src/components/billing/CreditChoice.tsx
-msgid "Free"
-msgstr "免費"
-
-#: apps/web/src/pages/auth/AdminAccessPage.tsx
-#: apps/web/src/pages/auth/AdminPage.tsx
-msgid "Free access"
-msgstr "免費使用"
-
-#: apps/web/src/pages/auth/AdminAccessPage.tsx
-msgid "Free months"
-msgstr "免費月數"
-
-#: apps/web/src/pages/shell/sidebar/shell-sidebar.tsx
-msgid "Free plan ends {day}"
-msgstr "免費方案將於 {day} 結束"
-
-#: apps/mobile/app/(settings)/billing.tsx
-msgid "Free trial"
-msgstr "免費試用"
-
-#: apps/mobile/app/(settings)/billing.tsx
-msgid "Free until"
-msgstr "免費至"
-
-#: apps/mobile/app/paywall.tsx
-msgid "Free until {date}"
-msgstr "{date} 前免費"
-
 #: packages/i18n/src/cron.ts
 msgid "Friday"
 msgstr "週五"
@@ -6459,10 +6446,6 @@ msgstr "自 {0} 起"
 #: apps/web/src/pages/plugins/github-import.tsx
 msgid "From GitHub"
 msgstr "從 GitHub 新增"
-
-#: apps/mobile/app/paywall.tsx
-msgid "Full access, nothing to pay"
-msgstr "完整功能，無需付費"
 
 #: apps/mobile/components/vault/vault-item-editor.tsx
 #: apps/mobile/components/vault/vault-item-sheet.tsx
@@ -6496,14 +6479,18 @@ msgstr "閘道網址"
 msgid "General"
 msgstr "一般"
 
-#: apps/mobile/app/(settings)/billing.tsx
-msgid "Get a free month for each friend who starts a trial."
-msgstr "每有一位朋友開始試用，你就能獲得一個月免費。"
+#: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
+msgid "Generate"
+msgstr "產生"
 
 #: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/web/src/components/models/SubscriptionSignInSteps.tsx
 msgid "Get a new code"
 msgstr "取得新驗證碼"
+
+#: apps/web/src/pages/auth/Auth.tsx
+msgid "Get a setup link"
+msgstr "取得設定連結"
 
 #: apps/web/src/components/models/SubscriptionSignInSteps.tsx
 msgid "Get a sign-in code"
@@ -6539,10 +6526,9 @@ msgstr "正在準備"
 msgid "Git event"
 msgstr "Git 事件"
 
-#: apps/mobile/app/invite.tsx
-#: apps/web/src/components/spaces/InviteDialog.tsx
-msgid "Give a friend {weeks} weeks free"
-msgstr "送朋友 {weeks} 週免費"
+#: apps/mobile/lib/api/client-update.ts
+msgid "GitHub APK"
+msgstr "GitHub APK"
 
 #: apps/web/src/pages/NotFound.tsx
 msgid "Go home"
@@ -6552,13 +6538,9 @@ msgstr "返回首頁"
 msgid "Go to bot"
 msgstr "前往機器人"
 
-#: apps/web/src/pages/auth/AdminAccessPage.tsx
-msgid "Grant"
-msgstr "授予"
-
-#: apps/web/src/pages/auth/AdminAccessPage.tsx
-msgid "Granting…"
-msgstr "正在授予…"
+#: apps/mobile/lib/api/client-update.ts
+msgid "Google Play"
+msgstr "Google Play"
 
 #: apps/mobile/components/integrations/add-custom-integration.tsx
 msgid "GraphQL endpoint"
@@ -6601,6 +6583,10 @@ msgstr "群組設定"
 #: apps/web/src/pages/settings/ExternalConversationSettings.tsx
 msgid "Group updates"
 msgstr "群組更新"
+
+#: apps/web/src/pages/settings/ExportBotsDialog.tsx
+msgid "Groups"
+msgstr "群組"
 
 #: packages/i18n/src/bot-removal.ts
 msgid "Groups left with fewer than two bots are deleted too, including their messages, files, and pages."
@@ -6741,7 +6727,9 @@ msgstr "隱藏鍵盤"
 msgid "Hide password"
 msgstr "隱藏密碼"
 
+#: apps/mobile/components/cards/PhoneCallCard.tsx
 #: apps/web/src/components/call/VoiceChatCard.tsx
+#: apps/web/src/components/phone-calls/PhoneCallCard.tsx
 msgid "Hide transcript"
 msgstr "隱藏文字紀錄"
 
@@ -6786,11 +6774,6 @@ msgstr "小時"
 #: packages/i18n/src/cron.ts
 msgid "hours"
 msgstr "小時"
-
-#: apps/mobile/app/(settings)/billing.tsx
-#: apps/web/src/components/billing/ComputerUsage.tsx
-msgid "Hours by computer"
-msgstr "各電腦時數"
 
 #: apps/mobile/app/(settings)/signup-survey.tsx
 #: apps/web/src/components/account/SignupSurvey.tsx
@@ -6871,6 +6854,8 @@ msgid "Ignore"
 msgstr "忽略"
 
 #: apps/mobile/components/thread/message-bubble.tsx
+#: apps/mobile/components/thread/thread-pins.ts
+#: apps/web/src/pages/shell/chat/message-pins.tsx
 msgid "Image"
 msgstr "圖片"
 
@@ -6892,16 +6877,15 @@ msgstr "圖片模型"
 msgid "Image upload area"
 msgstr "圖片上傳區域"
 
-#: apps/mobile/app/(settings)/account.tsx
-#: apps/web/src/components/billing/PlanUsage.tsx
-msgid "Images and video"
-msgstr "圖片和影片"
-
 #: apps/mobile/app/(settings)/vault.tsx
 #: apps/web/src/components/settings/AccountDataSettings.tsx
 #: apps/web/src/components/vault/VaultImport.tsx
 msgid "Import"
 msgstr "匯入"
+
+#: apps/web/src/pages/settings/AccountDataPage.tsx
+msgid "Import account data"
+msgstr "匯入帳號資料"
 
 #: apps/web/src/components/settings/AccountDataSettings.tsx
 #: apps/web/src/pages/shell/bots/agent-import-dialog.tsx
@@ -6930,6 +6914,10 @@ msgstr "已匯入"
 msgid "Importing…"
 msgstr "正在匯入…"
 
+#: packages/i18n/src/phone-call.ts
+msgid "In call · {clock}"
+msgstr "通話中 · {clock}"
+
 #: apps/mobile/lib/board/board.ts
 #: apps/web/src/pages/space/ticket-status.ts
 msgid "In progress"
@@ -6941,7 +6929,7 @@ msgid "In review"
 msgstr "審查中"
 
 #. js-lingui-explicit-id
-#: packages/i18n/src/meeting.ts
+#: packages/i18n/src/meeting-status.ts
 msgid "In the meeting"
 msgstr "會議中"
 
@@ -6962,10 +6950,6 @@ msgstr "使用中"
 msgid "In your browser, sign in and paste this code when asked. Then return to Rakazo."
 msgstr "在瀏覽器中登入，並在出現提示時貼上此代碼。然後返回 Rakazo。"
 
-#: apps/web/src/pages/settings/BillingSettingsPanel.tsx
-msgid "Inactive"
-msgstr "未啟用"
-
 #: apps/web/src/pages/shell/chat/message-cards.tsx
 msgid "Inbox & email"
 msgstr "收件匣和郵件"
@@ -6978,12 +6962,6 @@ msgstr "收件匣整理"
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 msgid "Include API keys"
 msgstr "包含 API 金鑰"
-
-#: apps/mobile/components/models/model-role-settings.tsx
-#: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
-#: apps/web/src/pages/model-settings/role-model-picker.tsx
-msgid "Included"
-msgstr "已包含"
 
 #: apps/web/src/components/call/VoiceChatCard.tsx
 msgid "Incoming call"
@@ -7103,22 +7081,11 @@ msgstr "已傳送邀請"
 msgid "Invite"
 msgstr "邀請"
 
-#: apps/mobile/components/thread/header/thread-header-right.tsx
-#: apps/web/src/pages/shell/chat/chat-header.tsx
-msgid "Invite a friend"
-msgstr "邀請朋友"
-
 #: apps/mobile/app/space-members.tsx
 #: apps/web/src/components/spaces/SpaceMembersSettings.tsx
 msgid "Invite by email"
 msgstr "透過電子郵件邀請"
 
-#: apps/mobile/app/(settings)/billing.tsx
-#: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
-msgid "Invite friends"
-msgstr "邀請朋友"
-
-#: apps/web/src/components/spaces/InviteDialog.tsx
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 #: apps/web/src/components/spaces/SpaceMembersSettings.tsx
 msgid "Invite link"
@@ -7138,13 +7105,17 @@ msgstr "邀請成員"
 msgid "Invited"
 msgstr "已邀請"
 
+#: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+msgid "invoice, past due"
+msgstr "發票, 逾期"
+
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
 msgid "Isolated"
 msgstr "隔離"
 
 #: apps/web/src/pages/space/Artifacts.tsx
 msgid "Isolated preview: no access to your account"
-msgstr "隔離預覽：無法存取你的帳戶"
+msgstr "隔離預覽：無法存取你的帳號"
 
 #: apps/web/src/components/pages/PageAppButton.tsx
 msgid "It can:"
@@ -7217,17 +7188,17 @@ msgid "Join meeting"
 msgstr "加入會議"
 
 #. js-lingui-explicit-id
-#: packages/i18n/src/meeting.ts
+#: packages/i18n/src/meeting-status.ts
 msgid "Join this meeting"
 msgstr "加入此會議"
 
 #. js-lingui-explicit-id
-#: packages/i18n/src/meeting.ts
+#: packages/i18n/src/meeting-status.ts
 msgid "Join this series"
 msgstr "加入此系列"
 
 #. js-lingui-explicit-id
-#: packages/i18n/src/meeting.ts
+#: packages/i18n/src/meeting-status.ts
 msgid "Joining…"
 msgstr "正在加入…"
 
@@ -7239,6 +7210,11 @@ msgstr "跳到最新"
 #: apps/mobile/components/thread/thread-list-controls.tsx
 msgid "Jump to latest, new messages"
 msgstr "跳到最新，有新訊息"
+
+#. placeholder {0}: excerpt.slice(0, 120)
+#: apps/web/src/pages/shell/chat/chat-context.tsx
+msgid "Jump to quoted message: {0}"
+msgstr "跳轉到引用的訊息：{0}"
 
 #: apps/web/src/pages/shell/chat/chat-context.tsx
 msgid "Jump to replied message: {excerpt}"
@@ -7325,10 +7301,6 @@ msgstr "語言"
 msgid "Large"
 msgstr "大"
 
-#: packages/i18n/src/computer-usage.ts
-msgid "Large (uses {rate}× hours)"
-msgstr "大（消耗 {rate} 倍時數）"
-
 #: apps/web/src/pages/shell/composer/composer.tsx
 msgid "Large paste"
 msgstr "大量貼上"
@@ -7336,6 +7308,11 @@ msgstr "大量貼上"
 #: apps/web/src/pages/shell/composer/composer.tsx
 msgid "Large text pasted inline"
 msgstr "已在內文中貼上大量文字"
+
+#. placeholder {0}: state.detail
+#: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+msgid "Last check {checkedAt}: {0}"
+msgstr "上次檢查 {checkedAt}：{0}"
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "Last check {checkedAt}: changed"
@@ -7389,7 +7366,7 @@ msgid "Leave space"
 msgstr "退出空間"
 
 #. js-lingui-explicit-id
-#: packages/i18n/src/meeting.ts
+#: packages/i18n/src/meeting-status.ts
 msgid "Leaving…"
 msgstr "正在離開…"
 
@@ -7397,12 +7374,16 @@ msgstr "正在離開…"
 msgid "Left"
 msgstr "向左"
 
+#: apps/mobile/app/(settings)/this-phone.tsx
+msgid "Let bots read app usage"
+msgstr "允許機器人讀取應用程式使用狀況"
+
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
 msgid "Let bots use this computer"
 msgstr "允許機器人使用這部電腦"
 
 #: apps/mobile/app/(settings)/general.tsx
-#: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
+#: apps/web/src/pages/settings/AppearancePicker.tsx
 #: apps/web/src/pages/shell/use-palette-actions.ts
 msgid "Light"
 msgstr "淺色"
@@ -7410,6 +7391,10 @@ msgstr "淺色"
 #: apps/mobile/components/cards/run-error-sheet.tsx
 msgid "Limit"
 msgstr "限額"
+
+#: packages/i18n/src/phone-call.ts
+msgid "Line busy"
+msgstr "忙線中"
 
 #: packages/i18n/src/search.ts
 msgid "Link"
@@ -7435,6 +7420,10 @@ msgstr "連結已複製"
 msgid "Link DMs"
 msgstr "連結私訊"
 
+#: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
+msgid "Linked to {linkedApp}"
+msgstr "已連結至 {linkedApp}"
+
 #: apps/web/src/pages/space/Artifacts.tsx
 msgid "List view"
 msgstr "清單檢視"
@@ -7446,6 +7435,10 @@ msgstr "聆聽中"
 #: apps/web/src/pages/shell/composer/hold-to-talk.tsx
 msgid "Listening…"
 msgstr "聆聽中…"
+
+#: apps/web/src/pages/space/Board.tsx
+msgid "Live board updates are unavailable."
+msgstr "看板即時更新無法使用。"
 
 #: apps/mobile/app/(settings)/general.tsx
 msgid "Live update settings"
@@ -7535,12 +7528,15 @@ msgstr "正在載入外掛…"
 msgid "Loading preview…"
 msgstr "正在載入預覽…"
 
+#: apps/mobile/app/(settings)/mcp-server.tsx
 #: apps/mobile/components/integrations/integration-detail.tsx
+#: apps/web/src/pages/integrations/McpServersOverlay.tsx
 #: apps/web/src/pages/plugins/connector-detail.tsx
 msgid "Loading tool permissions…"
 msgstr "正在載入工具權限…"
 
 #: apps/mobile/app/meeting-transcript.tsx
+#: apps/web/src/components/phone-calls/PhoneCallCard.tsx
 #: apps/web/src/pages/shell/meetings/meeting-transcript.tsx
 msgid "Loading transcript…"
 msgstr "正在載入文字紀錄…"
@@ -7563,7 +7559,6 @@ msgstr "正在載入語音供應商…"
 #: apps/mobile/app/(settings)/skill.tsx
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/mobile/app/(settings)/tool-source.tsx
-#: apps/mobile/app/paywall.tsx
 #: apps/mobile/app/sign-in.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx
 #: apps/mobile/components/thread/thread-list-controls.tsx
@@ -7574,7 +7569,6 @@ msgstr "正在載入語音供應商…"
 #: apps/web/src/components/PageLoading.tsx
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 #: apps/web/src/components/spaces/SpaceMembersSettings.tsx
-#: apps/web/src/pages/auth/AdminAccessPage.tsx
 #: apps/web/src/pages/auth/Invite.tsx
 #: apps/web/src/pages/auth/JoinOrganization.tsx
 #: apps/web/src/pages/integrations/IntegrationSetup.tsx
@@ -7585,7 +7579,6 @@ msgstr "正在載入語音供應商…"
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 #: apps/web/src/pages/shell/chat/transcript.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
-#: packages/i18n/src/computer-usage.ts
 msgid "Loading…"
 msgstr "載入中…"
 
@@ -7602,16 +7595,15 @@ msgstr "存取本機電腦需要最新版桌面應用程式。"
 msgid "Log out"
 msgstr "登出"
 
+#: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
+msgid "Log out of all accounts"
+msgstr "登出所有帳號"
+
 #: apps/mobile/components/vault/credential-provider-sheets.tsx
 #: apps/mobile/lib/vault/vault.ts
 #: apps/web/src/components/vault/kinds.tsx
 msgid "Login"
 msgstr "登入資訊"
-
-#: apps/mobile/components/bots/login-bot-group.tsx
-#: apps/web/src/components/credential-providers/LoginBotSettings.tsx
-msgid "Login bot"
-msgstr "登入機器人"
 
 #: apps/mobile/components/vault/credential-provider-sheets.tsx
 #: apps/mobile/components/vault/credential-provider-vault.tsx
@@ -7666,24 +7658,23 @@ msgstr "主模型"
 msgid "Make a copy"
 msgstr "建立副本"
 
+#: packages/i18n/src/avatar-set-request.prompt.ts
+msgid "Make a matching set of profile pictures for every other bot in this space. Ask me what style I'd like first. Then make one picture per bot, all at once, and show me the set. Once I'm happy, set each one as that bot's picture. Keep them here so I can swap one later."
+msgstr "為這個空間裡的其他每個機器人製作一組風格一致的頭像。先問我想要什麼風格，接著一次為每個機器人產生一張圖片，並將整組結果展示給我。等我滿意後，再將每張圖片設為對應機器人的頭像，並保留在這裡方便我之後替換。"
+
 #: apps/mobile/app/(settings)/organization/members.tsx
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 msgid "Make admin"
 msgstr "設為管理員"
 
+#: apps/web/src/pages/shell/bots/bot-panel.tsx
+msgid "Make four options for your profile picture, all at once, and show them to me. Base them on what you do. When I pick one, set it as your picture."
+msgstr "一次為你的頭像產生四個方案並展示給我，請根據你的職責來設計。等我選好後，就將它設為你的頭像。"
+
 #: apps/mobile/app/(settings)/organization/members.tsx
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 msgid "Make member"
 msgstr "設為成員"
-
-#: apps/mobile/components/bots/login-bot-group.tsx
-#: apps/web/src/components/credential-providers/LoginBotSettings.tsx
-msgid "Make this a login bot"
-msgstr "設為登入機器人"
-
-#: apps/web/src/pages/settings/BillingSettingsPanel.tsx
-msgid "Manage"
-msgstr "管理"
 
 #. placeholder {0}: option.name
 #: apps/web/src/pages/settings/SpacesSettingsPanel.tsx
@@ -7693,13 +7684,6 @@ msgstr "管理 {0}"
 #: apps/web/src/pages/settings/OrganizationVaultSettings.tsx
 msgid "Manage access"
 msgstr "管理存取權"
-
-#: apps/mobile/app/(settings)/billing.tsx
-#: apps/mobile/app/paywall.tsx
-#: apps/web/src/components/billing/ModelCredits.tsx
-#: apps/web/src/pages/auth/Paywall.tsx
-msgid "Manage billing"
-msgstr "管理帳務"
 
 #: apps/web/src/pages/plugins/add-menu.tsx
 #: apps/web/src/pages/plugins/manage-view.tsx
@@ -7754,7 +7738,7 @@ msgid "Markdown table"
 msgstr "Markdown 表格"
 
 #. js-lingui-explicit-id
-#: packages/i18n/src/plugin-catalog.ts
+#: packages/i18n/src/plugin-category-messages.ts
 msgid "Marketing"
 msgstr "行銷"
 
@@ -7797,6 +7781,10 @@ msgstr "MCP 端點"
 msgid "MCP events"
 msgstr "MCP 事件"
 
+#: apps/web/src/components/integrations/McpDefaultClientsSettings.tsx
+msgid "MCP OAuth clients"
+msgstr "MCP OAuth 用戶端"
+
 #: apps/mobile/components/integrations/use-custom-source-form.ts
 #: apps/web/src/pages/plugins/add-menu.tsx
 #: apps/web/src/pages/plugins/source-form.tsx
@@ -7808,18 +7796,22 @@ msgstr "MCP 伺服器"
 msgid "MCP servers"
 msgstr "MCP 伺服器"
 
+#: apps/web/src/components/integrations/McpDefaultClientsSettings.tsx
+msgid "MCP servers that use it"
+msgstr "使用它的 MCP 伺服器"
+
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
 #: packages/i18n/src/thinking-level.ts
 msgid "Medium"
 msgstr "中"
 
 #. js-lingui-explicit-id
-#: packages/i18n/src/meeting.ts
+#: packages/i18n/src/meeting-status.ts
 msgid "Meeting ended"
 msgstr "會議已結束"
 
 #. js-lingui-explicit-id
-#: packages/i18n/src/meeting.ts
+#: packages/i18n/src/meeting-status.ts
 msgid "Meeting failed"
 msgstr "會議失敗"
 
@@ -7908,9 +7900,11 @@ msgid "Mentions: {mentions}"
 msgstr "提及：{mentions}"
 
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
+#: apps/mobile/components/thread/thread-pins.ts
 #: apps/mobile/lib/thread/thread-message-text.ts
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
 #: apps/web/src/pages/shell/chat/chat-shared.ts
+#: apps/web/src/pages/shell/chat/message-pins.tsx
 #: apps/web/src/pages/shell/composer/composer.tsx
 #: packages/i18n/src/search.ts
 msgid "Message"
@@ -7960,9 +7954,14 @@ msgstr "訊息事件"
 msgid "Message from {peer}"
 msgstr "來自 {peer} 的訊息"
 
-#: packages/i18n/src/activity.ts
+#: packages/i18n/src/activity-preview.ts
 msgid "Message from another agent"
 msgstr "來自其他代理程式的訊息"
+
+#: apps/mobile/components/cards/PhoneCallCard.tsx
+#: apps/web/src/components/phone-calls/PhoneCallCard.tsx
+msgid "Message the AI on the call"
+msgstr "傳訊息給通話中的 AI"
 
 #: apps/mobile/components/thread/thread-screen.tsx
 #: apps/web/src/pages/shell/composer/composer.tsx
@@ -8056,6 +8055,8 @@ msgstr "模型"
 
 #: apps/mobile/components/models/compatible-endpoint-form.tsx
 #: apps/web/src/pages/model-settings/compatible-model-fields.tsx
+#: apps/web/src/pages/model-settings/connection-controls.tsx
+#: apps/web/src/pages/model-settings/role-model-picker.tsx
 #: apps/web/src/pages/onboarding/model-step.tsx
 msgid "Model id"
 msgstr "模型 ID"
@@ -8069,7 +8070,6 @@ msgstr "模型 ID"
 msgid "Model name unavailable"
 msgstr "無法取得模型名稱"
 
-#: apps/web/src/components/models/FoundModelPicker.tsx
 #: apps/web/src/pages/model-settings/role-model-picker.tsx
 msgid "Model options"
 msgstr "模型選項"
@@ -8107,11 +8107,6 @@ msgstr "模型：{model}，{detail}"
 msgid "Models"
 msgstr "模型"
 
-#: apps/web/src/components/billing/CreditChoice.tsx
-msgid "Models at provider cost"
-msgstr "按供應商成本計價的模型"
-
-#: apps/web/src/components/models/FoundModelPicker.tsx
 #: apps/web/src/pages/model-settings/compatible-model-fields.tsx
 msgid "Models from server"
 msgstr "來自伺服器的模型"
@@ -8120,31 +8115,13 @@ msgstr "來自伺服器的模型"
 msgid "Monday"
 msgstr "週一"
 
-#: packages/i18n/src/billing.ts
-msgid "month"
-msgstr "月"
-
 #: apps/mobile/app/(settings)/account.tsx
-#: apps/mobile/app/(settings)/billing.tsx
 #: apps/mobile/app/(settings)/spending-limit.tsx
-#: apps/mobile/app/paywall.tsx
-#: apps/web/src/components/billing/PlanControls.tsx
 #: apps/web/src/components/billing/PlanUsage.tsx
 #: apps/web/src/components/billing/SpendingLimitSettings.tsx
 #: packages/i18n/src/cron.ts
 msgid "Monthly"
 msgstr "每月"
-
-#: apps/mobile/app/(settings)/billing.tsx
-#: apps/web/src/components/billing/ModelCredits.tsx
-#: apps/web/src/components/billing/PlanControls.tsx
-msgid "Monthly credits"
-msgstr "每月額度"
-
-#: apps/mobile/app/(settings)/billing.tsx
-#: apps/web/src/components/billing/ModelCredits.tsx
-msgid "Monthly credits expire at renewal. Top-ups do not expire."
-msgstr "每月額度在續訂時到期。單次加值額度不會過期。"
 
 #: apps/mobile/components/routines/routine-schedule-editor.tsx
 #: apps/web/src/lib/routines/cron.ts
@@ -8155,6 +8132,7 @@ msgstr "每月 1 日"
 #: apps/mobile/app/artifact.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx
 #: apps/mobile/components/thread/message-row.tsx
+#: apps/mobile/components/thread/thread-pins.ts
 #: apps/mobile/components/vault/credential-provider-sheets.tsx
 #: apps/web/src/components/credential-providers/CredentialProvidersSection.tsx
 #: apps/web/src/components/spaces/SpaceMembersSettings.tsx
@@ -8198,7 +8176,6 @@ msgstr "把它們移到共享記憶。"
 #: apps/mobile/components/inbox/bot-organize-modal.tsx
 #: apps/mobile/components/inbox/chat-menu-items.ios.tsx
 #: apps/mobile/lib/board/board-list.ios.tsx
-#: apps/mobile/lib/board/board-list.tsx
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
 msgid "Move to"
 msgstr "移動到"
@@ -8292,8 +8269,7 @@ msgstr "名稱和術語（選填）"
 msgid "Needs an answer"
 msgstr "需要回覆"
 
-#: apps/mobile/lib/cards/import-setup.ts
-#: apps/web/src/pages/shell/bots/import-status.ts
+#: packages/i18n/src/import-need.ts
 msgid "Needs an email address"
 msgstr "需要電子郵件地址"
 
@@ -8315,14 +8291,10 @@ msgstr "需要 OAuth 用戶端 ID"
 msgid "Needs attention"
 msgstr "需要處理"
 
-#: packages/i18n/src/activity.ts
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-status.ts
 msgid "Needs input"
 msgstr "需要輸入"
-
-#: apps/mobile/components/bots/login-bot-group.tsx
-#: apps/web/src/components/credential-providers/LoginBotSettings.tsx
-msgid "Needs its own Private computer in a Space you don't share, and no run in progress."
-msgstr "需要在你未共用的空間中擁有自己的私人電腦，且沒有正在進行的執行。"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/plugin-catalog.ts
@@ -8336,7 +8308,8 @@ msgstr "需要登入"
 msgid "Needs sign-in"
 msgstr "需要登入"
 
-#: packages/i18n/src/activity.ts
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-status.ts
 msgid "Needs takeover"
 msgstr "需要接管"
 
@@ -8346,8 +8319,7 @@ msgstr "需要接管"
 msgid "Needs you"
 msgstr "需要你處理"
 
-#: apps/mobile/lib/cards/import-setup.ts
-#: apps/web/src/pages/shell/bots/import-status.ts
+#: packages/i18n/src/import-need.ts
 msgid "Needs: {names}"
 msgstr "需要：{names}"
 
@@ -8516,6 +8488,10 @@ msgstr "下一頁"
 msgid "Next picture"
 msgstr "下一張圖片"
 
+#: apps/web/src/pages/shell/chat/products-block.tsx
+msgid "Next products"
+msgstr "下一組商品"
+
 #: apps/mobile/app/routine.tsx
 #: packages/i18n/src/routine-approval.ts
 msgid "Next run"
@@ -8541,6 +8517,10 @@ msgstr "否"
 #: apps/mobile/app/(settings)/ai-data-sharing.tsx
 msgid "No AI services configured."
 msgstr "未設定 AI 服務。"
+
+#: packages/i18n/src/phone-call.ts
+msgid "No answer"
+msgstr "無人接聽"
 
 #: apps/mobile/app/(settings)/integrations.tsx
 #: apps/mobile/components/integrations/integration-catalog-search.tsx
@@ -8583,9 +8563,10 @@ msgstr "沒有符合的機器人"
 msgid "No comments yet."
 msgstr "尚無留言。"
 
-#: packages/i18n/src/computer-usage.ts
-msgid "No computer hours used yet"
-msgstr "尚未使用電腦時數"
+#: apps/mobile/app/(settings)/mcp-server.tsx
+#: apps/web/src/pages/integrations/McpServersOverlay.tsx
+msgid "No configurable tools."
+msgstr "沒有可設定的工具。"
 
 #: apps/mobile/components/vault/credential-provider-sheets.tsx
 #: apps/web/src/components/credential-providers/ProviderLogins.tsx
@@ -8632,6 +8613,11 @@ msgstr "沒有符合的機器人"
 #: apps/web/src/pages/shell/chat/chat-model-picker.tsx
 msgid "No matching models"
 msgstr "沒有符合的模型"
+
+#: apps/mobile/app/board.tsx
+#: apps/web/src/pages/space/Board.tsx
+msgid "No matching tickets"
+msgstr "沒有符合的工單"
 
 #: apps/mobile/components/bots/bot-member-picker.tsx
 #: apps/web/src/pages/space/GroupPanel.tsx
@@ -8766,7 +8752,6 @@ msgstr "所選範圍內沒有用量。"
 msgid "No website and password columns found."
 msgstr "找不到網站欄和密碼欄。"
 
-#: apps/mobile/app/(settings)/billing.tsx
 #: apps/mobile/app/(settings)/spending-limit.tsx
 #: apps/mobile/components/cards/ToolQuestionCard.tsx
 #: apps/mobile/components/settings/spending-limit-row.tsx
@@ -8837,7 +8822,6 @@ msgstr "不在外掛程式目錄中"
 
 #: apps/mobile/components/cards/McpApprovalCard.tsx
 #: apps/mobile/lib/auth/passkey.ts
-#: apps/mobile/lib/billing/self-hosted-support.ts
 #: apps/mobile/lib/composer/composer-dictation.ts
 #: apps/mobile/lib/settings/ai-consent.ts
 #: apps/mobile/lib/thread/thread-voice.ts
@@ -8898,6 +8882,10 @@ msgstr "無法正常運作"
 msgid "Not working"
 msgstr "無法正常工作"
 
+#: apps/web/src/pages/ConversationAsksPage.tsx
+msgid "Nothing is waiting on you here."
+msgstr "這裡沒有等待你處理的請求。"
+
 #: apps/mobile/app/(settings)/memory.tsx
 #: apps/web/src/pages/space/KnowledgeSection.tsx
 msgid "Nothing remembered yet"
@@ -8943,6 +8931,10 @@ msgstr "OAuth 授權已取消。"
 #: apps/mobile/app/(settings)/mcp-server.tsx
 msgid "OAuth client"
 msgstr "OAuth 客戶端"
+
+#: apps/web/src/pages/plugins/source-form.tsx
+msgid "OAuth client (optional)"
+msgstr "OAuth 客戶端（選填）"
 
 #: apps/mobile/app/(settings)/mcp-server.tsx
 #: apps/web/src/pages/integrations/McpServerForm.tsx
@@ -8990,10 +8982,9 @@ msgstr "依排程"
 msgid "on day {day} at {time}"
 msgstr "{day} 日 {time}"
 
-#: apps/mobile/components/bots/login-bot-group.tsx
-#: apps/web/src/components/credential-providers/LoginBotSettings.tsx
-msgid "On since {since}"
-msgstr "自 {since} 起開啟"
+#: packages/i18n/src/phone-call.ts
+msgid "On hold · {clock}"
+msgstr "保留中 · {clock}"
 
 #: packages/i18n/src/cron.ts
 msgid "on the 1st at {time}"
@@ -9007,10 +8998,6 @@ msgstr "按鈕上的金額"
 #: packages/i18n/src/cron.ts
 msgid "One-time"
 msgstr "一次性"
-
-#: apps/web/src/components/billing/ModelCredits.tsx
-msgid "One-time purchase. Credits do not expire."
-msgstr "單次購買，額度不會到期。"
 
 #: apps/web/src/pages/routines/routine-editor/access-note.tsx
 msgid "Only {name} can change this routine."
@@ -9045,13 +9032,13 @@ msgstr "只有機器人的建立者才能查看它的 Webhook 金鑰。"
 msgid "Only the bot's creator can set its webhook key."
 msgstr "只有機器人的建立者才能設定它的 Webhook 金鑰。"
 
-#: apps/mobile/app/paywall.tsx
-msgid "Only the owner of this account can choose a plan."
-msgstr "只有此帳號的擁有者可以選擇方案。"
-
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 msgid "Only this bot"
 msgstr "僅此機器人"
+
+#: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+msgid "Only when it contains"
+msgstr "僅在包含以下內容時"
 
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
@@ -9077,6 +9064,11 @@ msgstr "開啟"
 #: apps/web/src/pages/shell/sidebar/sidebar-roster.tsx
 msgid "Open {0}"
 msgstr "開啟 {0}"
+
+#: apps/mobile/app/(settings)/messaging.tsx
+#: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
+msgid "Open {app}"
+msgstr "開啟 {app}"
 
 #: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/web/src/components/models/SubscriptionSignInSteps.tsx
@@ -9155,7 +9147,6 @@ msgstr "開啟第 {0} 張照片，共 {1} 張"
 #: apps/web/src/components/pages/PublicPageShell.tsx
 #: apps/web/src/pages/auth/Invite.tsx
 #: apps/web/src/pages/auth/JoinOrganization.tsx
-#: apps/web/src/pages/auth/Redeem.tsx
 #: apps/web/src/pages/SharedPage.tsx
 msgid "Open Rakazo"
 msgstr "開啟 Rakazo"
@@ -9163,6 +9154,15 @@ msgstr "開啟 Rakazo"
 #: apps/web/src/components/models/SubscriptionSignInSteps.tsx
 msgid "Open settings"
 msgstr "開啟設定"
+
+#: apps/web/src/pages/auth/Auth.tsx
+msgid "Open the setup link from your server."
+msgstr "請開啟伺服器提供的設定連結。"
+
+#: apps/mobile/app/board.tsx
+#: apps/web/src/pages/space/Board.tsx
+msgid "Open tickets"
+msgstr "未完成工單"
 
 #: apps/mobile/lib/composer/composer-dictation.ts
 #: apps/mobile/lib/thread/thread-voice.ts
@@ -9287,6 +9287,11 @@ msgstr "OTA {id}"
 msgid "OTA {id}, {date}"
 msgstr "OTA {id}，{date}"
 
+#. js-lingui-explicit-id
+#: packages/i18n/src/plugin-category-messages.ts
+msgid "Other"
+msgstr "其他"
+
 #: apps/mobile/components/integrations/tool-permissions.tsx
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 msgid "Other actions"
@@ -9297,13 +9302,10 @@ msgstr "其他操作"
 msgid "Other approval rules still apply."
 msgstr "其他核准規則仍然有效。"
 
-#: packages/i18n/src/computer-usage.ts
-msgid "Other computers"
-msgstr "其他電腦"
-
 #: apps/mobile/components/models/compatible-endpoint-form.tsx
-#: apps/web/src/components/models/FoundModelPicker.tsx
 #: apps/web/src/pages/model-settings/compatible-model-fields.tsx
+#: apps/web/src/pages/model-settings/connection-controls.tsx
+#: apps/web/src/pages/onboarding/model-step.tsx
 msgid "Other model…"
 msgstr "其他模型…"
 
@@ -9315,6 +9317,10 @@ msgstr "輸出"
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
 msgid "Own computer"
 msgstr "專屬電腦"
+
+#: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
+msgid "Own shape"
+msgstr "專屬形狀"
 
 #: apps/mobile/app/(settings)/organization/members.tsx
 #: apps/mobile/app/page-share.tsx
@@ -9481,10 +9487,6 @@ msgstr "密碼已更新"
 msgid "Passwords do not match"
 msgstr "兩次密碼不一致"
 
-#: apps/web/src/pages/settings/BillingSettingsPanel.tsx
-msgid "Past due"
-msgstr "付款逾期"
-
 #: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/mobile/app/(settings)/voice.tsx
 #: apps/web/src/pages/model-settings/connection-controls.tsx
@@ -9524,21 +9526,14 @@ msgstr "暫停"
 msgid "Pause {name}"
 msgstr "暫停 {name}"
 
-#: apps/mobile/lib/cards/import-setup.ts
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/RoutineList.tsx
-#: apps/web/src/pages/shell/bots/import-status.ts
+#: packages/i18n/src/import-need.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "Paused"
 msgstr "已暫停"
 
-#: apps/mobile/app/paywall.tsx
-#: apps/web/src/pages/auth/Paywall.tsx
-msgid "Payment failed"
-msgstr "付款失敗"
-
 #: apps/mobile/app/(settings)/messaging.tsx
-#: apps/web/src/pages/auth/AdminAccessPage.tsx
 #: apps/web/src/pages/plugins/PluginSubmissionsPanel.tsx
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Pending"
@@ -9547,10 +9542,6 @@ msgstr "待處理"
 #: apps/mobile/app/bot-settings.tsx
 msgid "Permissions"
 msgstr "權限"
-
-#: apps/mobile/app/sign-in.tsx
-msgid "Persistent AI teammates that do real work"
-msgstr "長期常駐、真正做事的 AI 隊友"
 
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 msgid "Persona"
@@ -9569,6 +9560,7 @@ msgstr "個人存取權杖"
 
 #: apps/mobile/components/vault/vault-item-editor.tsx
 #: apps/mobile/components/vault/vault-item-sheet.tsx
+#: apps/web/src/components/computers/ComputerDeviceSettings.tsx
 #: apps/web/src/components/vault/VaultItemDetail.tsx
 #: apps/web/src/components/vault/VaultItemEditor.tsx
 msgid "Phone"
@@ -9585,6 +9577,12 @@ msgstr "語音通話"
 #: apps/web/src/pages/shell/chat/chat-shared.ts
 msgid "Photo"
 msgstr "照片"
+
+#. placeholder {0}: index + 1
+#. placeholder {1}: photos.length
+#: apps/web/src/pages/shell/chat/products-block.tsx
+msgid "Photo {0} of {1}"
+msgstr "第 {0} 張照片，共 {1} 張"
 
 #: apps/mobile/lib/thread/send/thread-attachments.ts
 msgid "Photo library"
@@ -9623,6 +9621,11 @@ msgstr "請選擇 MCP 伺服器"
 msgid "Pin"
 msgstr "置頂"
 
+#: apps/mobile/components/thread/message-row.tsx
+#: apps/web/src/pages/shell/chat/message-hover-actions.tsx
+msgid "Pin message"
+msgstr "置頂訊息"
+
 #: apps/mobile/app/pages.tsx
 #: apps/mobile/lib/inbox/inbox-spaces.ts
 #: apps/web/src/components/pages/PagesList.tsx
@@ -9630,14 +9633,15 @@ msgstr "置頂"
 msgid "Pinned"
 msgstr "置頂"
 
+#: apps/mobile/components/thread/header/thread-header-right.tsx
+#: apps/mobile/components/thread/thread-pins.ts
+#: apps/web/src/pages/shell/chat/message-pins.tsx
+msgid "Pinned messages"
+msgstr "置頂訊息"
+
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
 msgid "Plain HTTP does not pair this computer. Use HTTPS, or a loopback server."
 msgstr "一般 HTTP 無法配對這台電腦。請使用 HTTPS 或本機迴路伺服器。"
-
-#: apps/mobile/app/(settings)/billing.tsx
-#: apps/web/src/components/billing/PlanControls.tsx
-msgid "Plan"
-msgstr "方案"
 
 #: apps/mobile/components/calls/voice-player-bar.tsx
 #: apps/mobile/components/media/audio-attachment.tsx
@@ -9681,8 +9685,7 @@ msgstr "外掛提交"
 msgid "Plugins"
 msgstr "外掛"
 
-#: apps/mobile/lib/cards/import-setup.ts
-#: apps/web/src/pages/shell/bots/import-status.ts
+#: packages/i18n/src/import-need.ts
 msgid "Point its source at the new webhook"
 msgstr "將其來源指向新的 Webhook"
 
@@ -9705,7 +9708,7 @@ msgid "Preferences"
 msgstr "偏好設定"
 
 #. js-lingui-explicit-id
-#: packages/i18n/src/meeting.ts
+#: packages/i18n/src/meeting-status.ts
 msgid "Preparing transcript…"
 msgstr "正在準備文字紀錄…"
 
@@ -9717,8 +9720,10 @@ msgstr "正在準備文字紀錄…"
 msgid "Preview"
 msgstr "預覽"
 
+#. placeholder {0}: file.name
 #. placeholder {0}: props.name
 #: apps/web/src/components/messages/ArtifactFileCard.tsx
+#: apps/web/src/pages/shell/composer/composer-parts.tsx
 msgid "Preview {0}"
 msgstr "預覽 {0}"
 
@@ -9756,6 +9761,10 @@ msgstr "上一頁"
 msgid "Previous picture"
 msgstr "上一張圖片"
 
+#: apps/web/src/pages/shell/chat/products-block.tsx
+msgid "Previous products"
+msgstr "上一組商品"
+
 #: apps/web/src/pages/settings/SettingsOverlay.tsx
 msgid "Previous settings sections"
 msgstr "上一組設定區段"
@@ -9768,14 +9777,6 @@ msgstr "先前：{value}"
 #: apps/web/src/pages/space/Board.tsx
 msgid "Priority"
 msgstr "優先順序"
-
-#: apps/mobile/lib/billing/self-hosted-support.ts
-msgid "Priority support for $100 / month"
-msgstr "優先支援，每月 $100"
-
-#: apps/mobile/app/paywall.tsx
-msgid "Privacy"
-msgstr "隱私權"
 
 #: apps/mobile/app/(settings)/ai-data-sharing.tsx
 msgid "Privacy policies"
@@ -9790,26 +9791,25 @@ msgstr "隱私權政策"
 msgid "Private"
 msgstr "私人"
 
-#: packages/i18n/src/computer-usage.ts
-msgid "Private Computer"
-msgstr "私人電腦"
-
 #: apps/web/src/pages/shell/bots/bot-picker.tsx
 msgid "Private workspace with its own bots and groups."
 msgstr "擁有專屬機器人與群組的私人工作空間。"
 
 #. js-lingui-explicit-id
-#: packages/i18n/src/plugin-catalog.ts
+#: packages/i18n/src/plugin-category-messages.ts
 msgid "Productivity"
 msgstr "生產力"
+
+#: apps/web/src/pages/shell/chat/products-block.tsx
+msgid "Products"
+msgstr "商品"
 
 #: apps/mobile/app/_layout.tsx
 #: apps/mobile/components/thread/header/chat-header-title.tsx
 msgid "Profile"
 msgstr "資料"
 
-#: apps/mobile/lib/cards/import-setup.ts
-#: apps/web/src/pages/shell/bots/import-status.ts
+#: packages/i18n/src/import-need.ts
 msgid "Program: {name}"
 msgstr "程式：{name}"
 
@@ -9873,20 +9873,21 @@ msgstr "發布修訂版"
 msgid "Published in revision {version}"
 msgstr "已於第 {version} 版發布"
 
+#: packages/i18n/src/routine-event-messages.ts
+msgid "pull request"
+msgstr "pull request"
+
 #: apps/mobile/components/thread/special-message-card.tsx
 #: apps/web/src/components/messages/CloudAgentCard.tsx
 msgid "Pull request"
 msgstr "Pull request"
 
-#: apps/mobile/app/paywall.tsx
-msgid "Put your bots to work"
-msgstr "讓你的機器人開始工作"
-
 #: apps/mobile/app/(settings)/general.tsx
 msgid "Questions, approvals, takeover"
 msgstr "提問、核准和接管"
 
-#: packages/i18n/src/activity.ts
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-status.ts
 msgid "Queued"
 msgstr "排隊中"
 
@@ -9899,6 +9900,11 @@ msgstr "引用"
 msgid "Quote selection"
 msgstr "引用所選內容"
 
+#: apps/web/src/pages/shell/chat/chat-context.tsx
+#: apps/web/src/pages/shell/composer/composer-quotes.tsx
+msgid "Quotes"
+msgstr "引用"
+
 #: apps/mobile/app/(settings)/ai-data-sharing.tsx
 #: apps/mobile/app/(settings)/general.tsx
 #: apps/mobile/app/bot-settings.tsx
@@ -9908,17 +9914,6 @@ msgstr "引用所選內容"
 msgid "Rakazo"
 msgstr "Rakazo"
 
-#: apps/mobile/app/(settings)/billing.tsx
-#: apps/mobile/components/models/model-role-settings.tsx
-#: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
-#: apps/web/src/pages/onboarding/use-onboarding-model.ts
-msgid "Rakazo credits"
-msgstr "Rakazo 額度"
-
-#: apps/mobile/lib/billing/self-hosted-support.ts
-msgid "Rakazo is free to self-host. If you'd like to support it, subscribers can email support@rakazo.com for help."
-msgstr "Rakazo 可免費自行託管。如果你想支持 Rakazo，訂閱者可寄信至 support@rakazo.com 取得協助。"
-
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
 msgid "rakazo-shared and IDs starting with bot- are reserved for Rakazo."
 msgstr "rakazo-shared 與以 bot- 開頭的 ID 保留給 Rakazo 使用。"
@@ -9926,6 +9921,16 @@ msgstr "rakazo-shared 與以 bot- 開頭的 ID 保留給 Rakazo 使用。"
 #: apps/mobile/app/(settings)/account.tsx
 msgid "Rate Rakazo"
 msgstr "為 Rakazo 評分"
+
+#. placeholder {0}: number.format(rating)
+#: apps/mobile/components/thread/products-block.tsx
+#: apps/web/src/pages/shell/chat/products-block.tsx
+msgid "Rated {0} out of 5"
+msgstr "評分 {0} 分（滿分 5 分）"
+
+#: packages/i18n/src/phone-call.ts
+msgid "Reached the time limit"
+msgstr "已達時間上限"
 
 #: apps/mobile/components/thread/message-row.tsx
 #: apps/web/src/pages/shell/chat/message-hover-actions.tsx
@@ -10001,10 +10006,6 @@ msgstr "僅回想"
 msgid "Receipt {0}"
 msgstr "回條 {0}"
 
-#: apps/web/src/pages/auth/AdminAccessPage.tsx
-msgid "Received"
-msgstr "已收到"
-
 #: apps/mobile/components/inbox/inbox-activity.tsx
 #: apps/web/src/pages/space/ActivityList.tsx
 msgid "Recent"
@@ -10030,6 +10031,7 @@ msgstr "推薦"
 
 #: apps/mobile/app/(settings)/plugin.tsx
 #: apps/mobile/app/(settings)/voice.tsx
+#: apps/mobile/app/computer.tsx
 #: apps/mobile/components/cards/AppConnectCard.tsx
 #: apps/mobile/components/integrations/connected-apps.tsx
 #: apps/mobile/components/integrations/integration-detail.tsx
@@ -10037,6 +10039,7 @@ msgstr "推薦"
 #: apps/web/src/pages/plugins/connector-detail.tsx
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
 #: apps/web/src/pages/shell/chat/message-cards.tsx
+#: apps/web/src/pages/shell/computers/use-computer-controls.tsx
 msgid "Reconnect"
 msgstr "重新連線"
 
@@ -10078,18 +10081,6 @@ msgstr "錄製已開始，請重新整理畫面以繼續。"
 msgid "Recording: {0}"
 msgstr "錄製中：{0}"
 
-#: apps/mobile/components/computers/computer-maintenance-actions.tsx
-#: apps/mobile/components/computers/computer-update-progress.tsx
-#: apps/web/src/components/computers/ComputerMaintenanceActions.tsx
-#: apps/web/src/components/computers/ComputerUpdateProgress.tsx
-msgid "Recover computer"
-msgstr "復原電腦"
-
-#: apps/mobile/components/computers/computer-maintenance-actions.tsx
-#: apps/web/src/components/computers/ComputerMaintenanceActions.tsx
-msgid "Recover computer?"
-msgstr "要復原電腦嗎？"
-
 #. placeholder {0}: update.name
 #: apps/web/src/components/computers/ComputerUpdateProgress.tsx
 msgid "Recovering {0}’s Computer"
@@ -10104,11 +10095,6 @@ msgstr "正在復原 {name} 的電腦"
 msgid "Recovering Team Computer"
 msgstr "正在復原團隊電腦"
 
-#: apps/mobile/components/computers/computer-maintenance-actions.tsx
-#: apps/web/src/components/computers/ComputerMaintenanceActions.tsx
-msgid "Recovering…"
-msgstr "正在復原…"
-
 #: apps/mobile/components/computers/computer-update-progress.tsx
 #: apps/web/src/components/computers/ComputerUpdateProgress.tsx
 msgid "Recovery failed"
@@ -10119,9 +10105,7 @@ msgstr "復原失敗"
 msgid "Recovery is unavailable until the previous operation has stopped."
 msgstr "上一次操作停止前，無法進行復原。"
 
-#: apps/mobile/components/computers/computer-maintenance-actions.tsx
 #: apps/mobile/components/computers/computer-update-progress.tsx
-#: apps/web/src/components/computers/ComputerMaintenanceActions.tsx
 #: apps/web/src/components/computers/ComputerUpdateProgress.tsx
 msgid "Recovery restores the last saved workspace. Unsaved work may be lost."
 msgstr "復原會還原上次儲存的工作空間，未儲存的工作可能會遺失。"
@@ -10132,19 +10116,14 @@ msgid "Recreating the computer"
 msgstr "正在重建電腦"
 
 #. js-lingui-explicit-id
-#: packages/i18n/src/plugin-catalog.ts
+#: packages/i18n/src/plugin-category-messages.ts
 msgid "Recruiting & HR"
 msgstr "招募與人資"
 
-#: apps/web/src/pages/auth/Redeem.tsx
-msgid "Redeem"
-msgstr "兌換"
-
-#: apps/web/src/pages/auth/Redeem.tsx
-msgid "Redeem a code"
-msgstr "使用兌換碼"
-
-#: apps/web/src/pages/integrations/McpServerForm.tsx
+#: apps/mobile/app/(settings)/mcp-server.tsx
+#: apps/mobile/components/integrations/mcp-oauth-client-setup.tsx
+#: apps/web/src/components/integrations/McpDefaultClientsSettings.tsx
+#: apps/web/src/components/integrations/McpOAuthClientSetup.tsx
 msgid "Redirect URI"
 msgstr "重新導向 URI"
 
@@ -10153,10 +10132,6 @@ msgstr "重新導向 URI"
 #: apps/web/src/components/ErrorBoundary.tsx
 msgid "Refresh"
 msgstr "重新整理"
-
-#: apps/web/src/components/billing/ModelCredits.tsx
-msgid "Refresh credits"
-msgstr "重新整理額度"
 
 #: apps/mobile/components/vault/credential-provider-sheets.tsx
 #: apps/web/src/components/credential-providers/CredentialProvidersSection.tsx
@@ -10209,6 +10184,11 @@ msgstr "正在拒絕…"
 msgid "Reload"
 msgstr "重新載入"
 
+#: apps/mobile/app/routine.tsx
+#: apps/web/src/pages/routines/routine-editor/model-settings.tsx
+msgid "Remember reported and skipped items"
+msgstr "記住已回報和已略過的項目"
+
 #: apps/mobile/components/integrations/add-custom-integration.tsx
 msgid "Remote MCP server"
 msgstr "遠端 MCP 伺服器"
@@ -10248,6 +10228,7 @@ msgstr "移除"
 
 #. placeholder {0}: attachment.file.name
 #. placeholder {0}: device.name
+#. placeholder {0}: phone.name
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
 #: apps/web/src/pages/shell/composer/composer-parts.tsx
 msgid "Remove {0}"
@@ -10314,6 +10295,10 @@ msgstr "要移除 {secretName} 嗎？機器人將無法再使用它。"
 msgid "Remove {site}"
 msgstr "移除 {site}"
 
+#: apps/mobile/lib/devices/paired-phone.ts
+msgid "Remove a phone before adding another"
+msgstr "新增其他手機前請先移除一台"
+
 #: apps/mobile/app/page-share.tsx
 msgid "Remove access"
 msgstr "移除存取權"
@@ -10330,6 +10315,11 @@ msgstr "要移除存取權嗎？"
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "Remove change trigger"
 msgstr "移除變化觸發器"
+
+#. placeholder {0}: host(client.issuer)
+#: apps/web/src/components/integrations/McpDefaultClientsSettings.tsx
+msgid "Remove client for {0}"
+msgstr "移除 {0} 的用戶端"
 
 #: apps/mobile/components/routines/routine-email-trigger.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
@@ -10366,6 +10356,10 @@ msgstr "移除訊息觸發條件"
 msgid "Remove photo"
 msgstr "移除照片"
 
+#: apps/web/src/pages/shell/composer/composer-quotes.tsx
+msgid "Remove quote: {excerpt}"
+msgstr "移除引用：{excerpt}"
+
 #: apps/mobile/components/routines/routine-schedule-editor.tsx
 #: apps/web/src/pages/routines/RoutineSchedule.tsx
 msgid "Remove schedule"
@@ -10384,6 +10378,10 @@ msgstr "移除技能 {name}"
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 msgid "Remove skills"
 msgstr "移除技能"
+
+#: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+msgid "Remove the condition {condition}"
+msgstr "移除條件 {condition}"
 
 #: apps/web/src/pages/settings/OrganizationVaultSettings.tsx
 msgid "Remove this saved session?"
@@ -10424,25 +10422,6 @@ msgstr "重新命名"
 #: apps/web/src/pages/shell/sidebar/sidebar-roster.tsx
 msgid "Rename section"
 msgstr "重新命名分組"
-
-#: apps/web/src/components/billing/ModelCredits.tsx
-msgid "Renew for {price}"
-msgstr "以 {price} 續訂"
-
-#: apps/mobile/app/(settings)/billing.tsx
-#: apps/mobile/lib/cards/run-error-presentation.ts
-#: apps/web/src/components/billing/ModelCredits.tsx
-#: apps/web/src/pages/shell/composer/composer-error.tsx
-msgid "Renew plan"
-msgstr "續訂方案"
-
-#: apps/mobile/app/(settings)/billing.tsx
-msgid "Renews"
-msgstr "續訂日期"
-
-#: packages/i18n/src/billing.ts
-msgid "Renews {day}"
-msgstr "於 {day} 續訂"
 
 #: apps/mobile/components/bots/bot-context-cards.tsx
 #: apps/mobile/lib/pages/page-review-comments.tsx
@@ -10500,6 +10479,10 @@ msgstr "回覆和已完成的工作"
 msgid "Replies to"
 msgstr "回覆對象"
 
+#: packages/i18n/src/routine-event-messages.ts
+msgid "reply"
+msgstr "回覆"
+
 #: apps/mobile/components/thread/message-row.tsx
 #: apps/web/src/pages/shell/chat/message-hover-actions.tsx
 #: apps/web/src/pages/shell/chat/quote-selection-button.tsx
@@ -10510,6 +10493,11 @@ msgstr "回覆"
 msgid "Reply cancelled"
 msgstr "已取消回覆"
 
+#: apps/mobile/app/bot-settings.tsx
+#: apps/web/src/pages/shell/bots/bot-panel.tsx
+msgid "Reply in short texts"
+msgstr "以簡短訊息回覆"
+
 #: apps/web/src/pages/shell/composer/composer.tsx
 msgid "Replying to {replyName}"
 msgstr "正在回覆 {replyName}"
@@ -10517,6 +10505,10 @@ msgstr "正在回覆 {replyName}"
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "Report unchanged checks"
 msgstr "回報無變化的檢查"
+
+#: packages/i18n/src/routine-event-messages.ts
+msgid "repository"
+msgstr "儲存庫"
 
 #: packages/i18n/src/user-error.ts
 msgid "Request a new code"
@@ -10545,8 +10537,6 @@ msgid "Research & writing"
 msgstr "調研和寫作"
 
 #: apps/mobile/app/(settings)/team-conversation.tsx
-#: apps/mobile/components/computers/computer-maintenance-actions.tsx
-#: apps/web/src/components/computers/ComputerMaintenanceActions.tsx
 #: apps/web/src/pages/settings/ExternalConversationSettings.tsx
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
 msgid "Reset"
@@ -10555,16 +10545,6 @@ msgstr "重設"
 #: apps/web/src/pages/space/ActivityList.tsx
 msgid "Reset all"
 msgstr "全部重設"
-
-#: apps/mobile/components/computers/computer-maintenance-actions.tsx
-#: apps/web/src/components/computers/ComputerMaintenanceActions.tsx
-msgid "Reset computer"
-msgstr "重設電腦"
-
-#: apps/mobile/components/computers/computer-maintenance-actions.tsx
-#: apps/web/src/components/computers/ComputerMaintenanceActions.tsx
-msgid "Reset computer?"
-msgstr "重設電腦？"
 
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Reset password"
@@ -10580,17 +10560,11 @@ msgstr "重設為預設值"
 msgid "Reset your password"
 msgstr "重設你的密碼"
 
-#: apps/mobile/app/(settings)/billing.tsx
 #: apps/mobile/app/(settings)/spending-limit.tsx
 #: apps/mobile/components/cards/run-error-sheet.tsx
 #: apps/web/src/components/billing/SpendingLimitSettings.tsx
 msgid "Resets"
 msgstr "重設"
-
-#. placeholder {0}: formatBillingDate(status.computerHoursResetAt, i18n.locale || "en")
-#: apps/web/src/components/billing/ModelCredits.tsx
-msgid "Resets {0}"
-msgstr "{0} 重設"
 
 #: apps/mobile/components/thread/thread-error-notice.tsx
 msgid "Resets {date}."
@@ -10600,11 +10574,6 @@ msgstr "將於 {date} 重設。"
 #: apps/web/src/components/billing/PlanUsage.tsx
 msgid "Resets in {reset}"
 msgstr "{reset}後重設"
-
-#: apps/mobile/components/computers/computer-maintenance-actions.tsx
-#: apps/web/src/components/computers/ComputerMaintenanceActions.tsx
-msgid "Resetting…"
-msgstr "正在重設…"
 
 #: apps/web/src/pages/shell/sidebar/sidebar-layout.tsx
 msgid "Resize bots sidebar"
@@ -10628,17 +10597,22 @@ msgstr "已解決"
 msgid "Responses"
 msgstr "Responses"
 
+#: apps/web/src/pages/shell/computers/use-computer-controls.tsx
+msgid "Restart computer"
+msgstr "重新啟動電腦"
+
 #: apps/web/src/components/DesktopUpdates.tsx
 msgid "Restart to update"
 msgstr "重新啟動以更新"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/mobile/components/computers/computer-home-versions.tsx
+#: apps/mobile/components/computers/computer-maintenance-actions.tsx
 #: apps/mobile/components/inbox/archived-bot-list.ios.tsx
 #: apps/mobile/components/inbox/archived-bot-list.tsx
-#: apps/mobile/components/thread/header/chat-route-header.tsx
-#: apps/mobile/components/thread/thread-header.tsx
+#: apps/mobile/components/thread/header/thread-header-right.tsx
 #: apps/web/src/components/computers/ComputerHomeVersions.tsx
+#: apps/web/src/components/computers/ComputerMaintenanceActions.tsx
 #: apps/web/src/pages/shell/bots/instruction-settings.tsx
 #: apps/web/src/pages/shell/sidebar/archived-chats.tsx
 msgid "Restore"
@@ -10658,9 +10632,22 @@ msgid "Restore files from {savedAt}?"
 msgstr "要還原 {savedAt} 的檔案嗎？"
 
 #: apps/mobile/components/computers/computer-maintenance-actions.tsx
+#: apps/mobile/components/computers/computer-update-progress.tsx
 #: apps/web/src/components/computers/ComputerMaintenanceActions.tsx
-msgid "Restore the last saved workspace. Unsaved work on the computer is lost."
-msgstr "還原上次儲存的工作空間。電腦上未儲存的工作會遺失。"
+#: apps/web/src/components/computers/ComputerUpdateProgress.tsx
+msgid "Restore last save"
+msgstr "還原上次儲存"
+
+#: apps/mobile/components/computers/computer-maintenance-actions.tsx
+#: apps/web/src/components/computers/ComputerMaintenanceActions.tsx
+msgid "Restore last save?"
+msgstr "要還原上次儲存嗎？"
+
+#: apps/mobile/lib/board/board-list.ios.tsx
+#: apps/mobile/lib/board/board-list.tsx
+#: apps/web/src/pages/space/board-views.tsx
+msgid "Restore ticket"
+msgstr "還原工單"
 
 #: apps/mobile/components/cards/change-undo.tsx
 #: apps/web/src/components/messages/AskCard.tsx
@@ -10673,7 +10660,9 @@ msgid "Restoring your workspace"
 msgstr "正在還原工作空間"
 
 #: apps/mobile/components/computers/computer-home-versions.tsx
+#: apps/mobile/components/computers/computer-maintenance-actions.tsx
 #: apps/web/src/components/computers/ComputerHomeVersions.tsx
+#: apps/web/src/components/computers/ComputerMaintenanceActions.tsx
 msgid "Restoring…"
 msgstr "正在還原…"
 
@@ -10711,7 +10700,6 @@ msgstr "恢復通知"
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 #: apps/web/src/components/integrations/skills-dialog.tsx
 #: apps/web/src/components/vault/VaultItemActivity.tsx
-#: apps/web/src/pages/auth/AdminAccessPage.tsx
 #: apps/web/src/pages/auth/AdminDefaultsPage.tsx
 #: apps/web/src/pages/auth/AdminPage.tsx
 #: apps/web/src/pages/auth/Auth.tsx
@@ -10732,11 +10720,6 @@ msgstr "重試"
 #: apps/web/src/pages/settings/PeerMessagesOverlay.tsx
 msgid "Retry now"
 msgstr "立即重試"
-
-#: apps/mobile/app/computer.tsx
-#: apps/web/src/pages/shell/computers/use-computer-controls.tsx
-msgid "Retry screen"
-msgstr "重新連線螢幕"
 
 #. placeholder {0}: call.botName
 #: apps/web/src/components/call/CallCard.tsx
@@ -10782,7 +10765,6 @@ msgid "Revision {version}"
 msgstr "第 {version} 版"
 
 #: apps/mobile/app/(settings)/messaging.tsx
-#: apps/web/src/pages/auth/AdminAccessPage.tsx
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Revoke"
 msgstr "撤銷授權"
@@ -10790,10 +10772,6 @@ msgstr "撤銷授權"
 #: apps/web/src/pages/settings/OrganizationVaultSettings.tsx
 msgid "Revoke session"
 msgstr "撤銷工作階段"
-
-#: apps/web/src/pages/auth/AdminAccessPage.tsx
-msgid "Revoked"
-msgstr "已撤銷"
 
 #: apps/mobile/components/computers/computer-keyboard-bar.tsx
 msgid "Right"
@@ -10833,11 +10811,6 @@ msgstr "例行任務連結不完整"
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
 msgid "Routines"
 msgstr "例行任務"
-
-#: apps/mobile/app/paywall.tsx
-#: apps/web/src/pages/auth/Paywall.tsx
-msgid "Routines that run while you're away"
-msgstr "在你離線時執行的例行任務"
 
 #: apps/web/src/components/messages/markdown-copy.tsx
 msgid "Row"
@@ -10882,11 +10855,15 @@ msgstr "執行時間必須是將來的時間。"
 msgid "running"
 msgstr "執行中"
 
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-status.ts
+msgid "Running"
+msgstr "執行中"
+
 #: apps/mobile/app/bot-profile.tsx
 #: apps/mobile/components/thread/special-message-card.tsx
 #: apps/web/src/components/messages/SubagentCard.tsx
 #: apps/web/src/pages/routines/RoutineList.tsx
-#: packages/i18n/src/activity.ts
 msgid "Running"
 msgstr "執行中"
 
@@ -10909,14 +10886,14 @@ msgstr "執行"
 #. placeholder {0}: descriptor.displayName
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
 msgid "Runs on your {0} account."
-msgstr "在你的 {0} 帳戶上執行。"
+msgstr "在你的 {0} 帳號上執行。"
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "Runs when this bot receives a verified message from this provider."
 msgstr "當此機器人收到來自這個供應商且通過驗證的訊息時執行。"
 
 #. js-lingui-explicit-id
-#: packages/i18n/src/plugin-catalog.ts
+#: packages/i18n/src/plugin-category-messages.ts
 msgid "Sales & CRM"
 msgstr "銷售與 CRM"
 
@@ -10978,6 +10955,7 @@ msgstr "週六"
 #: apps/web/src/components/billing/SpendingLimitSettings.tsx
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
 #: apps/web/src/components/credential-providers/ProviderLogins.tsx
+#: apps/web/src/components/integrations/McpDefaultClientsSettings.tsx
 #: apps/web/src/components/messages/SecretAskCard.tsx
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
 #: apps/web/src/components/vault/VaultItemEditor.tsx
@@ -11001,6 +10979,8 @@ msgid "Save access"
 msgstr "儲存存取權"
 
 #: apps/mobile/components/integrations/add-custom-integration.tsx
+#: apps/mobile/components/integrations/mcp-oauth-client-setup.tsx
+#: apps/web/src/components/integrations/McpOAuthClientSetup.tsx
 #: apps/web/src/pages/plugins/source-form.tsx
 msgid "Save and sign in"
 msgstr "儲存並登入"
@@ -11032,10 +11012,13 @@ msgstr "儲存到保管庫"
 
 #: apps/mobile/components/thread/ask-block.tsx
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
+#: apps/web/src/components/integrations/McpDefaultClientsSettings.tsx
 #: apps/web/src/components/messages/SecretAskCard.tsx
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
 #: apps/web/src/components/teach/SkillDraftCard.tsx
 #: apps/web/src/pages/model-settings/deployment-model-settings.tsx
+#: apps/web/src/pages/model-settings/model-settings-panel.tsx
+#: apps/web/src/pages/model-settings/use-model-settings.ts
 #: apps/web/src/pages/settings/ExternalConversationSettings.tsx
 msgid "Saved"
 msgstr "已儲存"
@@ -11080,8 +11063,6 @@ msgstr "已儲存，但此伺服器只會在登入資訊所屬的網站上自動
 
 #: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/mobile/app/(settings)/model-settings.tsx
-#: apps/web/src/pages/model-settings/model-settings-panel.tsx
-#: apps/web/src/pages/model-settings/use-model-settings.ts
 msgid "Saved."
 msgstr "已儲存。"
 
@@ -11133,19 +11114,16 @@ msgid "Schedule delayed"
 msgstr "排程執行延遲"
 
 #. js-lingui-explicit-id
-#: packages/i18n/src/meeting.ts
+#: packages/i18n/src/meeting-status.ts
 msgid "Scheduled"
 msgstr "已排定"
-
-#: apps/web/src/components/billing/CreditChoice.tsx
-msgid "Scheduled routines"
-msgstr "排程例行任務"
 
 #: apps/mobile/app/(settings)/general.tsx
 msgid "Scheduled tasks"
 msgstr "排程任務"
 
 #: apps/mobile/app/(settings)/mcp-server.tsx
+#: apps/web/src/components/integrations/McpDefaultClientsSettings.tsx
 #: apps/web/src/pages/integrations/McpServerForm.tsx
 msgid "Scopes (optional)"
 msgstr "範圍（選填）"
@@ -11159,7 +11137,6 @@ msgstr "螢幕未連線"
 #: apps/mobile/components/models/model-picker-list.tsx
 #: apps/mobile/components/ui/list-search-input.tsx
 #: apps/mobile/lib/inbox/use-inbox-header.ts
-#: apps/web/src/components/models/FoundModelPicker.tsx
 #: apps/web/src/components/settings/ApprovalRulesSettings.tsx
 #: apps/web/src/components/vault/VaultSettings.tsx
 #: apps/web/src/pages/model-settings/compatible-model-fields.tsx
@@ -11209,7 +11186,6 @@ msgstr "依網域搜尋"
 msgid "Search integrations.sh"
 msgstr "搜尋 integrations.sh"
 
-#: apps/web/src/components/models/FoundModelPicker.tsx
 #: apps/web/src/pages/model-settings/compatible-model-fields.tsx
 #: apps/web/src/pages/model-settings/provider-page.tsx
 #: apps/web/src/pages/model-settings/role-model-picker.tsx
@@ -11283,7 +11259,7 @@ msgid "Security"
 msgstr "安全"
 
 #. js-lingui-explicit-id
-#: packages/i18n/src/plugin-catalog.ts
+#: packages/i18n/src/plugin-category-messages.ts
 msgid "Security & Ops"
 msgstr "資安與維運"
 
@@ -11304,7 +11280,7 @@ msgid "Select text"
 msgstr "選擇文字"
 
 #. js-lingui-explicit-id
-#: packages/i18n/src/meeting.ts
+#: packages/i18n/src/meeting-status.ts
 msgid "Selected"
 msgstr "已選取"
 
@@ -11312,13 +11288,11 @@ msgstr "已選取"
 msgid "Self-hosted"
 msgstr "自行託管"
 
-#: apps/mobile/app/paywall.tsx
-msgid "Self-hosting guide"
-msgstr "自架指南"
-
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
+#: apps/mobile/components/cards/PhoneCallCard.tsx
 #: apps/mobile/components/composer/thread-composer.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
+#: apps/web/src/components/phone-calls/PhoneCallCard.tsx
 #: apps/web/src/pages/shell/composer/composer-parts.tsx
 msgid "Send"
 msgstr "傳送"
@@ -11338,10 +11312,6 @@ msgstr "請在 10 分鐘內從 {app} 傳送 <0>{code}</0>。"
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Send <0>{code}</0> to <1>{address}</1> from {app} within 10 minutes."
 msgstr "請在 10 分鐘內從 {app} 將 <0>{code}</0> 傳送到 <1>{address}</1>。"
-
-#: apps/web/src/pages/auth/Redeem.tsx
-msgid "Send a new code"
-msgstr "傳送新驗證碼"
 
 #: apps/mobile/components/thread/ask-block.tsx
 msgid "Send answer"
@@ -11382,6 +11352,10 @@ msgstr "將此提示詞傳送給你的助理"
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 msgid "Send with Enter"
 msgstr "按 Enter 傳送"
+
+#: packages/i18n/src/routine-event-messages.ts
+msgid "sender"
+msgstr "傳送者"
 
 #: apps/mobile/components/cards/AskActions.tsx
 #: apps/mobile/components/thread/failed-send-bubble.tsx
@@ -11454,6 +11428,10 @@ msgstr "工作階段已儲存"
 msgid "Set"
 msgstr "設定"
 
+#: apps/web/src/pages/auth/Auth.tsx
+msgid "Set up Rakazo"
+msgstr "設定 Rakazo"
+
 #: apps/mobile/app/(settings)/_layout.tsx
 #: apps/mobile/components/calls/CallCard.tsx
 #: apps/mobile/components/inbox/inbox-footer.tsx
@@ -11506,6 +11484,10 @@ msgstr "設定完成"
 msgid "Setup help"
 msgstr "設定說明"
 
+#: apps/web/src/pages/auth/Auth.tsx
+msgid "Setup is busy. Try again shortly."
+msgstr "設定忙碌中。請稍後再試。"
+
 #: apps/mobile/components/bots/bot-look-picker.tsx
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
@@ -11550,10 +11532,6 @@ msgstr "要與 {name} 分享資料嗎？"
 msgid "Share invite link"
 msgstr "分享邀請連結"
 
-#: apps/mobile/app/invite.tsx
-msgid "Share link"
-msgstr "分享連結"
-
 #: apps/mobile/app/share.tsx
 msgid "Share to"
 msgstr "分享到"
@@ -11594,6 +11572,11 @@ msgstr "共享筆記"
 #: apps/web/src/pages/shell/sidebar/sidebar-roster.tsx
 msgid "Shared with guests"
 msgstr "已與訪客共用"
+
+#: apps/mobile/app/(settings)/labs.tsx
+#: apps/web/src/pages/settings/LabsSettingsPanel.tsx
+msgid "Short texts"
+msgstr "簡短訊息"
 
 #: apps/mobile/components/vault/vault-item-sheet.tsx
 #: apps/web/src/components/vault/VaultItemDetail.tsx
@@ -11664,6 +11647,11 @@ msgstr "顯示通知"
 msgid "Show password"
 msgstr "顯示密碼"
 
+#: apps/mobile/components/thread/products-block.tsx
+#: apps/web/src/pages/shell/chat/products-block.tsx
+msgid "Show photos"
+msgstr "顯示照片"
+
 #: apps/mobile/components/bots/bot-member-picker.tsx
 #: apps/web/src/pages/space/GroupPanel.tsx
 msgid "Show selected"
@@ -11673,7 +11661,9 @@ msgstr "顯示已選取項目"
 msgid "Show tool activity"
 msgstr "顯示工具活動"
 
+#: apps/mobile/components/cards/PhoneCallCard.tsx
 #: apps/web/src/components/call/VoiceChatCard.tsx
+#: apps/web/src/components/phone-calls/PhoneCallCard.tsx
 msgid "Show transcript"
 msgstr "顯示文字紀錄"
 
@@ -11760,13 +11750,21 @@ msgid "Sign in with passkey"
 msgstr "使用通行金鑰登入"
 
 #: apps/mobile/app/(settings)/account.tsx
-#: apps/mobile/app/paywall.tsx
 msgid "Sign out"
 msgstr "登出"
 
 #: apps/mobile/lib/thread/send/unsent-send-warning.ts
 msgid "Sign out anyway"
 msgstr "仍要登出"
+
+#. placeholder {0}: droppedAccount.email
+#: apps/web/src/pages/shell/sidebar/shell-sidebar.tsx
+msgid "Sign out of {0}?"
+msgstr "要登出 {0} 嗎？"
+
+#: apps/mobile/app/(settings)/account.tsx
+msgid "Sign out of all accounts"
+msgstr "登出所有帳號"
 
 #: apps/mobile/app/sign-in.tsx
 #: apps/web/src/pages/auth/Auth.tsx
@@ -11785,6 +11783,7 @@ msgstr "登入按鈕標籤"
 msgid "Sign-in cancelled. Retry in Manage MCP servers."
 msgstr "已取消登入。請在「管理 MCP 伺服器」中重試。"
 
+#: apps/web/src/components/integrations/McpOAuthClientSetup.tsx
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 msgid "Sign-in cancelled. Try again."
 msgstr "登入已取消。請重試。"
@@ -11802,6 +11801,15 @@ msgstr "登入頁面"
 #: apps/mobile/lib/auth/api-auth.ts
 msgid "Sign-up did not return a session"
 msgstr "註冊未返回工作階段"
+
+#: packages/i18n/src/routine-event-messages.ts
+msgid "signed"
+msgstr "已簽署"
+
+#: apps/web/src/pages/settings/AccountApiKeysPage.tsx
+#: apps/web/src/pages/settings/AccountDataPage.tsx
+msgid "Signed in as {email}"
+msgstr "已登入為 {email}"
 
 #: apps/mobile/lib/thread/send/unsent-send-warning.ts
 msgid "Signing in deletes unsent messages."
@@ -11875,12 +11883,16 @@ msgstr "技能"
 msgid "Skip"
 msgstr "跳過"
 
+#: packages/i18n/src/image-skip.ts
+msgid "Skip {name} for the model"
+msgstr "讓模型略過 {name}"
+
 #: apps/web/src/lib/models/localized-provider-hint.ts
 msgid "Skip or deploy key"
 msgstr "跳過或使用部署金鑰"
 
 #. js-lingui-explicit-id
-#: packages/i18n/src/meeting.ts
+#: packages/i18n/src/meeting-status.ts
 msgid "Skip this meeting"
 msgstr "略過此會議"
 
@@ -11889,7 +11901,7 @@ msgid "Skip unrelated memories"
 msgstr "略過無關記憶"
 
 #. js-lingui-explicit-id
-#: packages/i18n/src/meeting.ts
+#: packages/i18n/src/meeting-status.ts
 msgid "Skipped"
 msgstr "已略過"
 
@@ -11974,6 +11986,10 @@ msgstr "出了點問題。請重試。"
 #: apps/mobile/lib/query/query.ts
 #: apps/mobile/lib/settings/approval-settings.ts
 #: apps/web/src/App.tsx
+#: apps/web/src/pages/model-settings/media-model-settings.tsx
+#: apps/web/src/pages/settings/OrganizationSettingsPanel.tsx
+#: apps/web/src/pages/settings/OrganizationVaultSettings.tsx
+#: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
 #: packages/i18n/src/user-error.ts
 msgid "Something went wrong. Try again."
 msgstr "出了點問題。請重試。"
@@ -12017,8 +12033,10 @@ msgid "Source"
 msgstr "來源"
 
 #: apps/mobile/app/(settings)/_layout.tsx
+#: apps/mobile/app/new-bot.tsx
 #: apps/web/src/pages/settings/SettingsOverlay.tsx
 #: apps/web/src/pages/settings/UsageSettingsPanel.tsx
+#: apps/web/src/pages/shell/bots/create-bot-dialog.tsx
 #: packages/i18n/src/identity-display.ts
 msgid "Space"
 msgstr "空間"
@@ -12032,7 +12050,7 @@ msgid "Space created"
 msgstr "空間已建立"
 
 #. js-lingui-explicit-id
-#: packages/i18n/src/meeting.ts
+#: packages/i18n/src/meeting-status.ts
 msgid "Space limit reached"
 msgstr "已達空間上限"
 
@@ -12066,6 +12084,10 @@ msgstr "說話中"
 msgid "Specific people"
 msgstr "特定人員"
 
+#: packages/i18n/src/routine-event-messages.ts
+msgid "Specific sender"
+msgstr "特定傳送者"
+
 #: apps/mobile/app/(settings)/voice.tsx
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
 msgid "Speech model"
@@ -12095,11 +12117,6 @@ msgstr "SSO 暫時不可用，請重試。"
 msgid "Standard"
 msgstr "標準"
 
-#: apps/mobile/app/(settings)/billing.tsx
-#: apps/web/src/components/billing/ComputerUsage.tsx
-msgid "Standard hours by computer"
-msgstr "各電腦的標準時數"
-
 #: apps/web/src/pages/shell/composer/github-star-prompt.tsx
 msgid "Star on GitHub"
 msgstr "在 GitHub 上給星"
@@ -12108,31 +12125,10 @@ msgstr "在 GitHub 上給星"
 msgid "Start"
 msgstr "啟動"
 
-#: apps/web/src/components/billing/CreditChoice.tsx
-#: apps/web/src/pages/auth/Paywall.tsx
-msgid "Start {trialDays}-day free trial"
-msgstr "開始 {trialDays} 天免費試用"
-
-#: apps/mobile/app/paywall.tsx
-msgid "Start free trial"
-msgstr "開始免費試用"
-
 #: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/web/src/components/models/SubscriptionSignInSteps.tsx
 msgid "Start over"
 msgstr "重新開始"
-
-#: apps/mobile/app/(settings)/billing.tsx
-#: apps/web/src/components/billing/ModelCredits.tsx
-msgid "Start plan"
-msgstr "開始方案"
-
-#: apps/mobile/app/(settings)/billing.tsx
-#: apps/mobile/lib/cards/run-error-presentation.ts
-#: apps/web/src/components/billing/ModelCredits.tsx
-#: apps/web/src/pages/shell/composer/composer-error.tsx
-msgid "Start plan now"
-msgstr "立即開始方案"
 
 #: apps/web/src/components/teach/TeachComputerOverlay.tsx
 msgid "Start recording"
@@ -12141,15 +12137,6 @@ msgstr "開始錄製"
 #: apps/web/src/pages/auth/McpConsent.tsx
 msgid "Start the connection from your MCP client."
 msgstr "請從你的 MCP 用戶端發起連線。"
-
-#: apps/mobile/app/paywall.tsx
-msgid "Start using Rakazo"
-msgstr "開始使用 Rakazo"
-
-#: apps/mobile/app/(settings)/billing.tsx
-#: apps/web/src/components/billing/ModelCredits.tsx
-msgid "Start your plan now?"
-msgstr "立即開始你的方案？"
 
 #: packages/i18n/src/activity.ts
 msgid "Started {count}d late"
@@ -12163,9 +12150,10 @@ msgstr "延遲 {count} 小時開始"
 msgid "Started {count}m late"
 msgstr "延遲 {count} 分鐘開始"
 
-#: packages/i18n/src/activity.ts
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-status.ts
 msgid "Starting"
-msgstr "正在開始"
+msgstr "啟動中"
 
 #: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/web/src/components/models/SubscriptionSignInSteps.tsx
@@ -12206,7 +12194,7 @@ msgid "Stop dictating"
 msgstr "停止聽寫"
 
 #. js-lingui-explicit-id
-#: packages/i18n/src/meeting.ts
+#: packages/i18n/src/meeting-status.ts
 msgid "Stop joining this series"
 msgstr "停止加入此系列"
 
@@ -12232,6 +12220,8 @@ msgstr "已停止"
 msgid "Stopped."
 msgstr "已停止。"
 
+#: apps/mobile/components/integrations/mcp-oauth-client-setup.tsx
+#: apps/web/src/components/integrations/McpOAuthClientSetup.tsx
 #: apps/web/src/pages/integrations/McpServerForm.tsx
 msgid "Stored encrypted"
 msgstr "已加密儲存"
@@ -12245,6 +12235,10 @@ msgstr "串流回覆"
 #: packages/i18n/src/identity-display.ts
 msgid "subagent"
 msgstr "子代理程式"
+
+#: packages/i18n/src/routine-event-messages.ts
+msgid "subject"
+msgstr "主旨"
 
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
@@ -12261,36 +12255,9 @@ msgstr "提交"
 msgid "Submit a plugin"
 msgstr "提交外掛"
 
-#: apps/mobile/app/paywall.tsx
-#: apps/web/src/components/billing/CreditChoice.tsx
-#: apps/web/src/components/billing/ModelCredits.tsx
-#: apps/web/src/pages/auth/Paywall.tsx
-msgid "Subscribe"
-msgstr "訂閱"
-
-#: apps/web/src/components/billing/ModelCredits.tsx
-msgid "Subscribe for {annualPrice} / year"
-msgstr "以每年 {annualPrice} 訂閱"
-
-#: apps/web/src/components/billing/ModelCredits.tsx
-msgid "Subscribe for {price} / month"
-msgstr "以每月 {price} 訂閱"
-
-#: apps/web/src/components/billing/CreditChoice.tsx
-msgid "Subscribe to credits"
-msgstr "訂閱額度"
-
-#: apps/web/src/components/billing/CreditChoice.tsx
-msgid "Subscribe with your own AI"
-msgstr "使用自己的 AI 訂閱"
-
 #: apps/mobile/lib/auth/use-subscription-sign-in.ts
 msgid "Subscription connected."
 msgstr "訂閱已連線。"
-
-#: apps/web/src/pages/auth/Paywall.tsx
-msgid "Subscription required"
-msgstr "需要訂閱"
 
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
 msgid "Summaries"
@@ -12308,28 +12275,26 @@ msgstr "週日"
 msgid "Sunglasses"
 msgstr "太陽眼鏡"
 
-#: apps/mobile/lib/billing/self-hosted-support.ts
-msgid "Support for $25 / month"
-msgstr "支援，每月 $25"
-
-#: apps/mobile/app/(settings)/account.tsx
-#: apps/mobile/lib/billing/self-hosted-support.ts
-msgid "Support Rakazo"
-msgstr "支持 Rakazo"
-
 #: apps/mobile/app/(settings)/model-settings.tsx
 #: apps/web/src/pages/model-settings/model-settings-panel.tsx
 msgid "Supports images"
 msgstr "支援圖片"
 
 #. Switches the account's timezone to this device's
-#: apps/mobile/app/(settings)/billing.tsx
 #: apps/mobile/components/settings/space-bots-model.tsx
 #: apps/mobile/lib/i18n/device-timezone.ts
-#: apps/web/src/components/billing/ModelCredits.tsx
 #: apps/web/src/pages/shell/timezone-prompt.tsx
 msgid "Switch"
 msgstr "切換"
+
+#: apps/mobile/components/inbox/server-menu.tsx
+msgid "Switch accounts or servers"
+msgstr "切換帳號或伺服器"
+
+#. placeholder {0}: email ?? name
+#: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
+msgid "Switch accounts, signed in as {0}"
+msgstr "切換帳號，目前登入為 {0}"
 
 #: apps/mobile/lib/thread/send/unsent-send-warning.ts
 msgid "Switch anyway"
@@ -12339,13 +12304,10 @@ msgstr "仍要切換"
 msgid "Switch model"
 msgstr "切換模型"
 
-#: apps/mobile/components/inbox/server-menu.tsx
-msgid "Switch servers"
-msgstr "切換伺服器"
-
-#: apps/mobile/app/(settings)/billing.tsx
-msgid "Switch to {name}?"
-msgstr "切換到 {name}？"
+#. placeholder {0}: email ?? name
+#: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
+msgid "Switch servers, signed in as {0}"
+msgstr "切換伺服器，目前登入為 {0}"
 
 #. Asks whether to move the account's timezone to this device's, e.g. 'Switch to Tokyo time?'
 #: apps/mobile/lib/i18n/device-timezone.ts
@@ -12353,19 +12315,9 @@ msgstr "切換到 {name}？"
 msgid "Switch to {place} time?"
 msgstr "切換到{place}時間？"
 
-#: apps/web/src/components/billing/ModelCredits.tsx
-msgid "Switch to {tierTargetName}?"
-msgstr "切換到 {tierTargetName}？"
-
-#: apps/mobile/app/(settings)/billing.tsx
-#: apps/web/src/components/billing/ModelCredits.tsx
-msgid "Switch to yearly"
-msgstr "切換為按年"
-
-#: apps/mobile/app/(settings)/billing.tsx
-#: apps/web/src/components/billing/ModelCredits.tsx
-msgid "Switch to yearly?"
-msgstr "切換為按年付費？"
+#: apps/mobile/lib/thread/send/unsent-send-warning.ts
+msgid "Switching accounts deletes unsent messages."
+msgstr "切換帳號將刪除未傳送的訊息。"
 
 #: apps/mobile/lib/thread/send/unsent-send-warning.ts
 msgid "Switching servers deletes unsent messages."
@@ -12377,7 +12329,7 @@ msgid "Switching…"
 msgstr "正在切換…"
 
 #: apps/mobile/app/(settings)/general.tsx
-#: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
+#: apps/web/src/pages/settings/AppearancePicker.tsx
 #: apps/web/src/pages/shell/use-palette-actions.ts
 msgid "System"
 msgstr "系統"
@@ -12396,6 +12348,14 @@ msgstr "表格"
 #: apps/web/src/pages/shell/computers/computer-overlay.tsx
 msgid "Take control"
 msgstr "接管控制權"
+
+#: apps/mobile/app/(settings)/messaging.tsx
+msgid "Tap Start within 10 minutes, or send {code} to {address}."
+msgstr "請在 10 分鐘內點選「開始」，或將 {code} 傳送至 {address}。"
+
+#: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
+msgid "Tap Start within 10 minutes, or send <0>{code}</0> to <1>{address}</1>."
+msgstr "請在 10 分鐘內點選「開始」，或將 <0>{code}</0> 傳送至 <1>{address}</1>。"
 
 #: apps/mobile/components/media/inline-image-attachment.tsx
 msgid "Tap to open"
@@ -12443,22 +12403,10 @@ msgstr "範本"
 msgid "Templates"
 msgstr "範本"
 
-#: apps/mobile/app/paywall.tsx
-msgid "Terms"
-msgstr "條款"
-
 #: apps/mobile/app/(settings)/mcp-server.tsx
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
 msgid "Test connection"
 msgstr "測試連線"
-
-#: apps/web/src/components/billing/CreditChoice.tsx
-msgid "Thanks for being an early user. Running Rakazo in the cloud has real costs, so it's now paid. It's still free if you <0>self-host</0>."
-msgstr "感謝你成為早期使用者。在雲端執行 Rakazo 有實際成本，因此現在需要付費。如果你<0>自架</0>，仍然免費。"
-
-#: apps/mobile/app/paywall.tsx
-msgid "Thanks for being an early user. Running Rakazo in the cloud has real costs, so it's now paid. It's still free if you self-host."
-msgstr "感謝你成為早期使用者。在雲端執行 Rakazo 有實際成本，因此現在需要付費。如果你自架，仍然免費。"
 
 #: apps/mobile/components/bots/bot-email.tsx
 #: apps/web/src/components/BotEmailAddressField.tsx
@@ -12523,6 +12471,11 @@ msgstr "機器人的瀏覽器會為此空間的每個人保持登入"
 msgid "The browser keeps dropping the microphone. Start dictation again to retry."
 msgstr "瀏覽器反覆中斷麥克風連線。請重新啟動語音輸入。"
 
+#: apps/mobile/components/cards/PhoneCallCard.tsx
+#: apps/web/src/components/phone-calls/PhoneCallCard.tsx
+msgid "The caller needs:"
+msgstr "撥打方需要："
+
 #: apps/web/src/components/computers/ComputerHomeVersions.tsx
 msgid "The computer gets the files from the chosen time when it next starts. Its current files stay restorable."
 msgstr "電腦下次啟動時會取得所選時間的檔案。它目前的檔案仍可還原。"
@@ -12530,6 +12483,11 @@ msgstr "電腦下次啟動時會取得所選時間的檔案。它目前的檔案
 #: apps/mobile/components/computers/computer-home-versions.tsx
 msgid "The computer gets these files when it next starts. Its current files stay restorable."
 msgstr "電腦下次啟動時會取得這些檔案。它目前的檔案仍可還原。"
+
+#: apps/mobile/components/computers/computer-maintenance-actions.tsx
+#: apps/web/src/components/computers/ComputerMaintenanceActions.tsx
+msgid "The computer goes back to its last saved workspace. Unsaved work is lost."
+msgstr "電腦會回到上次儲存的工作空間，未儲存的工作將會遺失。"
 
 #: packages/i18n/src/bot-removal.ts
 msgid "The group {names} will be deleted too, including its messages, files, and pages."
@@ -12604,14 +12562,9 @@ msgid "The selected memory provider is not available in this build."
 msgstr "所選記憶供應商在此版本中不可用。"
 
 #: apps/mobile/lib/api/api.ts
+#: apps/mobile/lib/devices/paired-phone.ts
 msgid "The server changed while starting the request"
 msgstr "請求開始時伺服器已更改"
-
-#: apps/mobile/components/models/compatible-endpoint-form.tsx
-#: apps/web/src/pages/model-settings/compatible-model-fields.tsx
-#: apps/web/src/pages/onboarding/model-step.tsx
-msgid "The server didn’t list this model."
-msgstr "伺服器未列出此模型。"
 
 #: apps/mobile/components/inbox/inbox-error-state.tsx
 msgid "The server had a problem"
@@ -12620,6 +12573,10 @@ msgstr "伺服器出現問題"
 #: apps/mobile/lib/api/user-error.ts
 msgid "The server had a problem. Try again in a moment."
 msgstr "伺服器出現問題。請稍後重試。"
+
+#: apps/web/src/components/integrations/McpDefaultClientsSettings.tsx
+msgid "The server's environment sets these clients until you add one here."
+msgstr "在你於此處新增用戶端之前，這些用戶端由伺服器的環境設定。"
 
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
@@ -12636,14 +12593,13 @@ msgstr "登入權杖已過期或遭到撤銷。請重新連線該模型供應商
 msgid "The transcript will be removed from Rakazo."
 msgstr "文字紀錄將從 Rakazo 中移除。"
 
-#: apps/mobile/app/(settings)/billing.tsx
-#: apps/web/src/components/billing/ModelCredits.tsx
-msgid "The unused difference is credited to your next invoice."
-msgstr "未使用的差額將抵扣到你的下一張帳單。"
-
 #: apps/mobile/components/settings/space-bots-model.tsx
 msgid "Their own model is cleared. You can pick one again in each bot."
 msgstr "將清除機器人的個別模型設定。你可以隨時為各機器人重新選擇模型。"
+
+#: packages/i18n/src/phone-call.ts
+msgid "Them"
+msgstr "對方"
 
 #: apps/web/src/pages/shell/bots/use-agent-import-source.ts
 msgid "These files are too large to import."
@@ -12658,11 +12614,6 @@ msgstr "這些檔案或選項已不再相符。請重新選擇檔案。"
 #: apps/web/src/components/vault/VaultSettings.tsx
 msgid "These saved settings can't be read. Remove it and add it again."
 msgstr "無法讀取已儲存的設定，請移除後重新新增。"
-
-#: apps/mobile/app/invite.tsx
-#: apps/web/src/components/spaces/InviteDialog.tsx
-msgid "They get {weeks} weeks free."
-msgstr "對方可免費使用 {weeks} 週。"
 
 #: apps/mobile/app/(settings)/model-settings.tsx
 #: apps/mobile/app/bot-settings.tsx
@@ -12693,7 +12644,7 @@ msgstr "思考中…"
 
 #: packages/i18n/src/user-error.ts
 msgid "This account is deactivated"
-msgstr "此帳戶已停用"
+msgstr "此帳號已停用"
 
 #: packages/i18n/src/user-error.ts
 msgid "This app needs its own sign-in setup to connect."
@@ -12786,6 +12737,10 @@ msgstr "此連線的請求額度過低。請選擇其他模型。"
 #: packages/i18n/src/run-error.ts
 msgid "This conversation is too long for the model. Retrying won't help. Start a new chat or shorten your message."
 msgstr "此對話對模型來說太長了。重試無濟於事。請開始新的聊天或縮短你的訊息。"
+
+#: apps/web/src/pages/ConversationAsksPage.tsx
+msgid "This conversation isn't available."
+msgstr "此對話無法使用。"
 
 #. placeholder {0}: pendingDelete.versionCount
 #: apps/web/src/pages/space/Artifacts.tsx
@@ -12880,11 +12835,6 @@ msgstr "此模型的圖片上限為 {limit} 張。請減少圖片數量或選擇
 msgid "This month"
 msgstr "本月"
 
-#: apps/mobile/lib/cards/run-error-presentation.ts
-#: apps/web/src/pages/shell/composer/composer-error.tsx
-msgid "This month's computer hours are used up."
-msgstr "本月的電腦時數已用完。"
-
 #: apps/mobile/app/(settings)/memory-note.tsx
 msgid "This note changed"
 msgstr "這則筆記已變更"
@@ -12923,6 +12873,10 @@ msgstr "此頁面無法使用"
 msgid "This page may not be shared with your account, or the link may be outdated. Ask the sender to check your access and the link."
 msgstr "此頁面可能未與你的帳號分享，或連結可能已過期。請傳送者檢查你的存取權限和連結。"
 
+#: packages/i18n/src/user-error.ts
+msgid "This password appeared in a data breach. Choose another."
+msgstr "此密碼曾出現在資料外洩事件中。請換一個。"
+
 #: apps/mobile/app/routine.tsx
 #: apps/mobile/app/routines.tsx
 msgid "This permanently deletes the routine and its run history."
@@ -12939,6 +12893,12 @@ msgstr "這將永久刪除你的帳號、機器人、對話、記憶、檔案和
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "This permanently removes every message and stops current work. The chat remains available."
 msgstr "將永久刪除全部訊息並停止目前工作。聊天仍可使用。"
+
+#: apps/mobile/app/(settings)/_layout.tsx
+#: apps/mobile/app/(settings)/account.tsx
+#: apps/mobile/app/(settings)/this-phone.tsx
+msgid "This phone"
+msgstr "此手機"
 
 #: apps/mobile/lib/bots/bot-lifecycle.ts
 msgid "This removes every message and stops current work. The bot, computer, memory, and routines are kept."
@@ -12991,6 +12951,10 @@ msgstr "此伺服器需要 OAuth 用戶端 ID。請在「管理 MCP 伺服器」
 msgid "This server's tool result does not fit the model. Turn off Keep tool results whole for that server, or choose another model."
 msgstr "此伺服器的工具結果超出模型容量。請關閉該伺服器的「保留完整工具結果」，或選擇其他模型。"
 
+#: apps/web/src/pages/auth/Auth.tsx
+msgid "This setup link is invalid or expired."
+msgstr "此設定連結無效或已過期。"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/vault.ts
 msgid "This Space keeps its own vault, so its bots can't use account items."
@@ -13015,11 +12979,6 @@ msgstr "此範本已無法使用。"
 msgid "This template was just updated. Check it again."
 msgstr "此範本剛剛更新，請重新查看。"
 
-#: apps/mobile/components/bots/login-bot-group.tsx
-#: apps/web/src/components/credential-providers/LoginBotSettings.tsx
-msgid "This turns off its shell, file-writing, desktop and image tools, and deletes the files on its computer. Credential providers then fill logins on it."
-msgstr "這會關閉它的 Shell、檔案寫入、桌面和影像工具，並刪除其電腦上的檔案。之後憑證供應商會在其上填入登入資訊。"
-
 #: apps/web/src/pages/space/Artifacts.tsx
 msgid "This week"
 msgstr "本週"
@@ -13037,6 +12996,10 @@ msgstr "週四"
 #: apps/web/src/pages/space/board-views.tsx
 msgid "Ticket"
 msgstr "工單"
+
+#: apps/mobile/lib/board/board-list.tsx
+msgid "Ticket actions"
+msgstr "工單操作"
 
 #: packages/i18n/src/app-icon.ts
 msgid "Tie"
@@ -13095,7 +13058,6 @@ msgstr "若要關閉，請前往「帳號 → AI 資料分享」，使用「撤�
 msgid "To:"
 msgstr "收件人："
 
-#: apps/mobile/app/paywall.tsx
 #: apps/mobile/components/thread/time-separator.tsx
 #: apps/web/src/pages/settings/UsageSettingsPanel.tsx
 #: apps/web/src/pages/shell/chat/chat-context.tsx
@@ -13116,6 +13078,10 @@ msgstr "Token"
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
 msgid "Tomorrow"
 msgstr "明天"
+
+#: apps/web/src/pages/settings/ExportBotsDialog.tsx
+msgid "Too large to export: {tooLarge}."
+msgstr "過大，無法匯出：{tooLarge}。"
 
 #: apps/mobile/lib/api/user-error.ts
 msgid "Too many attempts. Try again in a few minutes."
@@ -13145,7 +13111,9 @@ msgstr "工具參數必須是 JSON"
 msgid "Tool name"
 msgstr "工具名稱"
 
+#: apps/mobile/app/(settings)/mcp-server.tsx
 #: apps/mobile/components/integrations/tool-permissions.tsx
+#: apps/web/src/pages/integrations/McpServersOverlay.tsx
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 msgid "Tool permissions"
 msgstr "工具權限"
@@ -13178,12 +13146,13 @@ msgstr "轉錄中…"
 #: apps/mobile/app/meeting-transcript.tsx
 #: apps/mobile/components/calls/CallCard.tsx
 #: apps/web/src/components/call/CallCard.tsx
+#: apps/web/src/components/phone-calls/PhoneCallCard.tsx
 #: apps/web/src/pages/shell/meetings/meetings-dialog.tsx
 msgid "Transcript"
 msgstr "文字紀錄"
 
 #. js-lingui-explicit-id
-#: packages/i18n/src/meeting.ts
+#: packages/i18n/src/meeting-status.ts
 msgid "Transcript ready"
 msgstr "文字紀錄已就緒"
 
@@ -13228,20 +13197,6 @@ msgstr "傳輸方式"
 msgid "Treat like a person"
 msgstr "視為真人"
 
-#: apps/web/src/pages/settings/BillingSettingsPanel.tsx
-msgid "Trial"
-msgstr "試用"
-
-#. js-lingui-explicit-id
-#: packages/i18n/src/billing.ts
-msgid "Nlt+k3"
-msgstr "試用將於 {day} 結束"
-
-#: apps/mobile/app/(settings)/billing.tsx
-#: apps/web/src/components/billing/ModelCredits.tsx
-msgid "Trials get fewer hours to prevent abuse."
-msgstr "為防止濫用，試用期的時數較少。"
-
 #: apps/web/src/components/ErrorNotice.tsx
 msgid "Troubleshoot"
 msgstr "疑難排解"
@@ -13255,24 +13210,20 @@ msgstr "受信任的網站"
 #: apps/mobile/app/computer.tsx
 #: apps/mobile/app/meeting-calendar.tsx
 #: apps/mobile/app/meetings.tsx
-#: apps/mobile/app/paywall.tsx
 #: apps/mobile/app/peer-chat.tsx
 #: apps/mobile/app/routines.tsx
 #: apps/mobile/app/search.tsx
+#: apps/mobile/components/cards/run-error-actions.tsx
 #: apps/mobile/components/inbox/inbox-error-state.tsx
-#: apps/mobile/components/models/compatible-endpoint-form.tsx
 #: apps/mobile/components/routines/routine-run-history.tsx
 #: apps/mobile/components/thread/failed-send-bubble.tsx
-#: apps/mobile/components/thread/thread-error-notice.tsx
 #: apps/mobile/components/ui/app-error-boundary.tsx
 #: apps/mobile/lib/pages/page-load-failure.tsx
 #: apps/web/src/components/credential-providers/ProviderLogins.tsx
 #: apps/web/src/components/pages/PageNotice.tsx
 #: apps/web/src/components/pages/PageReviewHost.tsx
 #: apps/web/src/components/pages/PagesList.tsx
-#: apps/web/src/pages/model-settings/compatible-model-fields.tsx
 #: apps/web/src/pages/onboarding/first-bot.tsx
-#: apps/web/src/pages/onboarding/model-step.tsx
 #: apps/web/src/pages/routines/RoutineRunHistory.tsx
 #: apps/web/src/pages/SharedPage.tsx
 #: apps/web/src/pages/shell/composer/composer-error.tsx
@@ -13299,6 +13250,7 @@ msgstr "重試"
 #: apps/mobile/app/search.tsx
 #: apps/mobile/app/space-members.tsx
 #: apps/mobile/components/bots/bot-profile-menu.tsx
+#: apps/mobile/components/inbox/account-switching.ts
 #: apps/mobile/components/inbox/organization-menu.tsx
 #: apps/mobile/components/media/attachment-file.tsx
 #: apps/mobile/components/media/audio-attachment.tsx
@@ -13306,10 +13258,13 @@ msgstr "重試"
 #: apps/mobile/components/media/video-attachment.tsx
 #: apps/mobile/components/thread/message-bubble.tsx
 #: apps/mobile/components/thread/thread-header.tsx
+#: apps/mobile/components/thread/thread-pins.ts
+#: apps/mobile/components/thread/thread-screen.tsx
 #: apps/mobile/lib/bots/bot-lifecycle.ts
 #: apps/mobile/lib/composer/composer-dictation.ts
 #: apps/mobile/lib/inbox/use-inbox-chat-actions.ts
 #: apps/mobile/lib/settings/approval-settings.ts
+#: apps/mobile/lib/thread/chat-export.ts
 #: apps/mobile/lib/thread/send/thread-send.ts
 #: apps/mobile/lib/thread/thread-read.ts
 #: apps/mobile/lib/thread/thread-voice.ts
@@ -13406,6 +13361,11 @@ msgstr "取消靜音"
 msgid "Unpin"
 msgstr "取消置頂"
 
+#: apps/mobile/components/thread/message-row.tsx
+#: apps/web/src/pages/shell/chat/message-hover-actions.tsx
+msgid "Unpin message"
+msgstr "取消置頂訊息"
+
 #: apps/mobile/components/inbox/inbox-rows.tsx
 msgid "unread"
 msgstr "未讀"
@@ -13455,10 +13415,6 @@ msgstr "向上"
 msgid "Up to {limit} sites."
 msgstr "最多 {limit} 個網站。"
 
-#: packages/i18n/src/computer-usage.ts
-msgid "Up to {vcpus} vCPU and {memoryGb} GB, {hours} Standard computer hours a month"
-msgstr "最高 {vcpus} vCPU 和 {memoryGb} GB，每月 {hours} 小時標準電腦時數"
-
 #: apps/web/src/components/DesktopUpdates.tsx
 msgid "Up to date"
 msgstr "已是最新"
@@ -13470,7 +13426,6 @@ msgstr "即將舉行的會議"
 
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/mobile/lib/api/client-update.ts
-#: apps/web/src/components/billing/ModelCredits.tsx
 msgid "Update"
 msgstr "更新"
 
@@ -13479,11 +13434,11 @@ msgstr "更新"
 msgid "Update failed"
 msgstr "更新失敗"
 
-#: packages/i18n/src/activity.ts
+#: packages/i18n/src/activity-preview.ts
 msgid "Update from {name}"
 msgstr "來自 {name} 的更新"
 
-#: packages/i18n/src/activity.ts
+#: packages/i18n/src/activity-preview.ts
 msgid "Update from {name}: {text}"
 msgstr "來自 {name} 的更新：{text}"
 
@@ -13542,21 +13497,6 @@ msgstr "正在更新 {name} 的電腦"
 msgid "Updating Team Computer"
 msgstr "正在更新團隊電腦"
 
-#: apps/mobile/app/computer.tsx
-#: apps/mobile/components/computers/computer-size-row.tsx
-#: apps/mobile/lib/cards/run-error-presentation.ts
-#: apps/web/src/components/computers/CloudComputerSizes.tsx
-#: apps/web/src/pages/shell/composer/composer-error.tsx
-#: apps/web/src/pages/shell/computers/use-computer-controls.tsx
-#: apps/web/src/pages/shell/sidebar/shell-sidebar.tsx
-msgid "Upgrade"
-msgstr "升級"
-
-#: apps/mobile/app/(settings)/billing.tsx
-#: apps/web/src/components/billing/ModelCredits.tsx
-msgid "Upgrade now"
-msgstr "立即升級"
-
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
 msgid "Upload"
 msgstr "上傳"
@@ -13611,12 +13551,6 @@ msgstr "請使用 2 到 64 個字元"
 msgid "Use a custom server"
 msgstr "使用自訂伺服器"
 
-#: apps/mobile/components/models/compatible-endpoint-form.tsx
-#: apps/web/src/pages/model-settings/compatible-model-fields.tsx
-#: apps/web/src/pages/onboarding/model-step.tsx
-msgid "Use a found model"
-msgstr "使用找到的模型"
-
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
 msgid "Use account settings"
 msgstr "使用帳號設定"
@@ -13668,22 +13602,17 @@ msgstr "使用主要模型"
 msgid "Use my computer"
 msgstr "使用我的電腦"
 
-#: apps/web/src/components/billing/ModelCredits.tsx
-msgid "Use my subscription or API key"
-msgstr "使用我的訂閱或 API 金鑰"
-
 #: apps/web/src/components/teach/TeachRecordingChrome.tsx
 msgid "Use Protected input for passwords."
 msgstr "輸入密碼時，請使用受保護的輸入。"
 
-#: apps/mobile/app/(settings)/billing.tsx
-#: apps/web/src/components/billing/ModelCredits.tsx
-msgid "Use Rakazo credits"
-msgstr "使用 Rakazo 額度"
-
 #: apps/mobile/components/settings/space-bots-model.tsx
 msgid "Use space default"
 msgstr "使用空間預設模型"
+
+#: apps/web/src/lib/routines/routine-draft.ts
+msgid "Use up to {ROUTINE_EVENT_CONTAINS_MAX} words or phrases of at most {ROUTINE_EVENT_PHRASE_MAX_LENGTH} characters each."
+msgstr "最多使用 {ROUTINE_EVENT_CONTAINS_MAX} 個字詞或片語，每個不超過 {ROUTINE_EVENT_PHRASE_MAX_LENGTH} 個字元。"
 
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
 msgid "Use up to 512 letters, digits, _ or -."
@@ -13707,6 +13636,10 @@ msgstr "{0}使用過"
 msgid "Used {when} by {bot}"
 msgstr "{bot} {when}使用過"
 
+#: packages/i18n/src/routine-event-messages.ts
+msgid "user"
+msgstr "使用者"
+
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
 msgid "User peer"
 msgstr "使用者對端"
@@ -13725,13 +13658,11 @@ msgstr "使用者名稱"
 msgid "Username field label"
 msgstr "使用者名稱欄位標籤"
 
-#: apps/mobile/lib/cards/import-setup.ts
-#: apps/web/src/pages/shell/bots/import-status.ts
+#: packages/i18n/src/import-need.ts
 msgid "Uses files that are not imported"
 msgstr "使用未匯入的檔案"
 
-#: apps/mobile/lib/cards/import-setup.ts
-#: apps/web/src/pages/shell/bots/import-status.ts
+#: packages/i18n/src/import-need.ts
 msgid "Uses paths on your computer"
 msgstr "使用你電腦上的路徑"
 
@@ -13742,14 +13673,6 @@ msgstr "使用此伺服器自己的 {hostCredentialSource} 憑證存取 {selecte
 #: apps/mobile/app/(settings)/model-connection.tsx
 msgid "Uses this server's own {source} credentials to access {provider}."
 msgstr "使用此伺服器自己的 {source} 憑證存取 {provider}。"
-
-#: apps/web/src/components/billing/ModelCredits.tsx
-msgid "Using your API key"
-msgstr "使用你的 API 金鑰"
-
-#: apps/web/src/components/billing/ModelCredits.tsx
-msgid "Using your API key. Free plan ends {freeUntil}."
-msgstr "正在使用你的 API 金鑰。免費方案將於 {freeUntil} 結束。"
 
 #: apps/mobile/components/vault/login-fields-editor.tsx
 #: apps/mobile/components/vault/vault-item-editor.tsx
@@ -13871,7 +13794,7 @@ msgid "Voice request timed out."
 msgstr "語音請求逾時。"
 
 #. js-lingui-explicit-id
-#: packages/i18n/src/meeting.ts
+#: packages/i18n/src/meeting-status.ts
 msgid "Waiting for admission"
 msgstr "等待獲准進入"
 
@@ -13915,15 +13838,6 @@ msgstr "喚醒"
 msgid "Wallet"
 msgstr "錢包"
 
-#: apps/web/src/components/billing/CreditChoice.tsx
-msgid "Web, desktop and mobile"
-msgstr "網頁、桌面與手機"
-
-#: apps/mobile/app/paywall.tsx
-#: apps/web/src/pages/auth/Paywall.tsx
-msgid "Web, desktop and mobile apps"
-msgstr "網頁、桌面與手機應用程式"
-
 #: apps/mobile/app/routine.tsx
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
@@ -13937,10 +13851,6 @@ msgstr "網站"
 #: packages/i18n/src/cron.ts
 msgid "Wednesday"
 msgstr "週三"
-
-#: packages/i18n/src/billing.ts
-msgid "week"
-msgstr "週"
 
 #: apps/mobile/components/routines/routine-schedule-editor.tsx
 #: apps/web/src/lib/routines/cron.ts
@@ -14149,11 +14059,6 @@ msgstr "處理中…"
 msgid "Works with"
 msgstr "搭配使用的應用程式"
 
-#: apps/mobile/app/paywall.tsx
-#: apps/web/src/components/billing/CreditChoice.tsx
-msgid "Works with your ChatGPT or Claude plan."
-msgstr "可使用你的 ChatGPT 或 Claude 方案。"
-
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
 msgid "Workspace"
 msgstr "工作空間"
@@ -14170,19 +14075,6 @@ msgstr "撰寫留言"
 #: apps/mobile/app/routine.tsx
 msgid "Write what this routine should do."
 msgstr "寫下此例行任務要做的事。"
-
-#: packages/i18n/src/billing.ts
-msgid "year"
-msgstr "年"
-
-#: apps/mobile/app/(settings)/billing.tsx
-#: apps/web/src/components/billing/PlanControls.tsx
-msgid "Yearly"
-msgstr "按年"
-
-#: apps/mobile/app/paywall.tsx
-msgid "Yearly −{percent}%"
-msgstr "按年 −{percent}%"
 
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
 msgid "Yes"
@@ -14205,6 +14097,7 @@ msgstr "昨天"
 #: apps/web/src/pages/shell/chat/message-view.tsx
 #: apps/web/src/pages/shell/composer/chat-composer-area.tsx
 #: apps/web/src/pages/shell/sidebar/shell-sidebar.tsx
+#: packages/i18n/src/phone-call.ts
 msgid "You"
 msgstr "你"
 
@@ -14217,23 +14110,30 @@ msgstr "如果沒有自動重新導向，可以關閉此分頁。"
 msgid "You can close this window."
 msgstr "可以關閉此視窗。"
 
+#: apps/web/src/pages/shell/sidebar/shell-sidebar.tsx
+msgid "You can stay signed in to up to {MAX_SIGNED_IN_ACCOUNTS} accounts. Adding another signs out of the one you used longest ago."
+msgstr "你最多可同時登入 {MAX_SIGNED_IN_ACCOUNTS} 個帳號。新增其他帳號時，會登出最久未使用的帳號。"
+
 #: apps/web/src/components/call/VoiceChatCard.tsx
 msgid "You declined"
 msgstr "你已拒絕"
 
-#: apps/mobile/app/invite.tsx
-#: apps/web/src/components/spaces/InviteDialog.tsx
-msgid "You get a free month when they start their trial with a new card."
-msgstr "對方用新卡開始試用後，你將獲得一個月免費。"
-
-#: apps/mobile/app/paywall.tsx
-msgid "You're all set"
-msgstr "一切就緒"
+#: packages/i18n/src/phone-call.ts
+msgid "You ended the call"
+msgstr "你結束了通話"
 
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/mobile/app/(settings)/profile.tsx
 msgid "Your account"
 msgstr "你的帳號"
+
+#: apps/web/src/pages/auth/Auth.tsx
+msgid "Your account was created."
+msgstr "你的帳號已建立。"
+
+#: apps/web/src/components/messages/AskCard.tsx
+msgid "Your answer"
+msgstr "你的回答"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-error.ts
@@ -14253,24 +14153,6 @@ msgstr "你的機器人"
 #: apps/web/src/pages/shell/meetings/meeting-calendar.tsx
 msgid "Your bot will be removed from upcoming meetings on this calendar."
 msgstr "你的機器人將退出此日曆中即將舉行的會議。"
-
-#: apps/web/src/components/billing/ModelCredits.tsx
-msgid "Your card is charged {annualPrice} today, less the unused part of this month."
-msgstr "今天將從你的卡中扣款 {annualPrice}，並抵扣本月未使用的部分。"
-
-#: apps/mobile/app/(settings)/billing.tsx
-msgid "Your card is charged {price} today, less the unused part of this month."
-msgstr "今天將從你的卡中扣款 {price}，並抵扣本月未使用的部分。"
-
-#: apps/mobile/app/(settings)/billing.tsx
-#: apps/web/src/components/billing/ModelCredits.tsx
-msgid "Your card is charged the prorated difference today."
-msgstr "今天將從你的卡片扣除按比例計算的差額。"
-
-#: apps/mobile/app/(settings)/billing.tsx
-#: apps/web/src/components/billing/ModelCredits.tsx
-msgid "Your card was not charged"
-msgstr "你的卡片未被扣款"
 
 #: apps/mobile/app/page-review.tsx
 #: apps/mobile/app/page.tsx
@@ -14303,10 +14185,6 @@ msgstr "你的裝置"
 msgid "Your email address"
 msgstr "你的電子信箱"
 
-#: apps/mobile/app/paywall.tsx
-msgid "Your free trial has started"
-msgstr "你的免費試用已開始"
-
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-error.ts
 msgid "Your model provider"
@@ -14329,31 +14207,6 @@ msgstr "你的 OpenRouter"
 #: apps/web/src/components/spaces/SharedSpaceRules.tsx
 msgid "Your other spaces stay private"
 msgstr "你的其他空間仍保持私人"
-
-#: apps/web/src/components/billing/CreditChoice.tsx
-msgid "Your own AI"
-msgstr "你自己的 AI"
-
-#: apps/web/src/components/billing/ModelCredits.tsx
-msgid "Your plan becomes {annualPrice} / year when your trial ends."
-msgstr "試用結束後，你的方案將變為每年 {annualPrice}。"
-
-#: apps/mobile/app/(settings)/billing.tsx
-msgid "Your plan becomes {price} / year when your trial ends."
-msgstr "試用結束後，你的方案將變為每年 {price}。"
-
-#: apps/mobile/app/(settings)/billing.tsx
-msgid "Your plan becomes {price} when your trial ends."
-msgstr "試用結束後，你的方案將變為 {price}。"
-
-#: apps/web/src/components/billing/ModelCredits.tsx
-msgid "Your plan becomes {tierTargetLabel} when your trial ends."
-msgstr "試用結束後，你的方案將變為 {tierTargetLabel}。"
-
-#: apps/mobile/components/computers/computer-size-row.tsx
-#: apps/web/src/components/computers/CloudComputerSizes.tsx
-msgid "Your plan does not include this size."
-msgstr "你的方案不包含此規格。"
 
 #: apps/mobile/components/vault/credential-provider-sheets.tsx
 #: apps/web/src/components/credential-providers/CredentialProvidersSection.tsx
@@ -14379,26 +14232,9 @@ msgstr "你的登入工作階段已過期"
 msgid "Your skills"
 msgstr "你的技能"
 
-#: apps/mobile/app/(settings)/billing.tsx
-#: apps/mobile/app/paywall.tsx
-#: apps/web/src/components/billing/ModelCredits.tsx
-msgid "Your subscription or API key"
-msgstr "你的訂閱或 API 金鑰"
-
-#: apps/mobile/app/(settings)/billing.tsx
-#: apps/web/src/components/billing/ModelCredits.tsx
-msgid "Your trial ends and your card is charged {price} today."
-msgstr "試用將結束，今天將從你的卡片扣款 {price}。"
-
-#: apps/mobile/app/(settings)/billing.tsx
-#: apps/web/src/components/billing/ModelCredits.tsx
-msgid "Your trial ends and your card is charged today."
-msgstr "試用將結束，今天將從你的卡片扣款。"
-
-#: apps/mobile/lib/cards/run-error-presentation.ts
-#: apps/web/src/pages/shell/composer/composer-error.tsx
-msgid "Your trial's computer hours are used up."
-msgstr "試用期的電腦時數已用完。"
+#: apps/mobile/app/sign-in.tsx
+msgid "Your team of AI bots"
+msgstr "你的 AI 機器人團隊"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/vault.ts

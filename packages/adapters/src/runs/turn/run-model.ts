@@ -257,10 +257,12 @@ async function resolveModelKeyMaterial(
   registerSecrets?: (values: string[]) => void,
   {
     requireStoredSecret = false,
+    fixedPersonalConnection = false,
     adminSettings,
   }: {
     requireStoredSecret?: boolean;
     connectionId?: string;
+    fixedPersonalConnection?: boolean;
     /** The same settings snapshot used to choose the deployment fallback. */
     adminSettings?: SavedDeploymentModel | null;
   } = {},
@@ -297,6 +299,8 @@ async function resolveModelKeyMaterial(
       where: { id: credential.secretId, userId, spaceId: null },
     });
     if (!row) {
+      if (fixedPersonalConnection)
+        throw new ModelConnectionGoneError("Connect that model provider again.");
       if (requireStoredSecret)
         throw new ModelConnectionGoneError("Backup model credential is no longer available");
       if (credential.provider === OPENAI_COMPATIBLE_PROVIDER_ID) {
@@ -498,7 +502,12 @@ export async function resolveRunModel(
   const override = scope.botId
     ? await deps.prisma.bot.findFirst({
         where: { id: scope.botId, spaceId: scope.spaceId },
-        select: { modelProvider: true, modelId: true, thinkingLevel: true },
+        select: {
+          modelProvider: true,
+          modelId: true,
+          modelCredentialId: true,
+          thinkingLevel: true,
+        },
       })
     : null;
   const hasOverride = Boolean(override?.modelProvider && override.modelId);
@@ -510,6 +519,7 @@ export async function resolveRunModel(
           scope,
           override!.modelProvider!,
           override!.modelId,
+          { preferredCredentialId: override!.modelCredentialId },
         )
       : Promise.resolve(null),
     resolveMemberMainModel(deps, scope),
@@ -546,6 +556,7 @@ export async function resolveRunModel(
     {
       adminSettings: settings,
       connectionId: selected.connectionId,
+      fixedPersonalConnection: selected.fixedPersonalConnection,
       requireStoredSecret: Boolean(selected.connectionId),
     },
   );

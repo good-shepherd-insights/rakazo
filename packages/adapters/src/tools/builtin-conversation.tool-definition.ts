@@ -7,6 +7,7 @@ import {
   MEMORY_INDEX_PATH,
   PAGE_ICON_COLORS,
   PAGE_LIST_MAX_LIMIT,
+  ProductsInputSchema,
   SecretAskPurpose,
   SecretHttpRequest,
 } from "@rakazo/contracts";
@@ -154,7 +155,7 @@ export const conversationTools: ConnectorTool[] = [
     name: "message_user",
     // Read lazily: the cap comes from process.env, which may be filled after import.
     get description() {
-      return `Post a short progress update to the user in this chat immediately. Does not end your turn. Use sparingly during long work for high-signal beats (what you are checking, then a result). Do not dump tool logs, thinking, or a play-by-play of every call. HARD LIMIT: cut off silently at ${messageUserMaxLength()} characters, so never put your final answer, a report, or any long-form content here \u2014 it will arrive mangled and the user will never see the rest. Always write your complete final answer in your normal reply, not here.`;
+      return `Send a short message to the user in this chat now. Does not end your turn. Never send tool logs, thinking, or a play-by-play of your calls. HARD LIMIT: cut off silently at ${messageUserMaxLength()} characters, so never put a report or any long-form content here \u2014 it will arrive mangled and the user will never see the rest.`;
     },
     get inputSchema() {
       return {
@@ -163,8 +164,7 @@ export const conversationTools: ConnectorTool[] = [
           message: {
             type: "string",
             maxLength: messageUserMaxLength(),
-            description:
-              "Short user-visible update, not the final answer \u2014 longer text is silently truncated.",
+            description: "Short message the user sees \u2014 longer text is silently truncated.",
           },
         },
         required: ["message"],
@@ -246,6 +246,12 @@ export const conversationTools: ConnectorTool[] = [
         },
       },
     },
+  },
+  {
+    name: "show_products",
+    description:
+      "Show product cards when the answer is a set of products to compare or buy. Use real product photos (images, best first) and links (href) from what you found. Each product needs at least one photo. Never invent prices. The cards show only these details, so say why you picked each one in your reply.",
+    inputSchema: z.toJSONSchema(ProductsInputSchema, { io: "input" }),
   },
   {
     name: "save_page",

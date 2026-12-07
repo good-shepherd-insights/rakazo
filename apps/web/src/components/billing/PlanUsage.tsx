@@ -5,6 +5,7 @@ import { formatTimeUntil } from "@rakazo/core";
 import { Progress } from "@rakazo/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import { useSpaceQueries } from "../../lib/query/query";
+import { SettingsGroup } from "../settings/SettingsRows";
 
 /** Shared by the account menu and Settings > Usage; the server caches provider reads. */
 export function usePlanUsage() {
@@ -76,8 +77,8 @@ export function PlanUsage() {
   const { plans } = usePlanUsage();
   if (!plans.length) return null;
   return (
-    <div className="mb-3 rounded-xl border border-border">
+    <SettingsGroup className="mb-3">
       <PlanUsageRows />
-    </div>
+    </SettingsGroup>
   );
 }

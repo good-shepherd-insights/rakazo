@@ -1,4 +1,6 @@
+import type { ScopedBatchAction } from "@rakazo/contracts";
 import { CATALOG_APPROVAL_TOOL } from "@rakazo/contracts";
+import type { ApprovalEffectStatus } from "@rakazo/core";
 import {
   isToolEffectIdempotencyKey,
   legacyScopedToolEffectIdempotencyKey,
@@ -26,7 +28,12 @@ import { runLeaseFor } from "../assembly/run-messages.js";
 import type { ExecutorDeps } from "../executor/executor-deps.js";
 
 /** Effects that got past the approval gate: approved, allowed by a rule or review, or run. */
-export const PASSED_EFFECT_STATUSES = ["approved", "executing", "uncertain", "completed"];
+export const PASSED_EFFECT_STATUSES: ApprovalEffectStatus[] = [
+  "approved",
+  "executing",
+  "uncertain",
+  "completed",
+];
 
 export const APPROVED_EFFECT_REPLAY_ORDER = [{ createdAt: "asc" as const }, { id: "asc" as const }];
 
@@ -135,7 +142,7 @@ export async function recordEffect(
   request: unknown,
   legacyIdempotencyKey?: string,
   consumedIds?: Set<string>,
-  batchActions?: string[],
+  batchActions?: (string | ScopedBatchAction)[],
 ) {
   if (kind === RUN_TURN_CHECKPOINT_KIND) throw new Error("Unsupported tool effect kind");
   const existing = await deps.prisma.externalEffect.findUnique({
@@ -298,7 +305,7 @@ function underRunLease<T>(
 }
 
 export async function completeEffect(
-  deps: ExecutorDeps,
+  store: Pick<Prisma.TransactionClient, "externalEffect">,
   effectId: string,
   expectedStatus: "intended" | "executing",
   result: unknown,
@@ -310,7 +317,7 @@ export async function completeEffect(
     "details" in result
       ? (result as { details: unknown }).details
       : result;
-  return completeExternalEffect(deps.prisma, effectId, expectedStatus, storedResult as never);
+  return completeExternalEffect(store, effectId, expectedStatus, storedResult);
 }
 
 export function uncertainEffectError(toolName: string): Error {

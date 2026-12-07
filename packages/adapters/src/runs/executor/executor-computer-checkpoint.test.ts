@@ -1,7 +1,6 @@
 import type { AgentRunModel } from "@rakazo/adapter-kit";
 import { beforeEach, expect, it, vi } from "vitest";
 import type * as AutoReviewModule from "../../approvals/auto-review.js";
-import type * as ComputerLifecycleModule from "../../computers/computer-lifecycle.js";
 import { PINNED_COMPUTER_MODEL_LOST_RUN_ERROR } from "../../computers/computer-model-settings.js";
 import type * as ModelRolesModule from "../../models/model-roles.js";
 import type * as ModelSelectionModule from "../../models/model-selection.js";
@@ -15,6 +14,7 @@ import {
 } from "../turn/run-model.js";
 import { buildTurnCheckpoint } from "../turn/turn-checkpoint.js";
 import { createRunExecutor } from "./executor.js";
+import { executorDeps, fakeRuntime } from "./executor.test-support.js";
 
 vi.mock("../../models/model-selection.js", async (importOriginal) => ({
   ...(await importOriginal<typeof ModelSelectionModule>()),
@@ -75,17 +75,12 @@ vi.mock("../turn/run-model.js", async (importOriginal) => ({
   ),
 }));
 
-vi.mock("../../computers/computer-lifecycle.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof ComputerLifecycleModule>()),
-  acquireComputerExecutionLease: async () => null,
-  waitForRunComputerLease: async () => null,
-  holdComputerExecutionLeaseForTakeover: async () => true,
-  acquireDedicatedScreenLeaseFence: async (
-    _prisma: unknown,
-    input: { computerId: string; botId: string; runId: string },
-  ) => ({ ...input, fence: 7 }),
-  provisionComputer: async () => ({ id: "computer-1", kind: "desktop" }),
-}));
+vi.mock("../../computers/computer-lifecycle.js", async (importOriginal) =>
+  (await import("./executor.test-support.js")).fakeComputerLifecycle(importOriginal, {
+    fenced: ["screen"],
+    holdComputerExecutionLeaseForTakeover: async () => true,
+  }),
+);
 
 /** The runtime the run resumes on, which a paused turn that cannot resume never reaches. */
 const runtime = await createAgentRuntime("mastra");
@@ -210,7 +205,7 @@ function fixture(runId = "run-1") {
       },
     ),
   };
-  const choice = { modelId: "main-a" };
+  const choice: { modelId: string; credentialId?: string } = { modelId: "main-a" };
   const prisma = {
     $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(prisma)),
     space: { findUnique: vi.fn(async () => null), findFirst: vi.fn(async () => null) },
@@ -219,6 +214,9 @@ function fixture(runId = "run-1") {
     spaceMember: { findUnique: async () => ({ id: "member-1" }) },
     usageRecord: {
       createMany: vi.fn(async (_input: { data: Array<{ model: string }> }) => ({ count: 1 })),
+    },
+    aiDataDecline: {
+      findMany: vi.fn<() => Promise<{ recipientKey: string }[]>>().mockResolvedValue([]),
     },
     user: { findUnique: vi.fn(async () => null) },
     run: {
@@ -238,6 +236,7 @@ function fixture(runId = "run-1") {
         description: "Test assistant",
         modelProvider: "openrouter",
         modelId: choice.modelId,
+        modelCredentialId: choice.credentialId,
         computerId: "computer-1",
         computer: { id: "computer-1", scope: "dedicated" },
       })),
@@ -327,41 +326,39 @@ function fixture(runId = "run-1") {
   const browserAct = vi.fn(async () => ({ ok: true }));
   const browserPage = { available: true };
   const shutdown = new AbortController();
-  const executor = createRunExecutor({
-    shutdownSignal: shutdown.signal,
-    deploymentModelKey: "fixture-model-key",
-    prisma: {
-      ...prisma,
-      $transaction: async (work: (tx: typeof prisma) => Promise<unknown>) => work(prisma),
-    },
-    artifacts: { put: artifactPut, get: vi.fn() },
-    runtime: { describe: () => ({ capabilities: { scripted: false } }), run: runtimeRun },
-    connector: {
-      discoverTools: async () => [],
-      resolveCall: async () => undefined,
-      execute: async function* () {},
-    },
-    sandbox: {
-      describe: () => ({ capabilities: { graphical: true } }),
-      releaseScreen: vi.fn(async () => undefined),
-    },
-    browser: {
-      describe: () => ({ capabilities: { page: browserPage.available } }),
-      act: browserAct,
-    },
-    memory: { read: async () => ({ documents: [] }) },
-    memoryProviders: { resolve: async () => null },
-    events: {
-      claimSteering: vi.fn(async () => []),
-      append: vi.fn(async () => undefined),
-      notify: vi.fn(async () => undefined),
-      pauseRunForInput,
-      pauseRunForTakeover,
-      finalizeRun,
-    },
-    jobs: { enqueue: vi.fn(async () => undefined) },
-    secrets: [],
-  } as unknown as Parameters<typeof createRunExecutor>[0]);
+  const executor = createRunExecutor(
+    executorDeps({
+      shutdownSignal: shutdown.signal,
+      deploymentModelKey: "fixture-model-key",
+      prisma: {
+        ...prisma,
+        $transaction: async (work: (tx: typeof prisma) => Promise<unknown>) => work(prisma),
+      },
+      artifacts: { put: artifactPut, get: vi.fn() },
+      runtime: fakeRuntime(runtimeRun),
+      connector: {
+        discoverTools: async () => [],
+        resolveCall: async () => undefined,
+        execute: async function* () {},
+      },
+      sandbox: {
+        describe: () => ({ capabilities: { graphical: true } }),
+        releaseScreen: vi.fn(async () => undefined),
+      },
+      browser: {
+        describe: () => ({ capabilities: { page: browserPage.available } }),
+        act: browserAct,
+      },
+      events: {
+        claimSteering: vi.fn(async () => []),
+        append: vi.fn(async () => undefined),
+        notify: vi.fn(async () => undefined),
+        pauseRunForInput,
+        pauseRunForTakeover,
+        finalizeRun,
+      },
+    }),
+  );
 
   return {
     effects,

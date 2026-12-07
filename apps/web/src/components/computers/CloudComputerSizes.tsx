@@ -12,6 +12,7 @@ import { Button, OptionSelect } from "@rakazo/ui-web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useSave, useSpaceQueries } from "../../lib/query/query";
+import { Notice } from "../Notice";
 import { SettingsRow } from "../settings/SettingsRows";
 
 export function useCloudComputers(scope: SettingsScope = "account") {
@@ -26,23 +27,20 @@ export function CloudComputerSizes() {
   const { data, error, isFetching, refetch } = useCloudComputers();
   if (!data && error) {
     return (
-      <SettingsRow
-        label={
-          <p className="text-destructive" role="alert">
-            <Trans>Could not load</Trans>
-          </p>
-        }
-        control={
+      <div data-slot="settings-row" className="px-4 py-3">
+        <Notice tone="error">
+          <Trans>Could not load</Trans>
           <Button
             variant="secondary"
-            size="sm"
+            size="xs"
+            className="ms-2"
             disabled={isFetching}
             onClick={() => void refetch()}
           >
             <Trans>Retry</Trans>
           </Button>
-        }
-      />
+        </Notice>
+      </div>
     );
   }
   if (!data) return null;
@@ -76,6 +74,7 @@ export function ComputerSizeRow({
       return saved;
     },
     onSaved: () => setChanged(true),
+    failed: t`Could not change computer size`,
   });
   // A pending return to "Same as yours" saves null, which shows as that choice right away.
   const shown = change.pending ? (change.input ?? null) : setting.size;
@@ -89,7 +88,7 @@ export function ComputerSizeRow({
       control={
         setting.canManage ? (
           <OptionSelect
-            className="w-56"
+            className="w-56 max-w-full"
             aria-label={label}
             data-testid={`computer-size-${scope}`}
             value={shown ?? SAME_AS_ACCOUNT_SIZE}
@@ -115,11 +114,6 @@ export function ComputerSizeRow({
       {changed ? (
         <p className="mt-2 text-body-sm text-muted-foreground" role="status">
           <Trans>Applies on next start.</Trans>
-        </p>
-      ) : null}
-      {change.error ? (
-        <p className="mt-2 text-body-sm text-destructive" role="alert">
-          <Trans>Could not change computer size</Trans>
         </p>
       ) : null}
     </SettingsRow>

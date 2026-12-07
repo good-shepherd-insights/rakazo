@@ -71,5 +71,12 @@
     "packages/adapters/src/providers/memory/supermemory/supermemory-memory-provider.test.ts -> ../serenity/serenity-memory-provider.js",
     "packages/adapters/src/providers/voice/openai-compatible/openai-compatible-voice.ts -> ../openai/openai-voice.js",
     "packages/adapters/src/providers/web/keyless-http/keyless-http-web.test.ts -> ../fake/fake-web.js"
+  ],
+  "lazy": [
+    "packages/adapters/src/models/catalog/model-catalog.ts -> @mastra/code-sdk/auth/storage",
+    "packages/adapters/src/models/sign-in/codex-account-models.ts -> @mastra/code-sdk/providers/openai-codex",
+    "packages/adapters/src/providers/model/model-providers.ts -> @mastra/code-sdk/auth/providers/github-copilot",
+    "packages/adapters/src/providers/model/model-providers.ts -> @mastra/code-sdk/auth/storage",
+    "packages/adapters/src/providers/model/openai-codex/codex-claims.ts -> @mastra/code-sdk/auth/providers/openai-codex"
   ]
 }

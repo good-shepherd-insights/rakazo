@@ -7,6 +7,7 @@ import type {
   AgentRuntimeCapabilities,
   AgentRuntimeEvent,
   ArtifactPut,
+  ArtifactStreamPut,
   AutoReviewCapabilities,
   AutoReviewRequest,
   AutoReviewResult,
@@ -58,6 +59,8 @@ import type {
   PageBrowserResult,
   PortableFile,
   ProcessEvent,
+  RealtimeVoiceSession,
+  RealtimeVoiceSessionRequest,
   SandboxCapabilities,
   ScreenRequest,
   ScreenSession,
@@ -447,11 +450,6 @@ export interface AgentRuntime {
   abort(runId: string): Promise<void>;
 }
 
-export interface ModelProvider {
-  describe(): AdapterDescriptor<{ catalog: boolean; byok: boolean }>;
-  listModels(): Promise<Array<{ provider: string; id: string; label: string }>>;
-}
-
 /** An open database transaction a job can be written in, so the job exists only if it commits. */
 export interface JobTransaction {
   $executeRawUnsafe(query: string, ...values: unknown[]): PromiseLike<unknown>;
@@ -595,7 +593,16 @@ export interface KeyProvider {
 export interface ArtifactStore {
   describe(): AdapterDescriptor<{ stream: boolean }>;
   put(artifact: ArtifactPut, context: AdapterContext): Promise<{ id: string; hash: string }>;
+  /** Store bytes from an async stream without buffering the full artifact in memory. */
+  putStream(
+    artifact: ArtifactStreamPut,
+    context: AdapterContext,
+  ): Promise<{ id: string; hash: string }>;
   get(id: string, context: AdapterContext): Promise<Uint8Array>;
+  /** Stream decrypted plaintext bytes without buffering the full artifact in memory. */
+  getStream(id: string, context: AdapterContext): AsyncIterable<Uint8Array>;
+  /** Read the complete original within the plaintext byte limit, or reject. */
+  getBounded?(id: string, context: AdapterContext, maxBytes: number): Promise<Uint8Array>;
   remove(id: string, context: AdapterContext): Promise<void>;
 }
 
@@ -647,11 +654,6 @@ export interface TransactionalEmailProvider {
   drain?(): Promise<void>;
 }
 
-export interface ExecutionRunner {
-  describe(): AdapterDescriptor<{ cloud: boolean; selfHosted: boolean; desktop: boolean }>;
-  dispatch(runId: string, target: "cloud" | "self-hosted" | "desktop"): Promise<void>;
-}
-
 export interface VoiceProvider {
   describe(): AdapterDescriptor<VoiceCapabilities>;
   verify(apiKey: string, context: AdapterContext): Promise<VoiceVerifyResult>;
@@ -671,6 +673,11 @@ export interface VoiceProvider {
     request: VoiceTranscribeRequest,
     context: AdapterContext,
   ): Promise<{ text: string; usage?: VoiceUsage; providerRequestId?: string }>;
+  /** Opens a live speech-to-speech session, for providers whose capabilities set `realtime`. */
+  openRealtimeSession?(
+    request: RealtimeVoiceSessionRequest,
+    context: AdapterContext,
+  ): Promise<RealtimeVoiceSession>;
 }
 
 /**

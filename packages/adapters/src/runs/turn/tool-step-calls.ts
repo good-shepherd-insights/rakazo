@@ -4,9 +4,11 @@ import { storedImageMimeType } from "@rakazo/contracts";
 import { isForeignKeyViolation } from "@rakazo/db";
 import { bestEffort, getLogger } from "@rakazo/logging";
 import { PICTURE_READING_TOOLS } from "../../media/tool-result-image.js";
+import { READ_TOOL_RESULT } from "../../runtime/context/tool-result-recovery.tool-definition.js";
 import {
   keptArgument,
   keptToolResult,
+  readsMeetingTranscript,
   redactToolArgsForReview,
   replyResultMax,
   SECRET_TOOL,
@@ -24,6 +26,23 @@ export function keptToolArguments(args: unknown, secrets: string[]): ToolStepCal
   return JSON.stringify(
     keptArgument(redactToolArgsForReview(args as Record<string, unknown>, secrets), 0, secrets),
   );
+}
+
+/** Stands in for an image a call returned; replay says what the bot wrote after seeing it. */
+export const IMAGE_NOT_KEPT = "[image not kept]";
+
+/** Whether a call whose result may be kept returned an image. */
+function returnedImage(completion: AgentToolCompletion): boolean {
+  if (
+    completion.paused ||
+    SECRET_TOOL.test(completion.name) ||
+    readsMeetingTranscript(completion.name) ||
+    completion.name === READ_TOOL_RESULT ||
+    completion.error !== undefined
+  )
+    return false;
+  const content = (completion.result as { content?: unknown } | undefined)?.content;
+  return Array.isArray(content) && content.some((part) => part?.type === "image");
 }
 
 /**
@@ -79,9 +98,16 @@ export function keepToolStepResult(
   }
   // An error, an error result or a non-zero exit, as the step's outcome counts it.
   const failed = toolCompletionOutcome(completion) === "failed" ? ({ failed: true } as const) : {};
-  // Once the reply's budget is spent, later calls keep how they ended but not what they returned.
+  // Once the reply's budget is spent, later calls keep how they ended but not what they returned,
+  // except that one returned an image: without that, a later turn reads a picture the bot looked
+  // at as one that never came back.
   const max = replyResultMax(reply.keptResultChars);
-  const result = max === undefined ? undefined : keptToolResult(completion, secrets, max);
+  const result =
+    max !== undefined
+      ? keptToolResult(completion, secrets, max)
+      : returnedImage(completion)
+        ? IMAGE_NOT_KEPT
+        : undefined;
   if (result !== undefined) reply.keptResultChars += result.length;
   const image = screenshotOf(completion);
   if (image) reply.latestScreenshot = { executionId: completion.executionId, ...image };

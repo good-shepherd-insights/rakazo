@@ -321,7 +321,7 @@ describe("computer screen", () => {
     );
   }
 
-  it("offers Retry screen when the full-window page fails to load", async () => {
+  it("offers Reconnect when the full-window page fails to load", async () => {
     respond(botWorking);
     const view = await render();
     await act(async () => preview(view).click());
@@ -331,7 +331,7 @@ describe("computer screen", () => {
     act(() => screens.error?.());
     const window = view.querySelector("section");
     expect(window?.textContent).toContain("Could not load the desktop.");
-    expect(window?.textContent).toContain("Retry screen");
+    expect(window?.textContent).toContain("Reconnect");
   });
 
   it("keeps an unreachable screen's error while later reads rotate its token", async () => {
@@ -358,7 +358,7 @@ describe("computer screen", () => {
     expect(calls("computer/screenUrl").length).toBe(reads + 1);
     expect(screens.mounts).toBe(mounted);
     expect(view.textContent).toContain("Could not load the desktop.");
-    expect(view.textContent).toContain("Retry screen");
+    expect(view.textContent).toContain("Reconnect");
     vi.useRealTimers();
   });
 
@@ -374,7 +374,7 @@ describe("computer screen", () => {
     const view = await render();
     await act(async () => vi.advanceTimersByTimeAsync(15_000));
     expect(view.textContent).toContain("Could not connect to the computer screen");
-    expect(view.textContent).toContain("Retry screen");
+    expect(view.textContent).toContain("Reconnect");
     vi.useRealTimers();
   });
 
@@ -392,7 +392,7 @@ describe("computer screen", () => {
     await act(async () => vi.advanceTimersByTimeAsync(16_000));
     expect(view.querySelector("iframe")).not.toBeNull();
     expect(view.textContent).not.toContain("Could not connect to the computer screen");
-    expect(view.textContent).not.toContain("Retry screen");
+    expect(view.textContent).not.toContain("Reconnect");
     vi.useRealTimers();
   });
 
@@ -432,7 +432,7 @@ describe("computer screen", () => {
     await settle();
     await act(async () => vi.advanceTimersByTimeAsync(15_000));
     expect(view.textContent).not.toContain("Could not connect to the computer screen");
-    expect(view.textContent).not.toContain("Retry screen");
+    expect(view.textContent).not.toContain("Reconnect");
     vi.useRealTimers();
   });
 
@@ -451,7 +451,7 @@ describe("computer screen", () => {
     await act(async () => release?.click());
     await settle();
     expect(view.textContent).toContain("Could not continue");
-    expect(view.textContent).not.toContain("Retry screen");
+    expect(view.textContent).not.toContain("Reconnect");
   });
 
   it("shows a fixed reason for a failed report and retries a healthy screen", async () => {
@@ -468,7 +468,7 @@ describe("computer screen", () => {
     expect(view.textContent).toContain("Could not connect to the computer screen");
     const mounted = screens.mounts;
     const retry = Array.from(view.querySelectorAll("button")).find(
-      (button) => button.textContent === "Retry screen",
+      (button) => button.textContent === "Reconnect",
     );
     expect(retry).toBeDefined();
     await act(async () => retry?.click());
@@ -496,7 +496,7 @@ describe("computer screen", () => {
     // A pressed Retry starts the screen over: its next flash connection still reconnects
     // with the whole budget rather than showing the error at once.
     const retryAgain = Array.from(view.querySelectorAll("button")).find(
-      (button) => button.textContent === "Retry screen",
+      (button) => button.textContent === "Reconnect",
     );
     expect(retryAgain).toBeDefined();
     await act(async () => retryAgain?.click());

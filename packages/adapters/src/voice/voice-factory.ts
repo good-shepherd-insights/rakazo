@@ -80,3 +80,12 @@ export function voiceDeploymentConnectionSupported(
   definition.validateConnection?.(connection, options);
   return true;
 }
+
+/** A custom speech recipient, read from the credential about to be used. */
+export function voiceEndpoint(
+  provider: string,
+  credential: string,
+  operation: "synthesize" | "transcribe",
+): string | undefined {
+  return knownVoiceProvider(provider)?.endpoint?.(credential, operation);
+}

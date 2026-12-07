@@ -11,7 +11,7 @@ import {
   firstRequestFetch,
   runFingerprint,
 } from "./fingerprint.js";
-import { regradeTrial } from "./grading.js";
+import { judgeInputHash, regradeTrial } from "./grading.js";
 import type { EvalJudge } from "./judge.js";
 import type { JudgeSettings, RecordedJudge } from "./judge-identity.js";
 import type { TrialResult } from "./report.js";
@@ -156,6 +156,7 @@ function trial(n: number, overrides: Partial<TrialResult> = {}): TrialResult {
       { id: "semantic-outcome", pass: true },
     ],
     judgment: { pass: true, reason: "Says 90 days" },
+    judgedOn: judgeInputHash(scenario, evidence("90 days"))!,
     evidence: evidence("90 days"),
     costUsd: 0.01,
     ...overrides,
@@ -347,6 +348,29 @@ describe("run store", () => {
     });
     // A judge is asked about meaning only once the checks hold.
     expect(judge).not.toHaveBeenCalled();
+  });
+
+  it("regrades a stored verdict when the case asks the judge something else", () => {
+    const s = store();
+    s.save(report([trial(1), trial(2, { judgedOn: undefined })]));
+    const planFor = (current: EvalCase) =>
+      s.plan({
+        scenario: current,
+        trials: 1,
+        strategy: "current",
+        fingerprint: "f1",
+        judge: judgeOf(),
+      });
+    expect(planFor(scenario)).toMatchObject({ kind: "reuse" });
+    const reworded: EvalCase = {
+      ...scenario,
+      judge: (e) => ({ rubric: "States 60 days", evidence: e.text }),
+    };
+    expect(planFor(reworded)).toMatchObject({ kind: "regrade" });
+    // A verdict stored before the judge's question was recorded is graded again too.
+    expect(
+      s.plan({ scenario, trials: 2, strategy: "current", fingerprint: "f1", judge: judgeOf() }),
+    ).toMatchObject({ kind: "regrade" });
   });
 
   it("keeps stored trial numbers when an earlier trial is not usable", () => {

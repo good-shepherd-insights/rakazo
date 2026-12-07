@@ -1,19 +1,11 @@
 // @vitest-environment jsdom
 
-import type { ReactNode } from "react";
 import { act } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ProvidersSection } from "./providers-section";
 import { RoleModelPicker } from "./role-model-picker";
-
-vi.mock("@lingui/react/macro", () => ({
-  useLingui: () => ({
-    t: (parts: TemplateStringsArray, ...values: unknown[]) => String.raw(parts, ...values),
-  }),
-  Trans: ({ children }: { children: ReactNode }) => children,
-}));
 
 let root: Root;
 beforeEach(() => {

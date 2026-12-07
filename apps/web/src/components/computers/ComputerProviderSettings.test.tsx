@@ -9,16 +9,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useSpaceQueries } from "../../lib/query/query";
 import { ComputerProviderSettings } from "./ComputerProviderSettings";
 
-vi.mock("@lingui/react/macro", () => {
-  // Stable like Lingui's own, since the form reloads when it changes.
-  const t = (strings: TemplateStringsArray, ...values: unknown[]) =>
-    strings.reduce((text, part, index) => text + part + (values[index] ?? ""), "");
-  return {
-    useLingui: () => ({ t }),
-    Trans: ({ children }: { children: ReactNode }) => children,
-  };
-});
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock("@rakazo/ui-web", async (importOriginal) => ({
+  toast,
   Button: ({ size: _size, ...props }: ComponentProps<"button"> & { size?: string }) => (
     <button {...props} />
   ),
@@ -260,9 +253,7 @@ it("says why the settings were not saved and offers the form again", async () =>
   account.update.mockRejectedValue({ code: "INTERNAL_SERVER_ERROR" });
   await act(async () => root.render(settings({ scope: "account" })));
   await act(async () => host.querySelector("form")?.requestSubmit());
-  expect(host.querySelector('[role="alert"]')?.textContent).toBe(
-    "Could not save computer settings",
-  );
+  expect(toast.error).toHaveBeenCalledWith("Could not save computer settings");
   expect(host.querySelector("fieldset")?.disabled).toBe(false);
   expect(host.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(false);
 });

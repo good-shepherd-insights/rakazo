@@ -41,7 +41,6 @@ export function ModelStep({ model, fieldId }: { model: OnboardingModel; fieldId:
     needsGateway,
     needsProject,
     needsRouting,
-    notice,
     provider,
     providerItems,
     providerOptions,
@@ -231,11 +230,6 @@ export function ModelStep({ model, fieldId }: { model: OnboardingModel; fieldId:
             </div>
           ) : null}
         </>
-      ) : null}
-      {notice ? (
-        <p className="mt-3 text-body text-success" role="status">
-          {notice}
-        </p>
       ) : null}
       {error ? <p className="mt-3 text-body text-destructive">{error}</p> : null}
       <Button className="mt-6" disabled={!canSaveModel} onClick={() => void saveModel()}>

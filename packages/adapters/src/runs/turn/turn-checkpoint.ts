@@ -10,6 +10,7 @@ export interface ComputerModeSelection {
   provider: string;
   id: string;
   connectionId?: string;
+  fixedPersonalConnection?: true;
   auth: "oauth" | "api-key";
   thinkingLevel?: AgentRunModel["thinkingLevel"];
 }
@@ -33,16 +34,14 @@ export interface TurnCheckpoint {
   historyMessageIds?: string[];
   /** The instructions the saved system prompt was built from; own writes resume guarding on it. */
   ownInstructionsBaseline?: string;
-  /** The origins each call's results came from (see RunState.resultOrigins). */
-  resultOrigins?: [executionId: string, origins: string[]][];
-  /** See RunState.markedOutsideContent; absent on checkpoints that predate it. */
-  markedOutsideContent?: boolean;
   /** Executor-assigned occurrences include canonical arguments and the paused call. */
   effectOccurrences?: Array<{ executionId: string; fingerprint: string; occurrence: number }>;
   /** Tool calls the turn made before it was saved; the resumed turn counts on from here. */
   toolCallCount?: number;
   /** The reply so far, saved only when the turn was handed back between steps. */
   reply?: unknown;
+  routineItemsEnabled?: true;
+  routineItemNotes?: unknown;
 }
 
 /** The saved turn; throws UNSUPPORTED_TURN_CHECKPOINT when this release cannot read it. */

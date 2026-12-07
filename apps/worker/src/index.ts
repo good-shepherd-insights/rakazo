@@ -13,6 +13,7 @@ import {
   closeServerFoundation,
   configuredBotEmailProvider,
   configuredMessaging,
+  configuredPhoneCalls,
   contentKeyProviderFromEnv,
   createAgentHomeStore,
   createAgentRuntime,
@@ -107,6 +108,7 @@ async function main() {
       publisher: pool,
     }),
     encryptionKey: resolveEncryptionKey(process.env),
+    runningExperiments: process.env.EXPERIMENTS,
   });
   const { prisma, realtime, secrets, analytics, events } = foundation;
   const env = runRuntimeEnvFromProcess(process.env);
@@ -193,10 +195,12 @@ async function main() {
     events,
     webOrigin: env.webOrigin,
   });
+  const phoneCalls = await configuredPhoneCalls({ prisma, events, jobs, realtime, notifications });
   const { executor, jobHandlers, messagingDelivery, teamChat } = await createRunRuntime(
     env,
     connectors,
     {
+      phoneCalls,
       mediaGeneration,
       meetingWork: meetingProvider && meetings.work.bind(meetings),
       meetingCalendarSync:

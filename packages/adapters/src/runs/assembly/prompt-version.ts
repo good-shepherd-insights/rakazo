@@ -10,6 +10,7 @@ import { promptSourceVersion } from "@rakazo/core/node/prompt-source-version";
 import { teamWorkspaceInstruction } from "../../computers/screens/computer-support.prompt.js";
 import { TASK_CATALOG_GUIDANCE } from "../../tasks/task-catalog.prompt.js";
 import { builtinAgentTools } from "../../tools/builtin.tool-definition.js";
+import { attachFileWithScreenshot } from "../../tools/builtin-computer.tool-definition.js";
 import { searchHistoryThisChat } from "../../tools/builtin-memory.tool-definition.js";
 import { messageToAgentHistoryText } from "./reply-context.js";
 import {
@@ -44,7 +45,7 @@ export function promptVersionParts() {
       typeof __RAKAZO_PROMPT_SOURCE_VERSION__ === "string"
         ? __RAKAZO_PROMPT_SOURCE_VERSION__
         : promptSourceVersion(fileURLToPath(new URL("../../../../../", import.meta.url))),
-    tools: [...builtinAgentTools, searchHistoryThisChat].map((tool) => [
+    tools: [...builtinAgentTools, searchHistoryThisChat, attachFileWithScreenshot].map((tool) => [
       tool.name,
       tool.description,
       tool.inputSchema,

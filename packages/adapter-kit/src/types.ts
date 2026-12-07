@@ -36,8 +36,6 @@ export interface AdapterContext {
   organizationId?: string;
   /** Connected external accounts available to this run, including their owning connector. */
   connectedConnections?: ConnectedConnector[];
-  /** @deprecated Prefer connectedConnections so providers with the same app slug cannot collide. */
-  connectedProviders?: string[];
 }
 
 export interface ComputerFile {
@@ -311,8 +309,8 @@ export interface SandboxKindCapabilities {
   maxFileBytes?: number;
   /** On the desktop app's own server, the person may give bots the host machine instead. */
   offersHostComputer?: boolean;
-  /** Deleting a computer's home is shown to leave nothing behind, so a strict login bot may use it. */
-  homeDeletionLeavesNothing?: boolean;
+  /** No sandbox host backs this kind, so every computer operation fails closed. */
+  unavailable?: boolean;
 }
 
 export interface SandboxCapabilities {
@@ -362,6 +360,15 @@ export interface ToolBatch {
   items: string;
   action: string;
   arguments: string;
+  /** The same wrapper may accept one action object in place of an array. */
+  acceptsSingle?: boolean;
+  /** Resolve exact actions before approval and scope saved rules to this connection. */
+  approvalScope?: {
+    connectionId: string;
+    connectionName: string;
+    connectionRevision?: number;
+    resolve: (paths: readonly string[], signal: AbortSignal) => Promise<object | undefined>;
+  };
   outgoingDrafts?: Readonly<Record<string, OutgoingDraftDescriptor>>;
 }
 
@@ -384,6 +391,8 @@ export interface ConnectorCall {
   connectionId?: string;
   executionId: string;
   route?: ConnectorRoute;
+  /** Opaque adapter binding for the connection that resolved the approved actions. */
+  approvalBinding?: object;
   /** Read the tool's app after a successful call. Only a caller that shows it asks. */
   withApp?: boolean;
   /** Include selected schemas in an internal catalog search. */
@@ -600,12 +609,6 @@ export interface SemanticMemoryReflectRequest {
   scope: DurableMemoryScope;
 }
 
-export type SemanticMemoryForgetResponse = SemanticMemoryResponse<{
-  id: string;
-  expired: boolean;
-  reason: string | null;
-}>;
-
 export interface AgentInputImage {
   name: string;
   mimeType: "image/jpeg" | "image/png" | "image/webp" | "image/gif";
@@ -637,6 +640,8 @@ export interface AgentRunModel {
   id: string;
   /** Opaque id of the stored connection serving it, so a model can fall back to another account. */
   connectionId?: string;
+  /** The bot explicitly chose this personal connection, disabling account backups. */
+  fixedPersonalConnection?: boolean;
   apiKey?: string;
   /** Cloudflare account id stored with a gateway BYOK credential. */
   accountId?: string;
@@ -985,6 +990,52 @@ export interface VoiceCapabilities {
   transcribe: boolean;
   /** The provider can filter its listed voices by language. */
   languages?: boolean;
+  /** The provider can hold a live speech-to-speech session; see `openRealtimeSession`. */
+  realtime?: boolean;
+}
+
+/** A function the realtime model may call during a session. */
+export interface RealtimeVoiceTool {
+  name: string;
+  description: string;
+  /** JSON Schema for the arguments object. */
+  parameters: Record<string, unknown>;
+}
+
+export type RealtimeVoiceEvent =
+  /** Base64 G.711 μ-law at 8 kHz to play. */
+  | { type: "audio"; payload: string }
+  /** The far end started talking: stop playing what is queued. */
+  | { type: "speech_started" }
+  /** A finished line of speech: the model's own (`agent`) or the far end's (`party`). */
+  | { type: "transcript"; speaker: "agent" | "party"; text: string }
+  | { type: "tool_call"; callId: string; name: string; arguments: string }
+  /** The session ended; `error` says why when it was not closed on purpose. */
+  | { type: "closed"; error?: string };
+
+export interface RealtimeVoiceSessionRequest {
+  apiKey: string;
+  /** Without one, the adapter uses its default realtime model. */
+  model?: string;
+  voiceId?: string;
+  instructions: string;
+  tools: RealtimeVoiceTool[];
+  /** BCP-47 language the call is expected in, as a transcription hint. */
+  language?: string;
+  /** Called for each event, in order. Audio both ways is base64 G.711 μ-law at 8 kHz. */
+  onEvent: (event: RealtimeVoiceEvent) => void;
+  signal?: AbortSignal;
+}
+
+/** A live speech-to-speech session with a realtime model. */
+export interface RealtimeVoiceSession {
+  /** Base64 G.711 μ-law at 8 kHz from the far end. */
+  appendAudio(payload: string): void;
+  /** Adds text the model reads as an instruction from its operator, then lets it reply. */
+  instruct(text: string): void;
+  /** Answers a `tool_call`; `respond` lets the model speak after reading it. */
+  toolResult(callId: string, output: string, respond: boolean): void;
+  close(): Promise<void>;
 }
 
 export interface VoiceVerifyResult {
@@ -1039,8 +1090,13 @@ export interface BackgroundJobPayloads {
   "approval.expire": { runId: string; effectId: string };
   /** A paired device did not answer an invocation by its deadline. */
   "device.invocation-expire": { invocationId: string };
-  /** The bot's call rang out: mark it missed if nobody answered. */
-  "call.expire": { threadId: string; callId: string };
+  /** Expire a call which rang out or a pickup which was never confirmed. */
+  "call.expire": { threadId: string; callId: string; releaseAnswerKey?: string };
+  /**
+   * A placed phone call whose process stopped renewing its lease: point its audio at a live
+   * process, or settle it when the call already ended.
+   */
+  "phone_call.recover": { callId: string };
   "history.compact": { threadId: string; userId?: string };
   /** Retry a failed post-clear purge without relying on deleted thread/run rows. */
   "memory.purge-history": {
@@ -1275,6 +1331,12 @@ export interface ArtifactPut {
   name: string;
   mimeType: string;
   bytes: Uint8Array;
+}
+
+export interface ArtifactStreamPut {
+  name: string;
+  mimeType: string;
+  bytes: AsyncIterable<Uint8Array>;
 }
 
 export interface NotificationMessage {
@@ -1599,8 +1661,6 @@ export interface BrowserSnapshotResult {
   /** A JavaScript dialog the page has open on the screen, which page tools cannot answer. */
   dialog?: string;
 }
-
-export type BrowserActKind = "click" | "fill" | "type" | "upload";
 
 export const MAX_BROWSER_UPLOAD_FILES = 10;
 

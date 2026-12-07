@@ -6,7 +6,6 @@ import { setInboxHidden } from "../../../lib/layout/split-view";
 import { iosAtLeast } from "../../../lib/native/native-controls";
 import { threadEdgeOptions } from "../../../lib/thread/scroll/thread-edges";
 import { NativeSymbol } from "../../native/native-symbol";
-import { trailingHeaderOptions } from "../../native/sheet-header";
 import type { ChatTitleParams } from "./chat-header-title";
 import { ChatHeaderTitle } from "./chat-header-title";
 import { threadHeaderRight } from "./thread-header-right";
@@ -43,10 +42,9 @@ export function chatRouteHeader(
       color,
       onGroupSettings: () =>
         router.push({ pathname: "/group-settings", params: { groupId: groupId ?? "" } }),
+      restore: readOnly ? { onPress: () => undefined } : undefined,
     }),
     ...threadHeaderLeft({ split, inboxHidden, foldActive, color }),
-    // An archived chat offers Restore; the open chat gives it its action.
-    ...(readOnly ? trailingHeaderOptions(t`Restore`, () => undefined) : {}),
   };
 }
 

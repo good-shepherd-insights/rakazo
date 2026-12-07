@@ -1,4 +1,4 @@
-import { canRetryRun } from "@rakazo/core";
+import { canRetryRun, runErrorOffersRetry } from "@rakazo/core";
 import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Alert } from "react-native";
@@ -67,7 +67,8 @@ export function useThreadRunError(
     runError &&
     run &&
     !retryingOther &&
-    !normalizedRunError?.recovery &&
+    normalizedRunError &&
+    runErrorOffersRetry(normalizedRunError) &&
     canRetryRun(run, thread.userId) &&
     (botId || groupId)
       ? {

@@ -25,7 +25,6 @@ export function CompatibleModelFields({
   selectionRevisionRef,
   setEnabledModelIds,
   setError,
-  setNotice,
   setApiProtocol,
   updateBaseUrl,
 }: Pick<
@@ -46,7 +45,6 @@ export function CompatibleModelFields({
   | "selectionRevisionRef"
   | "setEnabledModelIds"
   | "setError"
-  | "setNotice"
   | "setApiProtocol"
   | "updateBaseUrl"
 > & { keyField?: ReactNode }) {
@@ -95,7 +93,6 @@ export function CompatibleModelFields({
               selectionRevisionRef.current += 1;
               setModelId(value);
               setError(null);
-              setNotice(null);
             }}
             aria-label={t`Models from server`}
             options={[
@@ -111,7 +108,6 @@ export function CompatibleModelFields({
               selectionRevisionRef.current += 1;
               setModelId(event.target.value);
               setError(null);
-              setNotice(null);
             }}
             aria-label={t`Model id`}
             placeholder="exact-model-id"
@@ -147,7 +143,6 @@ export function CompatibleModelFields({
                     onCheckedChange={(checked) => {
                       selectionRevisionRef.current += 1;
                       setEnabledModelIds((current) => toggleEnabledModelId(current, id, checked));
-                      setNotice(null);
                     }}
                   />
                   <span className="min-w-0 break-all">{id}</span>
@@ -177,7 +172,6 @@ export function CompatibleModelFields({
                   selectionRevisionRef.current += 1;
                   setApiProtocol(value);
                   setError(null);
-                  setNotice(null);
                 }}
                 aria-label={t`Protocol`}
                 options={[
@@ -195,7 +189,6 @@ export function CompatibleModelFields({
             disabled={busy}
             onChange={(rows) => {
               setHeaderRows(rows);
-              setNotice(null);
             }}
           />
         </Disclosure>

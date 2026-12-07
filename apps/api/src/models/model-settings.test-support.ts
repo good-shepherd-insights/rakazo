@@ -153,6 +153,7 @@ export function setupModelSettings(
   });
   const deps = {
     prisma,
+    events: { publishSpaceChange: vi.fn(async () => undefined) },
     secrets: {
       // A fixture ciphertext that is already a stored secret decrypts to itself.
       load: vi.fn((ciphertext: string) =>

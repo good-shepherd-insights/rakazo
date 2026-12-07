@@ -17,7 +17,7 @@ import {
   WorkspaceSaveFailedError,
   WorkspaceTooLargeError,
 } from "@rakazo/adapter-kit";
-import { withAbort } from "@rakazo/core";
+import { RELEASED_CONTROL, stoppedComputer, withAbort } from "@rakazo/core";
 import type { PrismaClient, ThreadEvents } from "@rakazo/db";
 import { createGroupRepos, recordComputerRunEnd, recordComputerRunSeen } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
@@ -26,6 +26,7 @@ import { HomeSaveConflictError } from "../storage/home-object-store.js";
 import { diskUpdate, measureComputerDisk } from "./computer-disk.js";
 import { EXECUTION_LEASE_MS, screenLeaseIdForRun, toComputerRef } from "./computer-lifecycle.js";
 import { postComputerNote, reportStuckComputer } from "./computer-notes.js";
+import { announceComputerStatus } from "./computer-status-events.js";
 import { checkpointComputerWorkspace } from "./computer-workspace.js";
 import { isSandboxDamagedError, isSandboxGoneError } from "./sandbox/sandbox-errors.js";
 import { sandboxKindCapabilities, sandboxKindsWhere } from "./sandbox/sandbox-kind-capabilities.js";
@@ -596,16 +597,7 @@ export async function sleepComputerIfIdle(
       // window, so clear the dead ref and let the next use boot from the last saved revision.
       const cleared = await deps.prisma.computer.updateMany({
         where: ownClaim(),
-        data: {
-          state: "stopped",
-          providerRef: null,
-          runningSince: null,
-          controlHolder: "none",
-          controlLeaseId: null,
-          controlUserId: null,
-          controlLeaseExpiresAt: null,
-          controlBotId: null,
-        },
+        data: stoppedComputer({ machine: "gone", control: "release" }),
       });
       if (cleared.count === 1) {
         await recordComputerRunEnd(deps.prisma, computer, "gone");
@@ -730,11 +722,7 @@ export async function sleepComputerIfIdle(
       ...(await disk),
       state: "suspended",
       runningSince: null,
-      controlHolder: "none",
-      controlLeaseId: null,
-      controlUserId: null,
-      controlLeaseExpiresAt: null,
-      controlBotId: null,
+      ...RELEASED_CONTROL,
     },
   });
   if (suspended.count !== 1) {
@@ -752,7 +740,7 @@ export async function sleepComputerIfIdle(
     reason,
     activeMs: computer.runningSince ? Date.now() - computer.runningSince.getTime() : undefined,
   });
-  await announceSuspended(deps, computer);
+  await announceComputerStatus(deps, computer, "suspended");
 }
 
 /**
@@ -788,11 +776,7 @@ async function suspendStoppedComputer(
     data: {
       state: "suspended",
       runningSince: null,
-      controlHolder: "none",
-      controlLeaseId: null,
-      controlUserId: null,
-      controlLeaseExpiresAt: null,
-      controlBotId: null,
+      ...RELEASED_CONTROL,
     },
   });
   if (suspended.count !== 1) return false;
@@ -803,7 +787,7 @@ async function suspendStoppedComputer(
     provider: computer.kind,
     reason: "provider_stopped",
   });
-  await announceSuspended(deps, computer);
+  await announceComputerStatus(deps, computer, "suspended");
   return true;
 }
 
@@ -838,26 +822,6 @@ async function changedSinceSave(
     }),
   ]);
   return Boolean(run || takeover);
-}
-
-async function announceSuspended(
-  deps: { prisma: PrismaClient; events: ThreadEvents },
-  computer: { id: string; spaceId: string },
-): Promise<void> {
-  const bots = await deps.prisma.bot.findMany({
-    where: { computerId: computer.id },
-    select: { id: true, thread: { select: { id: true } } },
-  });
-  for (const bot of bots) {
-    if (!bot.thread) continue;
-    await deps.events.append({
-      spaceId: computer.spaceId,
-      threadId: bot.thread.id,
-      botId: bot.id,
-      type: "computer.status",
-      payload: { status: "suspended" },
-    });
-  }
 }
 
 /** System notes reach users and the bot through the existing thread history. */

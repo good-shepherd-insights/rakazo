@@ -19,17 +19,20 @@ import type {
   ConnectorRegistry,
   createPageRevisions,
   EncryptedSecretStore,
+  Experiments,
   FaviconResolver,
   IntegrationProviderSettings,
   McpConnector,
   McpEventClient,
   McpOAuthBroker,
+  McpOAuthDefaultClientSettings,
   MeetingCalendarService,
   MeetingService,
   MemoryProviderResolver,
   MessagingDelivery,
   MessagingInstallations,
   ModelSignIns,
+  PhoneCallService,
   PlanLimitsReader,
   PluginRepoFetcher,
   PluginTextReader,
@@ -52,6 +55,7 @@ import type { AppEnv } from "./env.js";
 import { meetingCalendarRoutes } from "./meetings/calendar/calendar-routes.js";
 import type { createMeetingAnswers } from "./meetings/meeting-answers.js";
 import { meetingRoutes } from "./meetings/meeting-routes.js";
+import { phoneCallRoutes } from "./phone-calls/phone-call-routes.js";
 import { accountRoutes } from "./routes/account.js";
 import { availabilityRoutes } from "./routes/availability.js";
 import { boardsRoutes } from "./routes/boards.js";
@@ -86,6 +90,8 @@ export { callMarkerClientNonce } from "./routes/threads.js";
 
 export interface RouterDeps {
   meetings?: MeetingService;
+  /** Calls bots place to phone numbers; absent where telephony is not configured. */
+  phoneCalls?: PhoneCallService;
   meetingCalendar?: MeetingCalendarService;
   meetingAnswers?: ReturnType<typeof createMeetingAnswers>;
   pushTokens: PushTokenStore;
@@ -94,6 +100,7 @@ export interface RouterDeps {
   /** Stops a call's ring on the owner's other devices once it is settled. */
   notifications?: NotificationProvider;
   analytics?: ProductAnalytics;
+  experiments?: Experiments;
   cloudAgent?: CloudAgentConnection | null;
   userCloudAgents?: UserCloudAgents;
   /** The deployment's wallet provider; absent hides purchases. */
@@ -129,6 +136,8 @@ export interface RouterDeps {
   favicons?: FaviconResolver;
   integrationSettings?: IntegrationProviderSettings;
   mcpOAuth?: McpOAuthBroker;
+  /** The default OAuth clients `mcpOAuth` reads, which admins edit. */
+  mcpOAuthDefaults?: McpOAuthDefaultClientSettings;
   /** Probes MCP server health; without it servers are never probed from here. */
   mcp?: Pick<McpConnector, "probe">;
   mcpEvents?: Pick<McpEventClient, "servers" | "types" | "validate">;
@@ -165,6 +174,8 @@ export interface RouterDeps {
     phoneCallRingSeconds?: number;
     maxUploadSizeBytes?: number;
     maxAttachmentsPerMessage?: number;
+    maxApiKeysPerAccount?: number;
+    apiKeyRequestsPerMinute?: number;
     agentRuntime: AgentRuntimeKind;
     teamChatJudgeProvider?: string;
     teamChatJudgeModel?: string;
@@ -200,6 +211,7 @@ export function createRouter(deps: RouterDeps) {
     ...accountRoutes(ctx),
     ...apiKeysRoutes(ctx),
     ...meetingRoutes(ctx),
+    ...phoneCallRoutes(ctx),
     ...meetingCalendarRoutes(ctx),
     ...spacesRoutes(ctx),
     ...organizationsRoutes(ctx),
@@ -240,6 +252,8 @@ export function routerEnv(env: AppEnv): RouterDeps["env"] {
     adminEmails: env.adminEmails,
     maxUploadSizeBytes: env.maxUploadSizeBytes,
     maxAttachmentsPerMessage: env.maxAttachmentsPerMessage,
+    maxApiKeysPerAccount: env.maxApiKeysPerAccount,
+    apiKeyRequestsPerMinute: env.apiKeyRequestsPerMinute,
     agentRuntime: env.agentRuntime,
     defaultProvider: env.defaultProvider,
     defaultModel: env.defaultModel,

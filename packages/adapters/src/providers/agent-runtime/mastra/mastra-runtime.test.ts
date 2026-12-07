@@ -834,7 +834,6 @@ describe("MastraAgentRuntime", () => {
       toolCalls(["search", {}], ["read", {}], ["shell", {}]),
       textReply("done"),
     );
-    const searched = deferred<void>();
     const ran: string[] = [];
     let pausing = false;
     let checkpoint: string | undefined;
@@ -846,12 +845,7 @@ describe("MastraAgentRuntime", () => {
         if (name === "shell" && pausing) return "shell ran";
         if (name === "shell") {
           pausing = true;
-          // The search is still running when the approval pauses the turn.
-          void flush().then(() => searched.resolve());
           return approvalPausedToolResult();
-        }
-        if (name === "search") {
-          await searched.promise;
         }
         return `${name} found it`;
       },

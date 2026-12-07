@@ -40,6 +40,9 @@ export const MISSING_MODEL_RUN_ERROR = "Connect a model in Settings before runni
 export const MODEL_SIGN_IN_EXPIRED_ERROR =
   "The sign-in token expired or was revoked. Connect that model provider again.";
 
+export const RUN_ORIGIN_UNAUTHORIZED_ERROR =
+  "The originating conversation no longer authorizes this task.";
+
 /** The API rejects a send with this message until the user can reach a model. */
 export const MODEL_REQUIRED_SEND_ERROR = "Connect a model to start a run.";
 
@@ -128,6 +131,7 @@ const APP_RUN_ERRORS = new Set([
   COMPUTER_START_FAILED_ERROR,
   COMPUTER_DAMAGED_ERROR,
   COMPUTER_RECOVERY_REQUIRED_ERROR,
+  RUN_ORIGIN_UNAUTHORIZED_ERROR,
   ...stuckWorkStatusMessages(),
 ]);
 
@@ -241,6 +245,13 @@ export function isMalformedToolCallArguments(details: string): boolean {
   return typeof message === "string" && MALFORMED_TOOL_CALL_ARGUMENTS.test(message);
 }
 
+/**
+ * The unusable answers the same model often gets right on a second try. Any other one, such as a
+ * refusal, a content filter or a reason not listed here, is expected to fail the same way.
+ */
+const MODEL_GARBLED_OUTPUT =
+  /^(?:(?:Provider (?:finish_reason|stopped with)|Unhandled stop reason): (?:MALFORMED_(?:RESPONSE|FUNCTION_CALL)|(?:network_)?error)$|Provider returned an empty response\b|[Tt]ool call validation failed\b|Parsing failed\. The model generated output that could not be parsed\b|Upstream request failed: \[api_error\] Upstream response was not valid JSON\b|(?:[\w.]+Error: )?unexpected tokens remaining in message header:)/;
+
 /** The provider cut off the model's reply, such as a half-written tool call, at its output limit. */
 const MODEL_OUTPUT_LIMIT_REACHED = /\bcut ?off by max_(?:completion_|output_)?tokens\b/i;
 
@@ -259,6 +270,15 @@ const MODEL_UNAVAILABLE =
 export type RunErrorRecovery = "connection" | "model";
 
 /**
+ * Whether a failed reply the server allows to run again should offer that. A failure with a fix
+ * offers only the fix, since the same reply would fail the same way. A garbled or empty answer
+ * is the exception and offers both.
+ */
+export function runErrorOffersRetry(error: { recovery?: RunErrorRecovery; retryMayHelp?: true }) {
+  return !error.recovery || error.retryMayHelp === true;
+}
+
+/**
  * Keep provider diagnostics available without exposing them in the visible summary. `recovery`
  * is the one action that fixes the failure: "connection" opens the model connections (a
  * rejected or capped key, or no model at all) and "model" picks another model (a provider out
@@ -274,6 +294,8 @@ export function normalizeRunError(
   summary: string;
   details: string;
   recovery?: RunErrorRecovery;
+  /** The answer was garbled or empty, which the same model often gets right the second time. */
+  retryMayHelp?: true;
   resetAt?: number;
   kind?: RunErrorKind;
   period?: "none" | "daily" | "weekly" | "monthly";
@@ -380,6 +402,9 @@ export function normalizeRunError(
     typeof payload.message === "string" ? asRecord(asRecord(parseJson(payload.message)).error) : {};
   if (Object.keys(wrapped).length) payload = wrapped;
   const message = typeof payload.message === "string" ? payload.message : body;
+  const malformedToolCall =
+    isMalformedToolCallArguments(message) ||
+    (message !== trimmed && isMalformedToolCallArguments(trimmed));
   const status =
     [prefix?.[1], prefix?.[2], record.status, record.code, payload.code, payload.httpCode]
       .map(Number)
@@ -391,8 +416,7 @@ export function normalizeRunError(
     trimmed === MODEL_OUTPUT_LIMIT_ERROR ||
     MODEL_OUTPUT_FAILURE.test(trimmed) ||
     MODEL_OUTPUT_FAILURE.test(message) ||
-    isMalformedToolCallArguments(trimmed) ||
-    isMalformedToolCallArguments(message) ||
+    malformedToolCall ||
     // The provider's content filter refused the conversation.
     payload.code === "data_inspection_failed"
   ) {
@@ -401,6 +425,12 @@ export function normalizeRunError(
       details,
       recovery: "model",
       kind: "output",
+      // A reply cut at the output limit would be cut there again.
+      ...((malformedToolCall || MODEL_GARBLED_OUTPUT.test(message)) &&
+      payload.code !== "data_inspection_failed" &&
+      !MODEL_OUTPUT_LIMIT_REACHED.test(message)
+        ? { retryMayHelp: true as const }
+        : {}),
       ...(status !== undefined ? { status } : {}),
       providerMessage: message,
     };

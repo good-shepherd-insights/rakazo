@@ -47,7 +47,6 @@ export function useModelConnectionForm({
   const [headerRows, setHeaderRows] = useState<ModelHeaderRow[] | null>(null);
   const [thinkingLevel, setThinkingLevel] = useState<ThinkingLevel | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const modelsForProvider = useMemo(
     () => catalog.filter((entry) => entry.provider === provider),
     [catalog, provider],
@@ -92,7 +91,6 @@ export function useModelConnectionForm({
     setApiKey("");
     setHeaderRows(null);
     setError(null);
-    setNotice(null);
   }
 
   function updateBaseUrl(nextBaseUrl: string) {
@@ -104,7 +102,6 @@ export function useModelConnectionForm({
     // A new endpoint starts with no ticks; the saved endpoint gets its saved list back.
     setEnabledModelIds(savedCompatibleModelIds(credential, nextBaseUrl));
     setError(null);
-    setNotice(null);
   }
 
   /** A failed connection's message, without the credentials this form holds. */
@@ -147,7 +144,6 @@ export function useModelConnectionForm({
     isOpenAiCompatible,
     modelId,
     modelsForProvider,
-    notice,
     openConnection,
     provider,
     selected,
@@ -162,7 +158,6 @@ export function useModelConnectionForm({
     setZeroDataRetention,
     setHeaderRows,
     setModelId,
-    setNotice,
     setProvider,
     setThinkingLevel,
     thinkingLevel,
