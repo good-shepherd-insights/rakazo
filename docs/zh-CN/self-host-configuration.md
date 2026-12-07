@@ -39,7 +39,7 @@ SIGNUPS_ENABLED=true
 SIGNUP_ALLOWLIST=you@example.com,@company.com
 SCIM_BEARER_TOKEN=        # 允许身份提供商增删账号；见“登录与账号”
 SANDBOX_PROVIDER=docker   # none、docker、e2b、novita、daytona、createos、boat、boxd、instabox、digitalocean、wuying、incus、local-vm、kubernetes、railway；desktop 在本主机上运行命令；fake 仅用于 pnpm test。各提供商自己的密钥见 .env.example
-AGENT_RUNTIME=pi          # scripted 仅用于 pnpm test
+AGENT_RUNTIME=mastra      # scripted 仅用于 pnpm test
 WAKEUP_DRIVER=graphile
 SANDBOX_IDLE_MS=600000    # 空闲 10 分钟后暂停或停止；0 表示禁用空闲休眠
 # Docker 自托管时可将它设为 0：空闲计算机没有额外成本，可保持长时间运行的应用和会话。
@@ -47,7 +47,7 @@ SANDBOX_IDLE_MS=600000    # 空闲 10 分钟后暂停或停止；0 表示禁用�
 COMPUTER_MAX_ACTIVE_MS=7200000 # 按运行时长计费的提供商的运行上限；最小 60000；0 表示禁用
 COMPUTER_MAX_ACTIVE_UNBILLED_MS=0 # 不按运行时长计费的提供商（Docker、Kubernetes、Incus）的运行上限；最小 60000；默认 0 表示禁用；需开启 SANDBOX_IDLE_MS
 SANDBOX_COMMAND_TIMEOUT_MS=300000 # 5 分钟后停止 shell 命令；超过 3600000（1 小时）的值按 3600000 处理
-MAX_TOOL_CALLS_PER_TURN=  # 可选的 Pi 单轮工具调用熔断值；未设置或为 0 表示不限；非整数值会导致启动失败
+MAX_TOOL_CALLS_PER_TURN=  # 可选的单轮工具调用熔断值；未设置或为 0 表示不限；非整数值会导致启动失败
 RAKAZO_MESSAGE_USER_MAX_CHARS=500 # message_user 的长度上限；旁白仍为 500
 E2B_API_KEY=              # SANDBOX_PROVIDER=e2b 时使用
 NOVITA_API_KEY=           # SANDBOX_PROVIDER=novita 时使用；需先构建其模板
@@ -58,11 +58,8 @@ BOAT_API_KEY=             # SANDBOX_PROVIDER=boat 时使用
 
 `STUCK_WORK_NOTIFY_AFTER_MS`（默认 `14400000`，4 小时）决定排队中的运行多久后让 worker 发送“仍在等待”提醒。`STUCK_WORK_EXPIRE_AFTER_MS`（默认 `86400000`，24 小时）决定多久后由 worker 停止该运行、在会话中留下状态行，并释放机器人的计算机。两者的范围都是 `60000` 到 `2592000000`（30 天）毫秒；其他值会保留默认值。过期时间小于提醒时间时，会跳过提醒。无人处理的接管请求仍在 30 分钟后停止。`UNATTENDED_APPROVAL_EXPIRE_AFTER_MS`（默认 `1800000`，30 分钟）决定无人值守运行发出的审批卡片保持打开多久，之后该操作会被放弃；范围同样是 `60000`–`2592000000`，而来自有人在场的聊天的卡片会一直保持打开，直到有人回答。超过 4 小时的排队运行会在活动列表中持续标记。机器人提出的问题会保持打开，直到有人回答；但如果其运行持有仅为自己申请的登录或验证码，该运行仍会在过期时停止。
 
-`MODEL_STREAM_MAX_RETRIES`（0 到 5，默认 `1`）会在模型流中途失败时重试。更多重试可以让长回合在提供商短暂故障后继续。
-
 模型超时以毫秒配置。无效或超出范围的值会保留默认值。多个机器人共享一个会排队请求的本地推理服务器时，延长超时可能有帮助。对于 `RAKAZO_LOCAL_MODELS` 服务器和应用中添加的兼容模型连接，这些设置是 Rakazo 施加的唯一限制；流被切断时，运行错误详情会说明原因，例如 `terminated (other side closed)`。内置提供商仍会在 5 分钟无数据后丢弃响应，中间的代理或负载均衡器也可能更早切断静默流。
 
-- `MODEL_STREAM_TIMEOUT_MS`（默认 `120000`，范围 `1000`–`2147483647`）是重试同一个模型的时间预算，也控制 OpenAI Chat Completions、Responses、Codex、Anthropic Messages、Mistral 或 Azure OpenAI 等待响应头的时间。Google、Vertex AI、Bedrock 和部分路由模型等其他 API 使用各自客户端的超时。
 - `MODEL_STREAM_IDLE_TIMEOUT_MS`（默认 `180000`，范围 `0`–`2147483647`）限制已开始的响应可以静默多久。设为 `0` 可关闭 Rakazo 的不活动看门狗。显式取消请求仍然可用。如果提供商和调用方都不终止请求，关闭该保护会让停滞请求无限等待。
 - `MODEL_CONNECT_TIMEOUT_MS`（默认 `30000`，范围 `1000`–`300000`）限制连接应用中添加的 OpenAI 兼容模型或语音连接的时间。`RAKAZO_LOCAL_MODELS` 服务器和内置提供商保留 Node 自身的连接超时。
 
@@ -78,13 +75,12 @@ RAKAZO_EXTRA_AUTH_ORIGINS=https://rakazo.your-tailnet.ts.net,http://192.168.1.20
 
 ## 功能开关
 
-| 变量                      | 默认值         | 效果                                                                                                      |
-| ------------------------- | -------------- | --------------------------------------------------------------------------------------------------------- |
-| `TICKET_BOARD_ENABLED`    | `false`        | 为所有账号开启工单板。否则每个人在 **Settings → Labs** 中自行开启。需设置在 API 和 worker 上。            |
-| `USER_DEVICES_ENABLED`    | 开启           | `false` 阻止已登录的桌面应用允许机器人在用户自己的计算机上运行命令。需设置在 API 和 worker 上。           |
-| `PI_SESSION_RECORDING`    | 关闭           | `true` 会把智能体会话记录为 `DATA_DIR/pi-sessions` 下的 JSONL。文件未加密，不要在共享或多租户部署中使用。 |
-| `PRIVACY_POLICY_URL`      | Rakazo 政策    | AI 数据共享提示中链接的隐私政策。设置在 API 上。                                                          |
-| `AUTH_RATE_LIMIT_ENABLED` | 生产环境中开启 | 对登录及其他凭据路由限流。`true` 会在未设置 `NODE_ENV=production` 的部署中开启它。设置在 API 上。         |
+| 变量                      | 默认值         | 效果                                                                                              |
+| ------------------------- | -------------- | ------------------------------------------------------------------------------------------------- |
+| `TICKET_BOARD_ENABLED`    | `false`        | 为所有账号开启工单板。否则每个人在 **Settings → Labs** 中自行开启。需设置在 API 和 worker 上。    |
+| `USER_DEVICES_ENABLED`    | 开启           | `false` 阻止已登录的桌面应用允许机器人在用户自己的计算机上运行命令。需设置在 API 和 worker 上。   |
+| `PRIVACY_POLICY_URL`      | Rakazo 政策    | AI 数据共享提示中链接的隐私政策。设置在 API 上。                                                  |
+| `AUTH_RATE_LIMIT_ENABLED` | 生产环境中开启 | 对登录及其他凭据路由限流。`true` 会在未设置 `NODE_ENV=production` 的部署中开启它。设置在 API 上。 |
 
 ## 聊天历史保留
 

@@ -48,7 +48,6 @@ export type FlowOptions = {
   judgeModel: AgentRunModel;
   deadlineMs: number;
   maxUserTurns: number;
-  spendCapUsd: number;
   log: (line: string) => void;
   /** The bot's reasoning setting, chosen in its settings as a person would; unset keeps the default. */
   thinkingLevel?: ThinkingLevel;
@@ -92,9 +91,7 @@ export type FlowResult = {
   toolCalls: number;
   toolCounts: Record<string, number>;
   durationMs: number;
-  botCostUsd: number;
   /** Null when the provider reported no price for some simulated-user or judge call. */
-  harnessCostUsd: number | null;
   harnessTokens: { input: number; output: number };
 };
 
@@ -125,12 +122,8 @@ export async function runFlow<World>(
   const transcript: TranscriptEntry[] = [];
   const observations: Record<string, unknown> = {};
   const seenMessages = new Set<string>();
-  let harnessCostUsd = 0;
-  let harnessCostKnown = true;
   const harnessTokens = { input: 0, output: 0 };
   const onUsage = (usage: AgentUsage) => {
-    if (usage.costUsd == null) harnessCostKnown = false;
-    harnessCostUsd += usage.costUsd ?? 0;
     harnessTokens.input += (usage.inputTokens ?? 0) + (usage.cacheReadTokens ?? 0);
     harnessTokens.output += usage.outputTokens ?? 0;
   };
@@ -160,8 +153,6 @@ export async function runFlow<World>(
     toolCalls: 0,
     toolCounts: {},
     durationMs: 0,
-    botCostUsd: 0,
-    harnessCostUsd: 0,
     harnessTokens,
   };
 
@@ -176,10 +167,6 @@ export async function runFlow<World>(
       throw new Error(`${procedure} ${response.status}: ${parsed.error?.message ?? "failed"}`);
     return parsed.json as T;
   };
-
-  const botCost = async () =>
-    (await prisma.usageRecord.aggregate({ where: { botId }, _sum: { costUsd: true } }))._sum
-      .costUsd ?? 0;
 
   /** Reads new bot messages into the transcript and returns the pending card, if any. */
   const readThread = async (tag: Phase = {}) => {
@@ -236,16 +223,8 @@ export async function runFlow<World>(
     return pending;
   };
 
-  /** Checked before every paid step, the bot's or the harness's. */
-  const withinSpend = async () => {
-    if ((await botCost()) + harnessCostUsd > options.spendCapUsd) {
-      await rpc("threads/stop", { botId }).catch(() => undefined);
-      throw new FlowStop("spend-cap");
-    }
-  };
   const withinLimits = async () => {
     if (Date.now() > deadline) throw new FlowStop("deadline");
-    await withinSpend();
   };
 
   const interjected = new Set<string>();
@@ -787,12 +766,8 @@ export async function runFlow<World>(
     const deterministicPass = result.criteria.every((criterion) => criterion.pass);
     if (flow.judge) {
       const judge = createEvalJudge(handles.runtime, options.judgeModel, onUsage);
-      // Grading runs past the deadline, so it gets its own bound, but not past the spend cap.
-      result.judgment = await judgeFlow(
-        spendCappedJudge(judge, withinSpend),
-        flow.judge(evidence),
-        flow.judgeCalibration ?? [],
-      );
+      // Grading runs past the deadline, so it gets its own bound.
+      result.judgment = await judgeFlow(judge, flow.judge(evidence), flow.judgeCalibration ?? []);
     }
     result.status = deterministicPass && (result.judgment?.pass ?? true) ? "passed" : "failed";
   } catch (error) {
@@ -805,8 +780,6 @@ export async function runFlow<World>(
     abort.abort();
     result.endedBy = endedBy;
     result.durationMs = Date.now() - started;
-    result.botCostUsd = botId ? await botCost().catch(() => 0) : 0;
-    result.harnessCostUsd = harnessCostKnown ? harnessCostUsd : null;
     if (computer && !options.sessionAccount)
       await handles.sandbox
         .destroy(computer.computer, { ...computer.context, signal: new AbortController().signal })
@@ -829,16 +802,6 @@ const MAX_SCREEN_STEPS = 30;
 const QUEUED_DELIVERY_WAIT_MS = 60_000;
 const FRAME_INTERVAL_MS = 2_500;
 const JUDGE_TIMEOUT_MS = 180_000;
-
-/** Checks the spend cap before each judge call and again after it: an over-cap verdict doesn't count. */
-export function spendCappedJudge(judge: EvalJudge, withinSpend: () => Promise<void>): EvalJudge {
-  return async (input, signal) => {
-    await withinSpend();
-    const verdict = await judge(input, signal);
-    await withinSpend();
-    return verdict;
-  };
-}
 
 /**
  * The flow's judgment. The judge must first agree with every reviewed label; a disagreement or

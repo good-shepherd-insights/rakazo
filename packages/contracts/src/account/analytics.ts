@@ -1,9 +1,4 @@
 import { z } from "zod";
-import {
-  BILLING_CANCELLATION_REASONS,
-  ByokIntervalSchema,
-  ByokTierSchema,
-} from "../billing/billing.js";
 import { RUN_ERROR_KINDS, RunTriggerSchema } from "../runs/runs.js";
 import { SIGNUP_SURVEY_TEAM_SIZES, SIGNUP_SURVEY_USES } from "./me.js";
 import { SignupAttribution } from "./signup-attribution.js";
@@ -22,7 +17,6 @@ export const AnalyticsScreen = z.enum([
   "bot_profile",
   "routine",
   "new_bot",
-  "plans",
 ]);
 export const AnalyticsSurface = z.enum(["web", "desktop", "ios", "android"]);
 /** The app's store version, plus `+` and the short id of the over-the-air update it runs. */
@@ -58,7 +52,7 @@ export const AnalyticsBotSetting = z.enum([
 export const AnalyticsTrigger = RunTriggerSchema;
 /** A coarse failure class; "other" covers everything without a known kind. Never the error text. */
 export const AnalyticsErrorKind = z.enum([...RUN_ERROR_KINDS, "other"]);
-export const AnalyticsModelConnectMethod = z.enum(["api_key", "oauth", "credits", "compatible"]);
+export const AnalyticsModelConnectMethod = z.enum(["api_key", "oauth", "compatible"]);
 const modelConnect = {
   method: AnalyticsModelConnectMethod,
   // A model catalog provider id, checked against the fixed catalog by the caller.
@@ -66,7 +60,7 @@ const modelConnect = {
     .string()
     .regex(/^[a-z0-9][a-z0-9-]{0,63}$/)
     .optional(),
-  /** Absent only where no app is involved, such as a payment that lands later. */
+  /** Absent only where no app is involved. */
   surface: AnalyticsSurface.optional(),
   /** Which of this person's tries at connecting a model this is, counted from one. */
   attempt: z.number().int().positive().optional(),
@@ -113,38 +107,11 @@ const durationMs = z.number().int().nonnegative();
 export const AnalyticsModelSignInStepInput = z
   .object({ loginId: z.string().min(1).max(64), step: AnalyticsModelSignInStep })
   .strict();
-export const AnalyticsPlan = z.enum(["own_key", "credits"]);
-/** A paid plan and what it bills each period; credits bill monthly and have no tier. */
-const planTerms = {
-  plan: AnalyticsPlan,
-  tier: ByokTierSchema.optional(),
-  interval: ByokIntervalSchema,
-  amountCents: z.number().int().positive(),
-};
-/**
- * The billing provider's id for the paying organization's customer, so billing data joins to the
- * owner's pseudonymous analytics person. Never an email or a name.
- */
-export const AnalyticsBillingCustomerId = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
-const billing = { ...planTerms, billingCustomerId: AnalyticsBillingCustomerId };
-/** How a trial ended: its first charge paid, failed and awaiting payment, or stopped without one. */
-export const AnalyticsTrialOutcome = z.enum(["paid", "payment_failed", "cancelled"]);
-export type AnalyticsTrialOutcome = z.infer<typeof AnalyticsTrialOutcome>;
-/** Properties set on a person rather than on one event. */
-export const AnalyticsPersonProperties = z
-  .object({ billingCustomerId: AnalyticsBillingCustomerId })
-  .strict();
-export type AnalyticsPersonProperties = z.infer<typeof AnalyticsPersonProperties>;
 /**
  * The mails of a person's lifecycle sequence. One job sends each, no two within a day of each
  * other, and each at most once per person.
  */
-export const LIFECYCLE_EMAIL_KINDS = [
-  // compat-shim(after v0.18.0): plan starts now queue model-credit; kept for queued jobs.
-  "model-connection",
-  "model-credit",
-  "agent-import",
-] as const;
+export const LIFECYCLE_EMAIL_KINDS = ["model-connection", "agent-import"] as const;
 export const LifecycleEmailKind = z.enum(LIFECYCLE_EMAIL_KINDS);
 export type LifecycleEmailKind = z.infer<typeof LifecycleEmailKind>;
 
@@ -228,33 +195,8 @@ export const AnalyticsEvent = z.discriminatedUnion("name", [
       teamSize: z.enum(SIGNUP_SURVEY_TEAM_SIZES).optional(),
     })
     .strict(),
-  z.object({ name: z.literal("checkout_opened"), ...planTerms }).strict(),
-  z.object({ name: z.literal("subscription_started"), ...billing, trial: z.boolean() }).strict(),
-  // Once per trial: converted only when its first charge was paid.
-  z
-    .object({
-      name: z.literal("trial_ended"),
-      ...billing,
-      converted: z.boolean(),
-      outcome: AnalyticsTrialOutcome,
-    })
-    .strict(),
-  // A trial that ended on a failed first charge, paid later. Its trial_ended stays unconverted.
-  z.object({ name: z.literal("payment_recovered"), ...billing }).strict(),
   // Which lifecycle mail went out; never the address or the person.
   z.object({ name: z.literal("lifecycle_email_sent"), email: LifecycleEmailKind }).strict(),
-  // An own-key plan's owner was given the one-time model credit, and a model call first spent it.
-  z.object({ name: z.literal("model_credit_granted") }).strict(),
-  z.object({ name: z.literal("model_credit_grant_spent") }).strict(),
-  // Only the fixed reason; the comment stays in the database.
-  z
-    .object({
-      name: z.literal("subscription_cancel_feedback"),
-      billingCustomerId: AnalyticsBillingCustomerId,
-      reason: z.enum(BILLING_CANCELLATION_REASONS).optional(),
-      commented: z.boolean(),
-    })
-    .strict(),
 ]);
 export type AnalyticsEvent = z.infer<typeof AnalyticsEvent>;
 

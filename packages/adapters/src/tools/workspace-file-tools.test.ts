@@ -10,7 +10,7 @@ import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import { TOOL_IMAGE_MAX_BYTES } from "../media/tool-result-image.js";
 import { IMAGE_MODEL_CANNOT_SEE } from "../media/tool-result-image.prompt.js";
-import { TOOL_RESULT_TEXT_LIMIT } from "../runtime/pi/pi-runtime-limits.js";
+import { TOOL_RESULT_TEXT_LIMIT } from "../runtime/tools/tool-results.js";
 import type { RunWorkspace } from "./workspace-file-tools.js";
 import { readFileFromTool } from "./workspace-file-tools.js";
 

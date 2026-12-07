@@ -35,7 +35,7 @@ describeLive("real model and sandbox computer journey", () => {
       databaseUrl: process.env.DATABASE_URL!,
       dataDir,
       sandboxProvider,
-      agentRuntime: "pi",
+      agentRuntime: "mastra",
       deploymentModelKey: process.env.OPENROUTER_API_KEY,
       defaultProvider: "openrouter",
       defaultModel: process.env.COMPUTER_E2E_MODEL,

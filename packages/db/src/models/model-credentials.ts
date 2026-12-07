@@ -1,4 +1,4 @@
-import { canonicalPiProviderId, storedPiProviderIds, usableModelId } from "@rakazo/contracts";
+import { canonicalProviderId, storedProviderIds, usableModelId } from "@rakazo/contracts";
 import type { PrismaClient } from "../database/client.js";
 
 export const newestCredentialOrder = [
@@ -10,7 +10,7 @@ export const newestCredentialOrder = [
 export const newestModelCredentialOrder = newestCredentialOrder;
 
 export function modelCredentialProviderFilter(provider: string): string | { in: string[] } {
-  const ids = storedPiProviderIds(provider);
+  const ids = storedProviderIds(provider);
   return ids.length === 1 ? provider : { in: ids };
 }
 
@@ -135,8 +135,7 @@ export function chooseModelCredential<C extends OrderedCredential>(input: {
   const preferences = input.preferences
     .filter(
       (preference) =>
-        canonicalPiProviderId(preference.credential.provider) ===
-        canonicalPiProviderId(input.provider),
+        canonicalProviderId(preference.credential.provider) === canonicalProviderId(input.provider),
     )
     .sort(compareOrderedPreference);
   if (requestedModelId) {
@@ -146,9 +145,7 @@ export function chooseModelCredential<C extends OrderedCredential>(input: {
   const providerPreference = preferences[0];
   if (providerPreference) return { source: "preference", preference: providerPreference };
   const credential = input.credentials
-    .filter(
-      (item) => canonicalPiProviderId(item.provider) === canonicalPiProviderId(input.provider),
-    )
+    .filter((item) => canonicalProviderId(item.provider) === canonicalProviderId(input.provider))
     .sort(compareCredentialOrder)[0];
   return credential ? { source: "credential", credential } : null;
 }
@@ -178,14 +175,13 @@ export function defaultModelCredentialCandidates<C extends OrderedCredential>(in
   const preferences = input.preferences
     .filter(
       (preference) =>
-        canonicalPiProviderId(preference.credential.provider) ===
-        canonicalPiProviderId(input.provider),
+        canonicalProviderId(preference.credential.provider) === canonicalProviderId(input.provider),
     )
     .sort(compareOrderedPreference);
   const credentials = input.credentials
     .filter(
       (credential) =>
-        canonicalPiProviderId(credential.provider) === canonicalPiProviderId(input.provider),
+        canonicalProviderId(credential.provider) === canonicalProviderId(input.provider),
     )
     .sort(compareCredentialOrder);
 

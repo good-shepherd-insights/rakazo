@@ -1,7 +1,7 @@
-import type { Api, Model } from "@earendil-works/pi-ai";
 import { antigravityAgent } from "../providers/agent-cli/antigravity/antigravity-agent.js";
 import { openCodeAgent } from "../providers/agent-cli/opencode/opencode-agent.js";
 import type { AcpAgentDescriptor } from "../runtime/acp/acp-agent.js";
+import type { RuntimeModel } from "../runtime/runtime-model.js";
 
 /** The agent CLIs a deployment model can run on, each described by its own provider. */
 const agentClis: readonly AcpAgentDescriptor[] = [openCodeAgent, antigravityAgent];
@@ -12,9 +12,9 @@ export function agentCli(provider: string): AcpAgentDescriptor | undefined {
 
 /**
  * What the rest of Rakazo knows about a model an agent CLI runs: only whether it sees images,
- * which the CLI's descriptor says. The CLI keeps its own limits, and its plan pays, so no cost.
+ * which the CLI's descriptor says. The CLI keeps its own limits.
  */
-export function agentCliModel(descriptor: AcpAgentDescriptor, id: string): Model<Api> {
+export function agentCliModel(descriptor: AcpAgentDescriptor, id: string): RuntimeModel {
   return {
     id,
     name: id,
@@ -23,8 +23,7 @@ export function agentCliModel(descriptor: AcpAgentDescriptor, id: string): Model
     baseUrl: "",
     reasoning: false,
     input: descriptor.acceptsImages ? ["text", "image"] : ["text"],
-    cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
     contextWindow: 0,
     maxTokens: 0,
-  } as Model<Api>;
+  };
 }

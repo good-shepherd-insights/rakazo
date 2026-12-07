@@ -185,61 +185,6 @@ describe("current image send admission", () => {
       });
   });
 
-  it.each([true, false])(
-    "uses the Codex account catalog for a live-only model's image input (%s)",
-    async (supportsImages) => {
-      const { tx, send } = fixture();
-      tx.bot.findFirst.mockResolvedValue({
-        id: "bot-1",
-        modelProvider: "openai-codex",
-        modelId: "gpt-6.1-terra",
-      });
-      tx.userModelCredential.findFirst.mockResolvedValue({
-        id: "credential-1",
-        provider: "openai-codex",
-        secretId: "secret-1",
-        defaultModel: "gpt-6.1-terra",
-      });
-      const configuration = {
-        deployment: null,
-        secrets: {
-          load: vi.fn(async () =>
-            JSON.stringify({
-              type: "oauth",
-              access: "access-token",
-              refresh: "refresh-token",
-              expires: Date.now() + 3_600_000,
-              accountId: "acct-live",
-            }),
-          ),
-        },
-        codexCatalog: {
-          read: vi.fn(async () => [
-            {
-              slug: "gpt-6.1-terra",
-              reasoningEfforts: [],
-              supportsImages,
-              supportsFastTier: false,
-            },
-          ]),
-        },
-      };
-      if (supportsImages) {
-        await expect(send(configuration)).resolves.toMatchObject({ runId: "run-1" });
-      } else {
-        await expect(send(configuration)).rejects.toMatchObject({
-          code: "CONFLICT",
-          message: "This model cannot read images. Choose a model that supports images.",
-        });
-      }
-      expect(configuration.codexCatalog.read).toHaveBeenCalledWith(
-        "user-1",
-        expect.objectContaining({ accountId: "acct-live" }),
-        { waitMs: 0 },
-      );
-    },
-  );
-
   it("never probes a connection the allowlist refuses", async () => {
     vi.stubEnv("RAKAZO_MODEL_PROVIDER_ALLOWLIST", "openrouter");
     try {
@@ -258,16 +203,15 @@ describe("current image send admission", () => {
       const configuration = {
         deployment: null,
         secrets: { load: vi.fn() },
-        codexCatalog: { read: vi.fn() },
       };
       await expect(send(configuration)).resolves.toMatchObject({ runId: "run-1" });
-      expect(configuration.codexCatalog.read).not.toHaveBeenCalled();
+      expect(configuration.secrets.load).not.toHaveBeenCalled();
     } finally {
       vi.unstubAllEnvs();
     }
   });
 
-  it("keeps a bundled Codex model's images when the account omits input modalities", async () => {
+  it("keeps a bundled Codex model's images", async () => {
     const { tx, send } = fixture();
     tx.bot.findFirst.mockResolvedValue({
       id: "bot-1",
@@ -280,13 +224,6 @@ describe("current image send admission", () => {
       secretId: "secret-1",
       defaultModel: "gpt-6.1-sol",
     });
-    const read = vi.fn(async () => [
-      {
-        slug: "gpt-6.1-sol",
-        reasoningEfforts: [],
-        supportsFastTier: false,
-      },
-    ]);
     await expect(
       send({
         deployment: null,
@@ -301,14 +238,8 @@ describe("current image send admission", () => {
             }),
           ),
         },
-        codexCatalog: { read },
       }),
     ).resolves.toMatchObject({ runId: "run-1" });
-    expect(read).toHaveBeenCalledWith(
-      "user-1",
-      expect.objectContaining({ accountId: "acct-live" }),
-      { waitMs: 0 },
-    );
   });
 
   it("lets a custom model that never set image input read images", async () => {

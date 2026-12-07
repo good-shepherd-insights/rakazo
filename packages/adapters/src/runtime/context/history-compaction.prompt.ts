@@ -1,6 +1,8 @@
 import { escapePromptData } from "@rakazo/core";
 import { formatCurrentTimeInstruction } from "../../runs/assembly/current-time.prompt.js";
-import { RECALLED_MEMORY_LEAD } from "./runtime-context.prompt.js";
+
+/** Opens the recalled-memory history message. */
+const RECALLED_MEMORY_LEAD = "Memory recalled from earlier conversations.";
 
 export const MAX_COMPACTED_SUMMARY_CHARS = 20_000;
 

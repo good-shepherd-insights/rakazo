@@ -267,7 +267,7 @@ it("sizes the Space's computers like the account's until a size is chosen for it
     spaceContext,
   );
   expect(container.querySelector('[data-row^="Computer size"]')?.getAttribute("data-row")).toBe(
-    "Computer size: Large (uses 2× hours)",
+    "Computer size: Large",
   );
 
   await press(choice("Same as yours"));

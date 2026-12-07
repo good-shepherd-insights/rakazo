@@ -190,14 +190,7 @@ export function modelChoiceListSchema<T extends z.ZodType<ModelBackupChoice>>(ch
       for (const [index, choice] of choices.entries()) {
         // The same model may run on two connections, so a pinned connection is part of it.
         const credentialId = (choice as { credentialId?: string | null }).credentialId ?? null;
-        const creditOfferingId =
-          (choice as { creditOfferingId?: string | null }).creditOfferingId ?? null;
-        const key = JSON.stringify([
-          choice.provider,
-          choice.modelId,
-          credentialId,
-          creditOfferingId,
-        ]);
+        const key = JSON.stringify([choice.provider, choice.modelId, credentialId]);
         if (seen.has(key)) {
           ctx.addIssue({
             code: "custom",
@@ -465,7 +458,6 @@ export const ModelCatalogEntrySchema = z.object({
   credentialIds: z.array(z.string()).optional(),
   /** Available through the deployment without a personal credential. */
   managed: z.boolean().optional(),
-  creditOfferingId: Id.optional(),
   provider: z.string(),
   providerName: z.string().optional(),
   /** What a signed-in connection is called, by the plan people pay for. */
@@ -473,7 +465,6 @@ export const ModelCatalogEntrySchema = z.object({
   subscriptionNameId: z.string().optional(),
   id: z.string(),
   label: z.string(),
-  billing: z.string(),
   auth: z.enum(["api-key", "oauth", "both"]).optional(),
   oauthLabel: z.string().optional(),
   authHint: z.string().optional(),
@@ -500,8 +491,6 @@ export const ModelCatalogEntrySchema = z.object({
   maxTokens: z.number().int().min(1).optional(),
   /** Catalog stand-in so a provider appears before the user enters a real model id. */
   placeholder: z.boolean().optional(),
-  /** Models share one pinned HTTPS models-list URL that can be probed. */
-  catalogProbe: z.boolean().optional(),
   /** Ids the provider needs besides a key; a connection cannot save without them. */
   routingFields: z.array(ModelRoutingFieldSchema).optional(),
   /** A connection can limit requests to endpoints that keep no prompts or replies. */

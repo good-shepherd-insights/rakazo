@@ -10,7 +10,6 @@ import {
   withConnectionName,
 } from "./model-backups.js";
 import type { ModelBackupChoice, ModelCatalogEntry, ModelCredential } from "./model-connections.js";
-import { ModelRoleSettingsSchema } from "./model-roles.js";
 
 const catalog: ModelCatalogEntry[] = [
   {
@@ -18,27 +17,23 @@ const catalog: ModelCatalogEntry[] = [
     providerName: "Anthropic",
     id: "claude-sonnet",
     label: "Claude Sonnet",
-    billing: "",
   },
   {
     provider: "anthropic",
     providerName: "Anthropic",
     id: "claude-haiku",
     label: "Claude Haiku",
-    billing: "",
   },
   {
     provider: "unconnected",
     providerName: "Unconnected",
     id: "model-1",
     label: "Model 1",
-    billing: "",
   },
   {
     provider: "anthropic",
     id: "anthropic-placeholder",
     label: "Anthropic",
-    billing: "",
     placeholder: true,
   },
   {
@@ -46,7 +41,6 @@ const catalog: ModelCatalogEntry[] = [
     providerName: "OpenAI-compatible",
     id: "custom-from-catalog",
     label: "Custom from catalog",
-    billing: "",
   },
 ];
 const credentials: ModelCredential[] = [
@@ -104,7 +98,6 @@ describe("connected backup model choices", () => {
       auth: "both",
       id: "claude-sonnet",
       label: "Claude Sonnet",
-      billing: "",
     };
     const subscription = {
       id: "cred-claude",
@@ -128,7 +121,6 @@ describe("connected backup model choices", () => {
       providerName: "OpenRouter",
       id: "hosted-vision",
       label: "Hosted vision",
-      billing: "",
       managed: true,
     };
     const local = {
@@ -195,24 +187,21 @@ describe("connected backup model choices", () => {
         providerName: "Anthropic",
         id: "sonnet",
         label: "Sonnet",
-        billing: "",
       },
       {
         provider: "anthropic",
         providerName: "Anthropic",
         id: "haiku",
         label: "Haiku",
-        billing: "",
       },
-      { provider: "other", id: "other-model", label: "Other", billing: "" },
+      { provider: "other", id: "other-model", label: "Other" },
       {
         provider: "anthropic",
         id: "placeholder",
         label: "Anthropic",
-        billing: "",
         placeholder: true,
       },
-      { provider: "openai-compatible", id: "server-model", label: "Server model", billing: "" },
+      { provider: "openai-compatible", id: "server-model", label: "Server model" },
     ];
     const mobileCredentials: ModelCredential[] = [
       {
@@ -414,7 +403,7 @@ it("keeps saved Azure connections available for backup selection", () => {
   const current = { provider: "azure", modelId: "gpt-4o" };
   expect(
     connectedBackupOptions(
-      [{ provider: "azure", id: "gpt-4o", label: "GPT-4o", billing: "" }],
+      [{ provider: "azure", id: "gpt-4o", label: "GPT-4o" }],
       [
         {
           id: "credential-azure",
@@ -443,46 +432,4 @@ describe("withConnectionName", () => {
   it("stays fast on a long name full of brackets", () => {
     expectLinearTime(() => withConnectionName("M", `a (${"a (".repeat(100_000)}`));
   });
-});
-
-it("offers credit and personal funding for the same model as separate connection rows", () => {
-  const entry = {
-    provider: "provider-example",
-    id: "model-example",
-    label: "Example",
-    billing: "",
-    creditOfferingId: "offering-example",
-  };
-  const options = connectedBackupOptions(
-    [entry],
-    [
-      {
-        id: "personal-example",
-        provider: entry.provider,
-        label: "Personal",
-        hasKey: true,
-        isDefault: true,
-      },
-    ],
-  );
-  expect(options).toHaveLength(2);
-  expect(options).toContainEqual(
-    expect.objectContaining({
-      creditOfferingId: "offering-example",
-      connectionName: "Rakazo credits",
-    }),
-  );
-  expect(options).toContainEqual(expect.objectContaining({ credentialId: "personal-example" }));
-  expect(new Set(options.map(modelRoleChoiceKey)).size).toBe(2);
-});
-
-it("accepts distinct unpinned and credit-funded backups but rejects duplicate funding", () => {
-  const choice = { provider: "provider-example", modelId: "model-example" };
-  const credit = { ...choice, creditOfferingId: "offering-example" };
-  expect(
-    ModelRoleSettingsSchema.safeParse({ primary: null, backups: [choice, credit] }).success,
-  ).toBe(true);
-  expect(
-    ModelRoleSettingsSchema.safeParse({ primary: null, backups: [credit, credit] }).success,
-  ).toBe(false);
 });

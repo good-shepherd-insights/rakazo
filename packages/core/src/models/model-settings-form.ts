@@ -5,7 +5,7 @@ import type {
   ThinkingLevel,
 } from "@rakazo/contracts";
 import {
-  canonicalPiProviderId,
+  canonicalProviderId,
   DEFAULT_MODEL_CONTEXT_WINDOW,
   DEFAULT_MODEL_MAX_TOKENS,
   DEFAULT_THINKING_LEVEL,
@@ -71,8 +71,7 @@ export function catalogEntryFor<T extends Pick<ModelCatalogEntry, "provider" | "
 ): T | undefined {
   return catalog.find(
     (entry) =>
-      canonicalPiProviderId(entry.provider) === canonicalPiProviderId(provider) &&
-      entry.id === modelId,
+      canonicalProviderId(entry.provider) === canonicalProviderId(provider) && entry.id === modelId,
   );
 }
 
@@ -111,7 +110,7 @@ function servedModels(credential: ListedCredential, catalog: readonly ListedEntr
     : catalog
         .filter(
           (entry) =>
-            canonicalPiProviderId(entry.provider) === canonicalPiProviderId(credential.provider) &&
+            canonicalProviderId(entry.provider) === canonicalProviderId(credential.provider) &&
             !entry.placeholder &&
             (!entry.credentialIds || entry.credentialIds.includes(credential.id)),
         )

@@ -1,8 +1,6 @@
 import { rememberSignupAttribution } from "@rakazo/core/signup-attribution";
-import { rememberPartnerVisit } from "./partner-link";
 
 rememberSignupAttribution(window);
-void rememberPartnerVisit(window);
 
 const posthogKey = import.meta.env.PUBLIC_POSTHOG_KEY?.trim();
 

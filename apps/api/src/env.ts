@@ -1,17 +1,18 @@
 import { readFileSync } from "node:fs";
 import type { WorkspaceExportLimits } from "@rakazo/adapter-kit";
 import type {
+  AgentRuntimeKind,
   ApnsVoipConfig,
   MessagingEnvironmentValues,
   SandboxProviderOptions,
 } from "@rakazo/adapters";
 import {
   absoluteHttpOrigin,
+  agentRuntimeKind,
   apnsVoipConfig,
   autoReviewMinConfidence,
   deploymentLabsFromEnv,
   inboundOrigin,
-  liveModelCatalogEnabled,
   mcpStdioOptionsFromEnv,
   messagingEnvFromProcess,
   openAiCompatAllowPublicHosts,
@@ -27,7 +28,6 @@ import type { OidcConfig, SocialAuthConfig } from "@rakazo/auth";
 import { oidcAuthorizationParams, socialAuthFromFields } from "@rakazo/auth";
 import type { LabFeature, MinimumClientBuilds, NavLink } from "@rakazo/contracts";
 import { isPrivateNetworkHost, parseMinimumClientBuilds, parseNavLinks } from "@rakazo/contracts";
-import { parseCrispWebsiteId } from "@rakazo/contracts/content-security-policy";
 import {
   attachmentCountFromEnv,
   parseEnvFlag,
@@ -47,8 +47,6 @@ import {
   resolveSupervisorToken,
 } from "@rakazo/core/node/secrets-guard";
 import { getLogger, monitoringPseudonymSecret } from "@rakazo/logging";
-import type { CreditCode } from "./billing/credit-codes.js";
-import { parseCreditCodes } from "./billing/credit-codes.js";
 import type { DeploymentVoice } from "./voice/deployment-config.js";
 import { deploymentVoiceFromEnv } from "./voice/deployment-config.js";
 
@@ -90,8 +88,6 @@ export interface AppEnv extends MessagingEnvironmentValues {
   encryptionKey: string;
   contentEncryption: boolean;
   dataDir: string;
-  /** Opt-in Pi JSONL session recording under DATA_DIR/pi-sessions. Default off. */
-  piSessionRecording: boolean;
   /** Labs features this deployment turns on for every account. */
   deploymentLabs: LabFeature[];
   /** USER_DEVICES_ENABLED=false stops users connecting their own computers. Default on. */
@@ -102,11 +98,9 @@ export interface AppEnv extends MessagingEnvironmentValues {
   computerSettingsEnabled: boolean;
   /** Operator menu links that frame a same-origin page (RAKAZO_NAV_LINKS). */
   navLinks?: NavLink[];
-  /** Verified accounts that review plugin submissions, add stdio MCP servers, and grant access
+  /** Verified accounts that review plugin submissions and add stdio MCP servers
    * (RAKAZO_ADMIN_EMAILS), lowercased. */
   adminEmails: string[];
-  /** Codes an account owner redeems once for free credits (CREDIT_CODES), keyed by code. */
-  creditCodes: Map<string, CreditCode>;
   phoneCallsEnabled: boolean;
   phoneCallRingSeconds: number;
   phoneCallCooldownMinutes: number;
@@ -126,7 +120,7 @@ export interface AppEnv extends MessagingEnvironmentValues {
   /** Raw PAYMENT_WALLET_* values; createPaymentWalletProvider resolves them. */
   paymentWalletProvider: string | undefined;
   paymentWalletClientId: string | undefined;
-  agentRuntime: string;
+  agentRuntime: AgentRuntimeKind;
   deploymentModelKey: string | undefined;
   /** The deployment default model can run; see resolveDeploymentModel. */
   deploymentModelConfigured: boolean;
@@ -152,14 +146,7 @@ export interface AppEnv extends MessagingEnvironmentValues {
   emailReplyTo?: string;
   /** Mail to bots' addresses, posted by a relay; off unless the domain and secret are both set. */
   inboundEmail?: { domain: string; secret: string };
-  /** Billing turns on only when all three are set; self-hosted installs leave them unset. */
-  stripeSecretKey: string | undefined;
-  stripeWebhookSecret: string | undefined;
-  stripePriceId: string | undefined;
-  /** Reports signups and plan payments to the affiliate program; off when unset. */
-  dubApiKey: string | undefined;
   emailEmulator: boolean;
-  billingEmulator: boolean;
   /** A/B tests this deployment runs, by key; none by default. */
   experiments: string | undefined;
   slackClientId?: string;
@@ -187,8 +174,6 @@ export interface AppEnv extends MessagingEnvironmentValues {
   browserMonitoring:
     | { dsn: string; environment?: string; release?: string; pseudonymSecret?: string }
     | undefined;
-  /** Crisp chat on the paywall, for the hosted service; self-hosted installs leave it unset. */
-  crispWebsiteId?: string | null;
   /** DEMO_ACCOUNT_EMAIL and DEMO_ACCOUNT_PASSWORD, published to sign-in; only for throwaway demo servers. */
   demoAccount?: { email: string; password: string } | null;
 }
@@ -263,7 +248,6 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
   openAiCompatAllowPublicHosts(source);
   // Fail at boot rather than on the first review, which would quietly ask every time.
   autoReviewMinConfidence(source);
-  liveModelCatalogEnabled(source);
   const passwordAuth = source.AUTH_PASSWORD_ENABLED !== "false";
   if (!passwordAuth && !issuer)
     throw new Error("AUTH_PASSWORD_ENABLED=false requires OIDC configuration");
@@ -330,14 +314,12 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
     encryptionKey: resolveEncryptionKey(source),
     contentEncryption: resolveContentEncryption(source),
     dataDir: source.DATA_DIR ?? "./data",
-    piSessionRecording: source.PI_SESSION_RECORDING === "true",
     deploymentLabs: deploymentLabsFromEnv(source),
     userDevicesEnabled: parseEnvFlag("USER_DEVICES_ENABLED", source.USER_DEVICES_ENABLED, true),
     userDeviceForwardOrigin: userDeviceForwardOrigin(source.USER_DEVICE_FORWARD_ORIGIN),
     computerSettingsEnabled: source.COMPUTER_SETTINGS_ENABLED === "true",
     navLinks: parseNavLinks(source.RAKAZO_NAV_LINKS),
     adminEmails: list(source.RAKAZO_ADMIN_EMAILS).map((email) => email.toLowerCase()),
-    creditCodes: parseCreditCodes(source.CREDIT_CODES),
     ...phoneCallSettings(source),
     maxUploadSizeBytes: uploadSizeFromEnv(source),
     workspaceSaveLimits: workspaceSaveLimits(source),
@@ -357,7 +339,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
     cursorApiKey: optional(source.CURSOR_API_KEY),
     paymentWalletProvider: optional(source.PAYMENT_WALLET_PROVIDER),
     paymentWalletClientId: optional(source.PAYMENT_WALLET_CLIENT_ID),
-    agentRuntime: source.AGENT_RUNTIME ?? "pi",
+    agentRuntime: agentRuntimeKind(source.AGENT_RUNTIME),
     // Provider, model and key resolve together: see resolveDeploymentModel.
     deploymentModelKey: deploymentModel.key,
     deploymentModelConfigured: deploymentModel.configured,
@@ -384,13 +366,8 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
     emailFrom: optional(source.EMAIL_FROM),
     emailReplyTo: optional(source.EMAIL_REPLY_TO),
     inboundEmail: inboundEmailFromEnv(source),
-    stripeSecretKey: optional(source.STRIPE_SECRET_KEY),
-    stripeWebhookSecret: optional(source.STRIPE_WEBHOOK_SECRET),
-    stripePriceId: optional(source.STRIPE_PRICE_ID),
-    dubApiKey: optional(source.DUB_API_KEY),
     emailEmulator: source.EMAIL_EMULATOR === "true" && source.NODE_ENV !== "production",
     experiments: optional(source.EXPERIMENTS),
-    billingEmulator: source.BILLING_EMULATOR === "true" && source.NODE_ENV !== "production",
     slackClientId: optional(source.SLACK_CLIENT_ID),
     slackClientSecret: optional(source.SLACK_CLIENT_SECRET),
     messagingOpenSignup: source.MESSAGING_OPEN_SIGNUP === "true",
@@ -411,7 +388,6 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
     gitSha: optional(source.GIT_SHA) ?? optional(source.RAKAZO_GIT_SHA),
     minimumClientBuilds: parseMinimumClientBuilds(source.RAKAZO_MIN_CLIENT_BUILD),
     browserMonitoring: browserMonitoringFromEnv(source),
-    crispWebsiteId: parseCrispWebsiteId(source.CRISP_WEBSITE_ID),
     demoAccount: demoAccountFromEnv(source),
   };
 }

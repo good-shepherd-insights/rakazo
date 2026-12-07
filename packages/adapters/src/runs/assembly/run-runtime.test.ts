@@ -3,6 +3,7 @@ import { resolveEncryptionKey } from "@rakazo/core/node/secrets-guard";
 import { describe, expect, it } from "vitest";
 import { mcpStdioOptionsFromEnv } from "../../mcp/mcp-connector.js";
 import { resolveDeploymentModel } from "../../models/deployment-model.js";
+import { agentRuntimeKind } from "../../runtime/agent-runtime-kind.js";
 import { webOriginFromEnv } from "../../server/server-foundation.js";
 import { workspaceSaveLimits } from "../../storage/workspace-save-policy.js";
 import { deploymentLabsFromEnv } from "../labs-env.js";
@@ -40,6 +41,7 @@ function previousWorkerValues(source: NodeJS.ProcessEnv) {
     workspaceSaveLimits: workspaceSaveLimits(source),
     inboundEmailDomain: source.INBOUND_EMAIL_DOMAIN?.trim().toLowerCase() || undefined,
     webOrigin: webOriginFromEnv(source),
+    agentRuntime: agentRuntimeKind(source.AGENT_RUNTIME),
   };
 }
 
@@ -52,7 +54,7 @@ describe("runRuntimeEnvFromProcess", () => {
       ENCRYPTION_KEY: "offline-encryption-key-at-least-32-chars",
       COMPOSIO_API_KEY: " composio-key ",
       CURSOR_API_KEY: " cursor-key ",
-      PI_DEFAULT_PROVIDER: "openrouter",
+      DEFAULT_MODEL_PROVIDER: "openrouter",
       OPENROUTER_API_KEY: "openrouter-key",
       MCP_STDIO_ENABLED: "true",
       MCP_STDIO_ALLOWED_COMMANDS: " npx, uvx ,,",

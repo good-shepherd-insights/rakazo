@@ -2,7 +2,6 @@ import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useTimeout } from "@rakazo/chat-ui/hooks";
 import type { ComputerMode, ComputerReleaseReason } from "@rakazo/contracts";
-import { isComputerAllowanceUsed } from "@rakazo/contracts";
 import type { ScreenPageState } from "@rakazo/core";
 import {
   COMPUTER_CONTROL_HEARTBEAT_MS,
@@ -15,7 +14,7 @@ import {
 } from "@rakazo/core";
 import { computerPreviewPlaceholder } from "@rakazo/i18n/computer-preview";
 import { computerLabel } from "@rakazo/i18n/computer-usage";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import type { RefObject } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -76,7 +75,6 @@ export default function Computer() {
   const sideInsets = useSideInsets();
   const { t } = useLingui();
   const tokens = useMobileTokens();
-  const router = useRouter();
   const windowSize = useWindowDimensions();
   const stacked = stacksAtTextScale(windowSize.fontScale);
   const folds = useFoldRegions();
@@ -443,9 +441,7 @@ export default function Computer() {
       : computerPreviewPlaceholder(computer?.state, booting, "takeControl"));
   // Booting shows in the preview; the header and Back stay, and leaving lets the boot finish.
   const bootPending = booting || computer?.state === "booting";
-  // Retrying cannot help once the hours are spent; only a plan change can.
-  const allowanceUsed = computer?.state !== "running" && isComputerAllowanceUsed(error);
-  const canRetry = !allowanceUsed && !bootPending && (bootFailed || computer?.state === "error");
+  const canRetry = !bootPending && (bootFailed || computer?.state === "error");
   const screenRetry =
     unreachableScreen ||
     (computer?.state === "running" && screenOriginError && Boolean(screenError));
@@ -490,15 +486,6 @@ export default function Computer() {
         </Text>
       ) : null}
       {retryScreenAction}
-      {allowanceUsed ? (
-        <NativeActionButton
-          label={t`Upgrade`}
-          prominence="primary"
-          size="default"
-          style={{ marginBottom: 16 }}
-          onPress={() => router.push("/billing")}
-        />
-      ) : null}
       {canRetry ? (
         <NativeActionButton
           label={t`Try again`}

@@ -1,9 +1,12 @@
 import { RPCHandler } from "@orpc/server/fetch";
 import { SecretStoreUnavailableError } from "@rakazo/adapter-kit";
-import { listPiCatalog } from "@rakazo/adapters";
-import type { Actor, BillingStatus } from "@rakazo/contracts";
-import { MAX_MODEL_SETTINGS_PER_CONNECTION, REPLY_QUOTE_MAX_LENGTH } from "@rakazo/contracts";
-import { MODEL_REQUIRED_SEND_ERROR } from "@rakazo/core";
+import { listModelCatalog } from "@rakazo/adapters";
+import type { Actor } from "@rakazo/contracts";
+import {
+  DEFAULT_MODEL_CONTEXT_WINDOW,
+  MAX_MODEL_SETTINGS_PER_CONNECTION,
+  REPLY_QUOTE_MAX_LENGTH,
+} from "@rakazo/contracts";
 import type { PrismaClient } from "@rakazo/db";
 import { describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
@@ -20,9 +23,8 @@ describe("model setup gate", () => {
     deploymentModelHostCredentials?: boolean;
     deploymentModelCredentialCipher?: string;
     savedDeploymentModel?: boolean;
-    /** A default an admin saved with its key; "credits" saves it where credits ignore it. */
-    adminDeploymentModel?: boolean | "credits";
-    funding?: Pick<BillingStatus, "creditPurchasesEnabled" | "funding" | "balanceUsd">;
+    /** A default an admin saved with its key. */
+    adminDeploymentModel?: boolean;
   }) {
     const prisma = {
       user: {
@@ -48,7 +50,6 @@ describe("model setup gate", () => {
                 deploymentModelProvider: "anthropic",
                 deploymentModelId: "claude-sonnet-5",
                 deploymentModelCredentialCipher: "sealed-admin-key",
-                modelCreditsEnabled: options.adminDeploymentModel === "credits",
               }
             : options.deploymentModelCredentialCipher
               ? { deploymentModelCredentialCipher: options.deploymentModelCredentialCipher }
@@ -60,7 +61,6 @@ describe("model setup gate", () => {
     } as unknown as PrismaClient;
     const deps = {
       prisma,
-      billing: options.funding && { status: vi.fn().mockResolvedValue(options.funding) },
       env: {
         agentRuntime: options.agentRuntime,
         maxUploadSizeBytes: options.maxUploadSizeBytes,
@@ -125,7 +125,7 @@ describe("model setup gate", () => {
   );
 
   it("refuses to start a run when no model is configured", async () => {
-    const { actor, handler } = modelGateDeps({ agentRuntime: "pi" });
+    const { actor, handler } = modelGateDeps({ agentRuntime: "mastra" });
 
     const response = await call(handler, actor, "threads/send", {
       botId: "bot-1",
@@ -154,7 +154,7 @@ describe("model setup gate", () => {
 
   it("accepts a configured deployment model as model configuration", async () => {
     const { actor, handler } = modelGateDeps({
-      agentRuntime: "pi",
+      agentRuntime: "mastra",
       deploymentModelConfigured: true,
     });
 
@@ -166,28 +166,11 @@ describe("model setup gate", () => {
     });
   });
 
-  it("keeps an unfunded deployment model out of Settings and offers to connect one from chat", async () => {
-    const { actor, handler } = modelGateDeps({
-      agentRuntime: "pi",
-      deploymentModelConfigured: true,
-      funding: { creditPurchasesEnabled: true, funding: "byok", balanceUsd: 0 },
-    });
-    const role = await call(handler, actor, "models/role", { role: "main", scope: "account" });
-    expect(role.status).toBe(200);
-    await expect(role.json()).resolves.toMatchObject({ json: { deploymentPrimary: null } });
-
-    const send = await call(handler, actor, "threads/send", { botId: "bot-1", text: "hello" });
-    expect(send.status).toBe(400);
-    await expect(send.json()).resolves.toMatchObject({
-      json: { message: MODEL_REQUIRED_SEND_ERROR },
-    });
-  });
-
   it.each([false, true])(
     "shows a saved deployment model only while the deployment can run it (%s)",
     async (deploymentModelConfigured) => {
       const { actor, handler } = modelGateDeps({
-        agentRuntime: "pi",
+        agentRuntime: "mastra",
         deploymentModelConfigured,
         savedDeploymentModel: true,
       });
@@ -205,11 +188,11 @@ describe("model setup gate", () => {
 
   it("names the provider the deployment default runs on with host credentials", async () => {
     const hostCredentials = modelGateDeps({
-      agentRuntime: "pi",
+      agentRuntime: "mastra",
       deploymentModelConfigured: true,
       deploymentModelHostCredentials: true,
     });
-    const keyed = modelGateDeps({ agentRuntime: "pi", deploymentModelConfigured: true });
+    const keyed = modelGateDeps({ agentRuntime: "mastra", deploymentModelConfigured: true });
 
     const withHost = await call(hostCredentials.handler, hostCredentials.actor, "me", null);
     const withKey = await call(keyed.handler, keyed.actor, "me", null);
@@ -226,7 +209,10 @@ describe("model setup gate", () => {
   });
 
   it("runs members without a model on the one an admin set, without an environment model", async () => {
-    const { actor, handler } = modelGateDeps({ agentRuntime: "pi", adminDeploymentModel: true });
+    const { actor, handler } = modelGateDeps({
+      agentRuntime: "mastra",
+      adminDeploymentModel: true,
+    });
 
     const me = await call(handler, actor, "me", null);
     await expect(me.json()).resolves.toEqual({
@@ -242,25 +228,9 @@ describe("model setup gate", () => {
     });
   });
 
-  it("names host credentials while an admin's ignored model leaves the environment's running", async () => {
-    const { actor, handler } = modelGateDeps({
-      agentRuntime: "pi",
-      deploymentModelConfigured: true,
-      deploymentModelHostCredentials: true,
-      adminDeploymentModel: "credits",
-    });
-    const me = await call(handler, actor, "me", null);
-    await expect(me.json()).resolves.toEqual({
-      json: expect.objectContaining({
-        defaultProvider: "openrouter",
-        hostCredentialProvider: "openrouter",
-      }),
-    });
-  });
-
   it("does not accept a stored deployment cipher the executor cannot use", async () => {
     const { actor, handler } = modelGateDeps({
-      agentRuntime: "pi",
+      agentRuntime: "mastra",
       deploymentModelCredentialCipher: "legacy-ciphertext",
     });
 
@@ -354,7 +324,7 @@ describe("model settings", () => {
         },
         env: { defaultModel: "model-fixture" },
       } as unknown as RouterDeps;
-      const connector = createModelConnector(deps, { read: vi.fn() } as never);
+      const connector = createModelConnector(deps);
       await expect(
         connector.connectModelCredential(
           actor,
@@ -404,7 +374,7 @@ describe("model settings", () => {
         webOrigin: "http://127.0.0.1:5173",
         screenProxySecret: "fake-test-secret",
         sandboxProvider: "fake",
-        agentRuntime: "pi",
+        agentRuntime: "mastra",
       },
     } as unknown as RouterDeps;
     const handler = appHandler(deps);
@@ -470,12 +440,12 @@ describe("model settings", () => {
   });
 
   it("rejects output-only overrides that fill the model's default context", async () => {
-    const known = listPiCatalog().find((entry) => entry.provider === "zai" && entry.contextWindow)!;
+    const known = listModelCatalog().find((entry) => entry.provider === "zai-coding-plan")!;
     for (const input of [
       {
-        provider: "zai",
+        provider: "zai-coding-plan",
         modelId: known.id,
-        window: known.contextWindow!,
+        window: DEFAULT_MODEL_CONTEXT_WINDOW,
         secret: "sk-synthetic-key",
       },
       {
@@ -500,31 +470,25 @@ describe("model settings", () => {
     }
   });
 
+  // A catalog model has no output cap of its own (the provider's default applies), so only a
+  // compatible model's default cap bounds a context-only override.
   it("rejects a context-only override below the model's default output cap", async () => {
-    const known = listPiCatalog().find(
-      (entry) => entry.provider === "zai" && entry.contextWindow && entry.maxTokens,
-    )!;
-    for (const input of [
-      { provider: "zai", modelId: known.id, secret: "sk-synthetic-key" },
-      {
-        provider: "openai-compatible",
-        modelId: "served",
-        secret: JSON.stringify({
-          kind: "openai_compatible",
-          apiKey: "fake-key",
-          baseUrl: "https://example.com/v1",
-        }),
-      },
-    ]) {
-      const { call, deps } = settingsDeps(input.secret, input.modelId, input.provider);
-      const response = await call({
-        credentialId: "connection-1",
-        modelId: input.modelId,
-        settings: { contextWindow: 1 },
-      });
-      expect(response.status).toBe(400);
-      expect(deps.secrets.put).not.toHaveBeenCalled();
-    }
+    const { call, deps } = settingsDeps(
+      JSON.stringify({
+        kind: "openai_compatible",
+        apiKey: "fake-key",
+        baseUrl: "https://example.com/v1",
+      }),
+      "served",
+      "openai-compatible",
+    );
+    const response = await call({
+      credentialId: "connection-1",
+      modelId: "served",
+      settings: { contextWindow: 1 },
+    });
+    expect(response.status).toBe(400);
+    expect(deps.secrets.put).not.toHaveBeenCalled();
   });
 
   it("caps how many models on one connection keep their own settings", async () => {
@@ -802,7 +766,7 @@ describe("model set default auth", () => {
     expect(main[0]).toMatchObject({ credentialId: personal.id, thinkingLevel: "high" });
   });
 
-  it("rebinds a Spark API-key preference when another Codex model becomes the default", async () => {
+  it("keeps a Spark API-key preference and gives another Codex default to the sign-in", async () => {
     const older = new Date("2026-01-01T00:00:00.000Z");
     const newer = new Date("2026-02-01T00:00:00.000Z");
     const apiCredential = {
@@ -877,14 +841,14 @@ describe("model set default auth", () => {
     await expect(response.json()).resolves.toEqual({ json: { ok: true } });
     expect(load).toHaveBeenCalledWith("cipher-oauth", "secret-oauth");
     expect(upsert).toHaveBeenCalledTimes(1);
-    // Pi no longer bundles Spark for Codex, so its binding is no longer an auth-restricted
-    // model to protect and the older credential takes the new default.
+    // A ChatGPT sign-in cannot call Spark by default, so the API key keeps it and the sign-in
+    // takes the new default.
     expect(upsert).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
           userId_credentialId: {
             userId: actor.userId,
-            credentialId: "cred-api",
+            credentialId: "cred-oauth",
           },
         },
         create: expect.objectContaining({ modelId: luna }),
@@ -1159,7 +1123,7 @@ describe("bot model auth on save", () => {
     );
   });
 
-  it("rejects setting Codex Spark, which Pi no longer bundles, on the space's ChatGPT credential", async () => {
+  it("rejects setting Codex Spark on the space's ChatGPT credential", async () => {
     const oauthCredential = credentialRow("cred-oauth", "secret-oauth");
     const { preferenceFindFirst, handler } = saveDeps({
       modelId: luna,
@@ -1182,7 +1146,7 @@ describe("bot model auth on save", () => {
     await expect(response.json()).resolves.toEqual({
       json: expect.objectContaining({
         code: "BAD_REQUEST",
-        message: "Unknown model for that provider",
+        message: expect.stringMatching(/not available with your current sign-in/i),
       }),
     });
     expect(preferenceFindFirst).toHaveBeenCalledWith(
@@ -1198,7 +1162,7 @@ describe("bot model auth on save", () => {
   it("accepts Spark when the preference that owns that model is an API key", async () => {
     const apiCredential = credentialRow("cred-api", "secret-api");
     const oauthCredential = credentialRow("cred-oauth", "secret-oauth");
-    const { secretFindFirst, handler } = saveDeps({
+    const { handler } = saveDeps({
       modelId: luna,
       preferences: (args) => {
         if (args.where.modelId === spark) {
@@ -1218,11 +1182,6 @@ describe("bot model auth on save", () => {
     });
 
     expect(response.status).toBe(200);
-    expect(secretFindFirst).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({ id: "secret-api", userId: actor.userId, spaceId: null }),
-      }),
-    );
   });
 
   it("undoes a chat-made settings change only while it still holds", async () => {

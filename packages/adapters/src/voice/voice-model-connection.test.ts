@@ -46,7 +46,11 @@ function deps(options: {
     put: vi.fn(),
     delete: vi.fn(),
   };
-  return { prisma, secretStore, deps: { prisma, secretStore } as unknown as VoiceKeyDeps };
+  return {
+    prisma,
+    secretStore,
+    deps: { prisma, secretStore } as unknown as VoiceKeyDeps,
+  };
 }
 
 describe("resolveVoiceKey", () => {

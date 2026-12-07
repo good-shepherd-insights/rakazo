@@ -8,8 +8,6 @@ import {
 } from "@rakazo/core";
 import { promptSourceVersion } from "@rakazo/core/node/prompt-source-version";
 import { teamWorkspaceInstruction } from "../../computers/screens/computer-support.prompt.js";
-import { CONTEXT_POLICY_SETTINGS } from "../../runtime/context/runtime-context.js";
-import { HISTORY_FORMAT_VERSION } from "../../runtime/pi/pi-runtime-history.js";
 import { TASK_CATALOG_GUIDANCE } from "../../tasks/task-catalog.prompt.js";
 import { builtinAgentTools } from "../../tools/builtin.tool-definition.js";
 import { searchHistoryThisChat } from "../../tools/builtin-memory.tool-definition.js";
@@ -33,7 +31,7 @@ declare const __RAKAZO_PROMPT_SOURCE_VERSION__: string;
 /**
  * Everything we change when tuning a bot's behavior, rendered from fixed placeholders: the system
  * prompt templates with every built-in tool offered and with none, the built-in tool descriptions,
- * the reply-quote format, the history replay format version and the context policy. Never reads user data, so it is the same on every run
+ * and the reply-quote format. Never reads user data, so it is the same on every run
  * of one release.
  */
 export function promptVersionParts() {
@@ -46,8 +44,6 @@ export function promptVersionParts() {
       typeof __RAKAZO_PROMPT_SOURCE_VERSION__ === "string"
         ? __RAKAZO_PROMPT_SOURCE_VERSION__
         : promptSourceVersion(fileURLToPath(new URL("../../../../../", import.meta.url))),
-    historyFormat: HISTORY_FORMAT_VERSION,
-    context: CONTEXT_POLICY_SETTINGS,
     tools: [...builtinAgentTools, searchHistoryThisChat].map((tool) => [
       tool.name,
       tool.description,

@@ -5,7 +5,7 @@ import type {
   AgentRunRequest,
   AgentRuntime,
 } from "@rakazo/adapter-kit";
-import type { CacheDecisionMeasurement, EvalPricing, MeasuredCall } from "./measurement.js";
+import type { EvalPricing, MeasuredCall } from "./measurement.js";
 import { measureCalls } from "./measurement.js";
 
 /** Controlled prefix replay, not a retention-time test. No keepalive requests are issued. */
@@ -13,7 +13,6 @@ export async function runCachePrefixProbe(
   runtime: AgentRuntime,
   model: AgentRunModel,
   pricing: EvalPricing,
-  decisions: readonly CacheDecisionMeasurement[] = [],
 ) {
   const experiment = randomUUID();
   const scope = {
@@ -31,7 +30,6 @@ export async function runCachePrefixProbe(
   const rows = [];
   for (const [index, phase] of phases.entries()) {
     const calls = new Map<string, MeasuredCall>();
-    const firstDecision = decisions.length;
     const runId = randomUUID();
     const collect = (event: Parameters<NonNullable<AgentRunRequest["onUsage"]>>[0]) => {
       calls.set(event.callId ?? "single-probe-call", {
@@ -82,7 +80,6 @@ export async function runCachePrefixProbe(
       failed,
       latencyMs: Date.now() - started,
       firstResponseMs,
-      cacheDecisions: decisions.slice(firstDecision),
       ...measureCalls([...calls.values()], pricing, model.cacheCapabilities?.minimumTokens),
     });
     if (failed) break; // Never continue after a failed reservation or incomplete provider call.

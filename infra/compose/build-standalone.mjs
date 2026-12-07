@@ -40,8 +40,22 @@ function mergeService(name, base, overlay) {
   return merged;
 }
 
+// A compat-shim marker above a key in a source file stays above that key here, so the cleanup
+// that removes the shim later still finds every place it reaches.
+function keepShimMarkers(text, sources) {
+  const markers = new Map();
+  for (const source of sources)
+    for (const match of source.matchAll(/^\s*(# compat-shim\(.*)\n\s*([\w.-]+):/gm))
+      markers.set(match[2], match[1]);
+  return text.replace(/^(\s*)([\w.-]+):/gm, (line, indent, key) =>
+    markers.has(key) ? `${indent}${markers.get(key)}\n${line}` : line,
+  );
+}
+
 export function buildStandalone() {
-  const read = (file) => parse(readFileSync(path.join(here, file), "utf8"), { merge: true });
+  const files = ["docker-compose.images.yml", "docker-compose.standalone.overlay.yml"];
+  const sources = files.map((file) => readFileSync(path.join(here, file), "utf8"));
+  const read = (file) => parse(sources[files.indexOf(file)], { merge: true });
   const base = read("docker-compose.images.yml");
   const overlay = read("docker-compose.standalone.overlay.yml");
 
@@ -62,12 +76,15 @@ export function buildStandalone() {
 
   return (
     header +
-    stringify(merged, {
-      aliasDuplicateObjects: false,
-      compat: "yaml-1.1",
-      lineWidth: 0,
-      nullStr: "",
-    })
+    keepShimMarkers(
+      stringify(merged, {
+        aliasDuplicateObjects: false,
+        compat: "yaml-1.1",
+        lineWidth: 0,
+        nullStr: "",
+      }),
+      sources,
+    )
   );
 }
 

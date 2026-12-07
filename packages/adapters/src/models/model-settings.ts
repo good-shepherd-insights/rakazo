@@ -1,6 +1,6 @@
 import type { ModelSettings } from "@rakazo/contracts";
 import { DEFAULT_MODEL_MAX_TOKENS, withModelDefaults } from "@rakazo/contracts";
-import { REASONING_MODEL_MAX_TOKENS } from "../runtime/pi/pi-runtime-limits.js";
+import { REASONING_MODEL_MAX_TOKENS } from "../runtime/runtime-limits.js";
 import { isPrivateOpenAiCompatibleHostname } from "./endpoints/openai-compatible-url.js";
 import type { StoredModelSecret } from "./model-secret.js";
 import { catalogKnowsModel, compatibleModelSeesImages } from "./model-vision.js";
@@ -22,7 +22,7 @@ export function connectionModelSettings(
   const settings = savedModelSettings(secret, modelId, credential);
   if (!catalogKnowsModel(provider, modelId)) {
     if (secret.kind !== "openai_compatible") return settings;
-    const merged = withModelDefaults(compatibleModelDefaults(secret, modelId), settings);
+    const merged = withModelDefaults(compatibleModelDefaults(secret), settings);
     // The list names the model's ceiling; a request asks for the usual modest share of it.
     if (settings.maxTokens === undefined && merged.maxTokens !== undefined)
       merged.maxTokens = Math.min(
@@ -36,18 +36,16 @@ export function connectionModelSettings(
 }
 
 /**
- * What a compatible model does until its own settings say otherwise: what the server's model
- * list said, else image input and thinking, as most models today have both. A model on a local
- * or private server is assumed to have neither, as small local models often lack them.
+ * What a compatible model does until its own settings say otherwise: image input and thinking,
+ * as most models today have both. A model on a local or private server is assumed to have
+ * neither, as small local models often lack them.
  */
 export function compatibleModelDefaults(
   secret: Extract<StoredModelSecret, { kind: "openai_compatible" }>,
-  modelId: string,
 ): ModelSettings {
-  const listed = secret.listedModels?.[modelId.trim()] ?? {};
   const url = URL.parse(secret.baseUrl);
-  if (url && isPrivateOpenAiCompatibleHostname(url.hostname)) return listed;
-  return { images: true, reasoning: true, ...listed };
+  if (url && isPrivateOpenAiCompatibleHostname(url.hostname)) return {};
+  return { images: true, reasoning: true };
 }
 
 function savedModelSettings(

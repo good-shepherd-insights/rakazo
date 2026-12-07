@@ -16,7 +16,6 @@ describe("createAgentImportServices mcpCredentialValues", () => {
         secrets: { load },
       } as unknown as Parameters<typeof createAgentImportServices>[0]["deps"],
       repos: {} as Parameters<typeof createAgentImportServices>[0]["repos"],
-      codexCatalog: {} as Parameters<typeof createAgentImportServices>[0]["codexCatalog"],
       verifyModelConnection: vi.fn(),
       botModelValidation: vi.fn(),
       prepareMcpServer: vi.fn(),

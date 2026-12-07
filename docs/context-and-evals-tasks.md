@@ -84,7 +84,7 @@ Completed delivery steps:
   without history tools need a bounded fallback that does not discard old
   facts while implying that retrieval remains available. Verify actual default
   provider requests and background compaction behavior.
-  Retrieval is shared by executor, main Pi, and child Pi. Undefined and explicit
+  Retrieval is shared by executor, main the previous runtime, and child the previous runtime. Undefined and explicit
   retrieval emit identical provider messages and tools with a history backend.
   Standalone fallback preserves 40 fitting originals and enforces a small
   model budget. Actual default product tests verify scoped reads, all twelve
@@ -94,7 +94,7 @@ Completed delivery steps:
   Electron E2E. Validate and sanitize the final reports.
   Final checks pass: 372 unit suites / 3,821 tests, 19 package type checks,
   mobile TypeScript, lint (21 existing warnings), 140 focused checks including
-  24 PostgreSQL checks, and 14 actual Pi checks. No local Electron E2E ran.
+  24 PostgreSQL checks, and 14 actual the previous runtime checks. No local Electron E2E ran.
 - [x] Qualify the selected policy on the final default/fallback source: all 54
   unchanged workflows with three trials per case and no failed or skipped gate.
   This final paid run carries cumulative spend forward rather than starting
@@ -109,7 +109,7 @@ Completed delivery steps:
 
 ## PR integration verification
 
-Integration against the current main branch uses Pi 0.87.1 and its transcript
+Integration against the current main branch uses the previous runtime and its transcript
 system messages, preserves upstream authentication and streaming safeguards, and
 uses the existing generic `maxTokens` setting rather than a second output limit.
 History selection preserves system instructions, section patches, tool deltas,
@@ -153,7 +153,7 @@ passing workflows and 43 not run, charged USD 0.01331646 across 31 calls, and ze
 background/cleanup failures or reservations. The cumulative charge is now
 USD 1.339721345, leaving USD 3.660278655; no allowance was reset.
 
-The original cache ordering is restored. An actual Pi provider regression now
+The original cache ordering is restored. An actual the previous runtime provider regression now
 assembles instructions through the executor helper rather than hand-writing the
 expected order: changing group, messaging, memory, and scratchpad context preserves
 the complete stable instruction prefix and tool schemas. All 109 focused checks
@@ -168,7 +168,7 @@ is USD 1.43272518, leaving USD 3.56727482 under the original USD 5 cap.
 
 A provider-neutral instruction now requires copying opaque pagination cursors
 exactly and rechecking the last successful result after a rejected cursor. This
-stable guidance precedes changing context. Existing actual Pi and twelve-page
+stable guidance precedes changing context. Existing actual the previous runtime and twelve-page
 product regressions cover the outgoing instructions and preserved continuation
 values. The full unchanged qualification of this correction completed 54 workflows: 53
 passed. All twelve distant-recall trials, all 27 repeated answers, and five of six
@@ -230,7 +230,7 @@ subsequent loaded messages. Invalid coverage falls back to the recent window.
 Summaries are capped at 20,000 characters and new transcripts at 40,000 characters.
 Compaction currently uses counts and character caps rather than a model context budget.
 
-Before the partial work, the Pi runtime exposed cache read and write usage,
+Before the partial work, the the previous runtime runtime exposed cache read and write usage,
 reasoning usage, total tokens, and estimated cost. Rakazo forwarded and persisted
 only input and output counts. The eval runner measured tokens, tool calls, and
 latency but always reported cost as null. General text and tool-result compaction
@@ -238,15 +238,15 @@ within a running agent loop was not implemented; screenshot context had separate
 pruning. Recheck these
 statements against the audited revision before describing them as current behavior.
 
-Pi provides context transformation and next-turn hooks. First implement behavior
-through these boundaries. Change or patch Pi only if a deterministic reproducer
+The previous runtime provides context transformation and next-turn hooks. First implement behavior
+through these boundaries. Change or patch the previous runtime only if a deterministic reproducer
 demonstrates a missing capability; do not replace the runtime speculatively.
 
 Relevant implementation locations:
 
 - `packages/adapters/src/runs/executor/executor.ts`
 - `packages/adapters/src/runtime/context/history-compaction.ts`
-- `packages/adapters/src/runtime/pi/pi-runtime.ts`
+- (a module removed with that runtime)
 - `packages/adapter-kit/src/types.ts`
 - `packages/db/src/threads/messages.ts` and `packages/db/prisma/schema.prisma`
 - `apps/api/src/content/search.ts`
@@ -277,7 +277,7 @@ and reproducible baseline rather than repeating or assuming earlier progress.
 - [x] Define provider-neutral usage fields with documented semantics and optional
   or nullable measurements for uncached input, cache reads, cache writes, output,
   reasoning, total tokens, and cost provenance.
-- [x] Audit the installed Pi provider mappings. Pi input excludes cache buckets;
+- [x] Audit the installed the previous runtime provider mappings. The previous runtime input excludes cache buckets;
   reasoning is a subset of output. Normalize without counting either twice.
   Distinguish omitted upstream usage from genuine reported zero usage.
 - [x] Forward usage from normal model calls and subagents. Retain reported usage
@@ -292,7 +292,7 @@ and reproducible baseline rather than repeating or assuming earlier progress.
 - [x] Verify through deterministic model endpoint fixtures and persisted records.
 
 Acceptance: fixtures with known cache and reasoning breakdowns produce exact
-totals through the real Pi and executor boundary. Unsupported measurements remain
+totals through the real the previous runtime and executor boundary. Unsupported measurements remain
 unknown. No real inference is required for these checks.
 
 ### 2 Make eval measurement trustworthy
@@ -302,7 +302,7 @@ unknown. No real inference is required for these checks.
   Define whether first response means first streamed text or first visible output.
 - [x] Record model, connection type, strategy, fixture version, code revision,
   pricing source, and pricing version without exposing account identifiers or credentials.
-- [x] Treat Pi catalog costs as estimates. Do not interpret compatible models'
+- [x] Treat the previous runtime catalog costs as estimates. Do not interpret compatible models'
   zero price placeholders as free inference. Support explicit pricing metadata
   through generic configuration; leave unavailable prices unknown.
 - [x] Report answer, setup, retrieval, subagent, and compaction costs separately
@@ -396,7 +396,7 @@ Eval reports include the creation and maintenance cost of generated snapshots.
 - [x] Keep selection deterministic and free of inference. Assemble existing snapshots,
   original messages, summaries, and authoritative task state without rewriting them.
 - [x] Integrate budget enforcement before the first call and subsequent tool-loop calls
-  through Pi hooks, preserving valid tool-call/result pairs, steering, and cancellation.
+  through the previous runtime hooks, preserving valid tool-call/result pairs, steering, and cancellation.
 - [x] Handle oversized individual messages and compaction backlog without stalling
   a cursor or silently assuming unavailable history has been summarized.
 - [x] Trigger paid compaction only when needed to proceed within the budget or when
@@ -529,7 +529,7 @@ authorization. Do not restart a timed-out observation as a second paid process.
 ## Verification and delivery
 
 Use deterministic offline checks for contracts, authorization, accounting,
-retrieval, context budgets, and cache policy. Run focused unit tests and the Pi
+retrieval, context budgets, and cache policy. Run focused unit tests and the the previous runtime
 protocol suite for runtime changes, and product integration checks for database
 and executor changes. Do not routinely run desktop Electron E2E locally.
 
@@ -553,7 +553,7 @@ Complete `docs/context-and-evals-tasks.md`, beginning with its Next goal handoff
 and an audit of the current evidence. Reuse verified work; do not repeat completed
 implementation phases without a reason. Preserve unrelated
 working-tree changes and the existing prompt-order fix. Start by preserving full
-Pi usage and making eval accounting trustworthy, then establish a baseline before
+The previous runtime usage and making eval accounting trustworthy, then establish a baseline before
 changing retrieval and context selection. Explore message snapshots and linked
 background work against the baseline. Context selection must be free of inference;
 cache expiry alone must never trigger paid compaction or keepalive requests. Use
@@ -572,7 +572,7 @@ tradeoffs, and unresolved limitations here as the goal progresses.
 
 At plan handoff, the working tree contains partial usage accounting, scoped history
 retrieval, deterministic context and cache helpers, and eval reporting changes.
-The Pi runtime integration, complete outgoing-prefix verification, live strategy
+The the previous runtime runtime integration, complete outgoing-prefix verification, live strategy
 comparison, and default selection still require a goal audit and completion.
 Existing reports in `docs/evals/` are inputs to that audit, not evidence that the
 whole checklist is complete. The implementation goal resumed after this handoff.
@@ -581,8 +581,8 @@ whole checklist is complete. The implementation goal resumed after this handoff.
 
 - The runtime invokes the shared context policy inside the guarded provider call,
   before spend reservation, for both main agents and subagents. Screenshot pruning
-  still runs first. Generic configured cache retention is forwarded to Pi.
-- `packages/testkit/src/runtime/pi-offline.test.ts` verifies actual outgoing HTTP requests
+  still runs first. Generic configured cache retention is forwarded to the previous runtime.
+- `packages/testkit/src/runtime/runtime-offline.test.ts` verifies actual outgoing HTTP requests
   for retrieval, snapshots, and cache-aware strategies, oversized tool-result
   shortening, intact tool pairs, delegated tool loops, and rejection of oversized
   required input before provider invocation or spend reservation. All 11 tests passed.
@@ -592,7 +592,7 @@ whole checklist is complete. The implementation goal resumed after this handoff.
   UTF-8 bytes and framing provide a conservative text estimate rather than an
   exact tokenizer count. Unknown images use their encoded bytes; this is not a
   universal upper bound for every provider's vision processing. Provider-specific
-  image estimates can improve this bound. Pi estimates known image dimensions per
+  image estimates can improve this bound. The previous runtime estimates known image dimensions per
   composited frame by fitting within 2048×2048 without upscaling, then taking
   `max(1024, 85 + 170 * ceil(width / 512) * ceil(height / 512), ceil(width * height / 750))`.
   This conservatively bounds the [OpenAI standard tile policy](https://developers.openai.com/api/docs/guides/images-vision)
@@ -623,14 +623,14 @@ whole checklist is complete. The implementation goal resumed after this handoff.
 - Local history retrieval has bounded search results, message-window pagination,
   within-message text pagination, and separate linked-run, outcome, and artifact
   cursors. Original facts remain reachable without sending the whole catalog.
-- PostgreSQL and executor/Pi fixtures cover group membership, channel visibility,
+- PostgreSQL and executor/runtime fixtures cover group membership, channel visibility,
   clear/delete behavior, long originals, linked background work, and structured
   secret redaction. The expanded focused integration checks passed 41 tests;
   one product fixture reads 101 artifacts through 21 bounded tool calls.
 - Snapshots derive from original message text and persisted run state. They carry
   anchors, coverage, timestamps, version hashes, and open-work references without
   a model call. They remain navigation aids rather than authoritative approvals.
-- Actual outgoing Pi protocol fixtures verify supported retention controls.
+- Actual outgoing the previous runtime protocol fixtures verify supported retention controls.
   Unsupported explicit controls fail before HTTP or spend reservation instead of
   silently pretending they were applied. Omitted controls use the audited SDK short
   default, preventing process-level SDK settings from silently requesting long
@@ -654,7 +654,7 @@ pricing failures, explicit not-run CLI output, and cleanup of late-created runs.
 `docs/agent-verification.md` documents reproducible commands, full-workflow costs,
 first-response timing, cache eligibility, and spend-guard limitations.
 
-`pi-usage.test.ts`, the actual HTTP cancellation/classification fixtures, ledger
+its `usage` tests, the actual HTTP cancellation/classification fixtures, ledger
 tests, and `usage-accounting.postgres.test.ts` verify the usage fields and their
 unknown semantics. The persisted product fixture covers normal calls, subagents,
 partial failures, auto-review setup, compaction, concurrent duplicate delivery,
@@ -708,7 +708,7 @@ channel-invisible access, and verifies that clearing removes the source.
 The rich-loop comparison exposed malformed structured-result truncation. Bounded
 policies now preserve complete JSON and pagination controls, shorten evidence text
 with explicit omission metadata, and keep history offsets exact. Required metadata
-that cannot fit gives valid retry JSON or an explicit budget failure. Actual Pi
+that cannot fit gives valid retry JSON or an explicit budget failure. Actual the previous runtime
 fixtures complete twelve dependent oversized diagnostics under all three candidate
 policies in a configured 4,096-token window. The original strategy keeps its legacy
 behavior for baseline reproduction. Already-aborted next turns no longer create
@@ -722,9 +722,9 @@ the exact pagination handoff. Earlier diagnostic failures remain documented and 
 than being relabeled as success.
 
 The integration fixtures also exposed globally reused provider tool IDs. Effect
-keys now include the run and Pi agent scope, and stored ownership is verified before
+keys now include the run and the previous runtime agent scope, and stored ownership is verified before
 replay. Identical provider IDs across spaces, runs, and helpers produce independent
-effects; same-owner retries deduplicate. Ambiguous pre-upgrade Pi records fail
+effects; same-owner retries deduplicate. Ambiguous pre-upgrade the previous runtime records fail
 closed and require outcome verification instead of repeating an uncertain effect.
 Existing approved-argument replay remains intact.
 
@@ -746,7 +746,7 @@ bug-driven stop, the in-flight baseline deadline/cleanup failure, and all 32
 unattempted workflows. Unknown call costs remain unknown; the cumulative guard
 retains their conservative reservations as spend rather than treating them as free.
 
-A real product/Pi/PostgreSQL reproduction using the exact seeded rich-loop case
+A real product/runtime/PostgreSQL reproduction using the exact seeded rich-loop case
 proved that its JSON and cursors were intact. Each verbose result occupied about
 25.7k bytes, leaving only one tool step in selected context. New policies now
 shorten verbose evidence structurally before it displaces loop progress, using
@@ -845,7 +845,7 @@ state and differing selected context prevent attributing the difference solely
 to compaction. Free context assembly alone is not evidence of lower total cost.
 
 The subsequent adaptive policy retains already-short originals within a bounded
-wire-equivalent token allowance. Actual product/Pi/PostgreSQL checks passed three
+wire-equivalent token allowance. Actual product/runtime/PostgreSQL checks passed three
 turns for both snapshots and cache-aware policies: original facts and constraints
 were present on every request, with exactly three foreground calls, no history
 lookups, and no compaction. Long histories retain bounded navigation. The focused

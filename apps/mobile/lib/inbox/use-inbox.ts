@@ -1,6 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
 import { isRetryableError, reportUiLocale } from "@rakazo/core";
-import { useRouter } from "expo-router";
 import type { RefObject } from "react";
 import { useCallback, useRef, useState } from "react";
 import { currentApiBase, rpc, selectedSpaceId } from "../api/api";
@@ -15,8 +14,6 @@ import type {
 import { currentSessionGeneration } from "../api/session";
 import type { LoadFailureKind } from "../api/user-error";
 import { errorText, loadFailureKind } from "../api/user-error";
-import { isPaywallShown } from "../billing/billing";
-import { forgetReferrals, rememberReferral } from "../billing/referral";
 import { checkDeviceTimezone } from "../i18n/device-timezone";
 import { getActiveUiLocale } from "../i18n/i18n";
 import { appBadgeGeneration } from "../notifications/app-badge";
@@ -31,7 +28,6 @@ let localeReportedFor: string | null = null;
 /** The inbox's chats, Spaces, and account, and the load that fetches them. */
 export function useInbox(spaceActionRef: RefObject<{ busy: boolean; recoveryId: string | null }>) {
   const { t } = useLingui();
-  const router = useRouter();
   const [bots, setBots] = useState<MobileBot[]>([]);
   const [groups, setGroups] = useState<MobileGroup[]>([]);
   const [botSections, setBotSections] = useState<MobileBotSection[]>([]);
@@ -78,24 +74,6 @@ export function useInbox(spaceActionRef: RefObject<{ busy: boolean; recoveryId: 
         apiBase !== currentApiBase()
       )
         return;
-      if (!nextMe.billingEnabled) forgetReferrals();
-      else {
-        // Filed under the Space it was fetched for, so a late answer never shows in another.
-        const spaceId = selectedSpaceId();
-        void rpc("billing/status")
-          .then((billing) => {
-            const current =
-              requestId === inboxRequestId.current &&
-              generation === currentSessionGeneration() &&
-              apiBase === currentApiBase();
-            // Only while this session is still the live one: a reply after sign-out must not
-            // restore the previous owner's link.
-            if (current) rememberReferral(spaceId, billing.referral);
-            if (current && billing.funding !== undefined && !billing.access && !isPaywallShown())
-              router.push("/paywall");
-          })
-          .catch(() => undefined);
-      }
       setBots((current) => retainInboxValue(current, navigation.current.bots));
       setBotSections((current) => retainInboxValue(current, navigation.current.botSections));
       setGroups((current) => retainInboxValue(current, navigation.current.groups));

@@ -2,39 +2,40 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { AgentToolResult } from "@earendil-works/pi-agent-core";
-import type { Api, Model, Models } from "@earendil-works/pi-ai";
-import { validateToolArguments } from "@earendil-works/pi-ai";
-import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type {
-  AdapterContext,
-  AgentRunRequest,
-  AgentRuntime,
-  AgentRuntimeEvent,
-} from "@rakazo/adapter-kit";
+  Client,
+  ContentBlock,
+  NewSessionResponse,
+  PromptResponse,
+  SessionUpdate,
+} from "@agentclientprotocol/sdk";
+import { RequestError } from "@agentclientprotocol/sdk";
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import type { AgentRunRequest, AgentRuntime, AgentRuntimeEvent } from "@rakazo/adapter-kit";
 import { abortableDelay, pollUntil } from "@rakazo/core";
 import { bestEffort, getLogger } from "@rakazo/logging";
 import { isTerminatingReplyResult, terminatingReplyText } from "../../approvals/approval-effect.js";
 import { cliEnv, privateFolder } from "../../cli-models/cli-process.js";
 import type { PersonalCliAccessCheck } from "../../cli-models/personal-access.js";
 import { deliverFinishedShells } from "../../computers/sandbox/shell-command-stream.js";
-import { agentCliModelSeesImages } from "../../models/model-vision.js";
-import { sanitizeSensitiveText } from "../pi/pi-runtime-errors.js";
-import { modelStreamIdleTimeoutMs } from "../pi/pi-runtime-limits.js";
-import { createRuntimeModels } from "../pi/pi-runtime-models.js";
-import { COMPUTER_MODE_TOOLS } from "../pi/tools/pi-runtime-computer-mode.js";
-import type { ToolHost } from "../pi/tools/pi-runtime-tools.js";
-import {
-  createQueue,
-  releaseToolCallBudget,
-  toAgentTools,
-  toolCallBudgetExceededMessage,
-  toolCallBudgetFor,
-} from "../pi/tools/pi-runtime-tools.js";
+import { agentCliModelSeesImages } from "../../models/agent-cli-vision.js";
+import { withPromptContext } from "../context/turn-history.prompt.js";
 import { fallbackSystemPrompt } from "../runtime.prompt.js";
+import { sanitizeSensitiveText } from "../runtime-errors.js";
+import { modelStreamIdleTimeoutMs } from "../runtime-limits.js";
+import { COMPUTER_MODE_TOOLS } from "../tools/computer-mode.js";
+import type { ToolCallResult, ToolHost } from "../tools/tool-host.js";
+import {
+  closeTurnText,
+  createToolHost,
+  releaseToolCallBudget,
+  runTools,
+  toolCallBudgetFor,
+  turnEvents,
+} from "../tools/tool-host.js";
 import type { AcpAgentDescriptor } from "./acp-agent.js";
-import type { AcpConnection } from "./acp-connection.js";
-import { AcpRequestError, startAcpAgent } from "./acp-connection.js";
+import type { AcpAgent } from "./acp-connection.js";
+import { startAcpAgent } from "./acp-connection.js";
 import type { AgentSession } from "./acp-sessions.js";
 import {
   claimSession,
@@ -72,8 +73,6 @@ const CANCEL_GRACE_MS = 3_000;
 
 const agentFolder = privateFolder("rakazo-agent-cli", false);
 
-let toolHostModels: Models | undefined;
-
 type Update = Record<string, unknown>;
 
 interface AcpAgentRuntimeOptions {
@@ -104,30 +103,26 @@ export function acpAgentRuntime(
         yield* fallback.run(request, context);
         return;
       }
-      const queue = createQueue();
       const controller = new AbortController();
-      running.set(request.runId, controller);
       const signal = context?.signal
         ? AbortSignal.any([context.signal, controller.signal])
         : controller.signal;
-      const turn = runAcpTurn(descriptor, request, context, signal, queue.push, options).then(
-        () => queue.close(),
-        (error: unknown) => queue.fail(error instanceof Error ? error : new Error(String(error))),
-      );
       let started = false;
       let failure: unknown;
       try {
-        for await (const event of queue.iterate()) {
+        // The consumer stops reading at a pause or a stop; the CLI goes with it.
+        for await (const event of turnEvents(
+          running,
+          request.runId,
+          controller,
+          controller,
+          (push) => runAcpTurn(descriptor, request, signal, push, options),
+        )) {
           started = true;
           yield event;
         }
       } catch (error) {
         failure = error;
-      } finally {
-        // The consumer stops reading at a pause or a stop; the CLI goes with it.
-        controller.abort();
-        await turn;
-        if (running.get(request.runId) === controller) running.delete(request.runId);
       }
       if (failure === undefined) return;
       // A turn the CLI failed before it produced anything moves to the person's backup model,
@@ -167,7 +162,6 @@ class TurnAborted extends Error {}
 async function runAcpTurn(
   descriptor: AcpAgentDescriptor,
   request: AgentRunRequest,
-  context: Partial<AdapterContext> | undefined,
   signal: AbortSignal,
   push: (event: AgentRuntimeEvent) => void,
   options: AcpAgentRuntimeOptions,
@@ -193,12 +187,12 @@ async function runAcpTurn(
   const files = await mkdtemp(join(tmpdir(), "rakazo-agent-cli-turn-"));
 
   const toolBudget = toolCallBudgetFor(request.runId, 0);
-  let connection: AcpConnection | undefined;
+  let agent: AcpAgent | undefined;
   let closeToolServer: (() => Promise<void>) | undefined;
   let sessionId: string | undefined;
   let cancelled = false;
   /** The prompt the CLI is still answering, if the turn ends before it does. */
-  let inFlight: Promise<Update> | undefined;
+  let inFlight: Promise<PromptResponse> | undefined;
   let sentPrompt = false;
   let replied = false;
   let replyText = "";
@@ -215,9 +209,9 @@ async function runAcpTurn(
   /** How the CLI removes a session, where it can. */
   let endSession: string | undefined;
   const cancelTurn = () => {
-    if (cancelled || !connection || !sessionId) return;
+    if (cancelled || !agent || !sessionId) return;
     cancelled = true;
-    connection.notify("session/cancel", { sessionId });
+    void bestEffort("Cancel the agent CLI's prompt", agent.connection.cancel({ sessionId }));
   };
   // Two turns of one chat at once (a group chat can run several) must not share a session: the
   // second gets one of its own from the chat history, removed afterwards like a helper's.
@@ -230,8 +224,8 @@ async function runAcpTurn(
   // have, is not one this runtime switches to.
   const seesImages = agentCliModelSeesImages(descriptor, request.model.id);
   try {
-    const host = toolHost(request, context, signal, push, cancelTurn, toolBudget);
-    const agentTools = toAgentTools(
+    const host = toolHost(request, signal, push, cancelTurn, toolBudget);
+    const agentTools = runTools(
       request.tools.filter(
         (tool) => !(seesImages ? MODE_SWITCH_TOOLS : SCREEN_TOOLS).has(tool.name),
       ),
@@ -265,14 +259,7 @@ async function runAcpTurn(
       afterTool = true;
       try {
         const id = randomUUID();
-        const prepared = tool.prepareArguments ? tool.prepareArguments(args) : args;
-        const validated = validateToolArguments(tool as never, {
-          type: "toolCall",
-          id,
-          name,
-          arguments: prepared as never,
-        });
-        const result = await tool.execute(id, validated, signal);
+        const result = await tool.execute(id, args);
         let finished: string | undefined;
         await deliverFinishedShells(
           (text) => {
@@ -302,10 +289,10 @@ async function runAcpTurn(
       );
       cancelTurn();
       // After any answer the agent is owed has gone out.
-      setImmediate(() => connection?.stop());
+      setImmediate(() => agent?.stop());
     };
 
-    const onUpdate = (update: Update) => {
+    const onUpdate = (update: SessionUpdate & Update) => {
       if (replaying) return;
       switch (update.sessionUpdate) {
         case "agent_message_chunk": {
@@ -331,10 +318,12 @@ async function runAcpTurn(
           return;
         case "tool_call":
         case "tool_call_update": {
+          // The protocol SDK passes on only the protocol's fields, so the tool is named by the
+          // first update's title.
           const name = descriptor.reportedToolName
             ? descriptor.reportedToolName(update)
-            : typeof update.name === "string"
-              ? update.name
+            : update.sessionUpdate === "tool_call"
+              ? update.title
               : undefined;
           // Every call the CLI reports must be one of Rakazo's; anything else means its own
           // tools were not off after all.
@@ -368,38 +357,31 @@ async function runAcpTurn(
       env: cliEnv(process.env),
     });
     signal.throwIfAborted();
-    const agent = startAcpAgent(
+    const started = startAcpAgent(
       descriptor.command,
       launch.args,
       { cwd, env: launch.env },
-      {
-        onNotification(method, params) {
-          if (method === "session/update" && params.sessionId === sessionId) {
-            if (inFlight) promptHeard = true;
-            const update = params.update;
-            if (update && typeof update === "object") onUpdate(update as Update);
-          }
+      client({
+        onUpdate(params) {
+          if (params.sessionId !== sessionId) return;
+          quietSince = Date.now();
+          if (inFlight) promptHeard = true;
+          onUpdate(params.update);
         },
-        async onRequest(method, params) {
-          if (method === "session/request_permission") {
-            // Rakazo's own tools are allowed up front, so a request is for one of the CLI's.
-            const toolCall = (params.toolCall ?? {}) as Update;
-            refuse(String(toolCall.name ?? toolCall.title ?? "a permission request"));
-            return { outcome: { outcome: "cancelled" } };
-          }
-          throw new AcpRequestError(method, -32601, "Method not found");
-        },
-      },
+        // Rakazo's own tools are allowed up front, so a request is for one of the CLI's.
+        onPermissionRequest: (title) => refuse(title ?? "a permission request"),
+      }),
     );
-    connection = agent;
+    agent = started;
+    const { connection } = started;
     const step = <T>(work: Promise<T>) =>
-      awaitStep(work, agent, signal, descriptor, () => ({
+      awaitStep(work, started, signal, descriptor, () => ({
         quiet: toolsRunning === 0,
-        since: Math.max(quietSince, agent.lastHeardAt()),
+        since: quietSince,
       }));
 
     const init = await step(
-      agent.request<Update>("initialize", {
+      connection.initialize({
         protocolVersion: PROTOCOL_VERSION,
         clientCapabilities: {
           fs: { readTextFile: false, writeTextFile: false },
@@ -412,9 +394,9 @@ async function runAcpTurn(
         `${descriptor.label} speaks Agent Client Protocol version ${String(init.protocolVersion)}, not ${PROTOCOL_VERSION}.`,
       );
     }
-    const capabilities = (init.agentCapabilities ?? {}) as Update;
-    const sessionCapabilities = (capabilities.sessionCapabilities ?? {}) as Update;
-    endSession = sessionCapabilities.delete
+    const capabilities = init.agentCapabilities ?? {};
+    const sessionCapabilities = capabilities.sessionCapabilities ?? {};
+    endSession = (sessionCapabilities as Update).delete
       ? "session/delete"
       : sessionCapabilities.close
         ? "session/close"
@@ -429,16 +411,16 @@ async function runAcpTurn(
     // A session continues where the CLI can resume or load it; otherwise the chat starts over.
     let session =
       known && (sessionCapabilities.resume || capabilities.loadSession) ? known : undefined;
-    let opened: Update | undefined;
+    let opened: Pick<NewSessionResponse, "configOptions"> | null | undefined;
     if (session) {
       const resume = { sessionId: session.id, cwd: session.cwd, mcpServers, ...sessionParams };
       try {
         if (sessionCapabilities.resume) {
-          opened = await step(agent.request<Update>("session/resume", resume));
+          opened = await step(connection.resumeSession(resume));
         } else {
           // Loading replays the session's history as updates; Rakazo already shows it.
           replaying = true;
-          opened = await step(agent.request<Update>("session/load", resume));
+          opened = await step(connection.loadSession(resume));
         }
         sessionId = session.id;
       } catch (error) {
@@ -455,17 +437,16 @@ async function runAcpTurn(
     }
     if (known && !session) forgetSession(key);
     if (!session) {
-      opened = await step(
-        agent.request<Update>("session/new", { cwd, mcpServers, ...sessionParams }),
-      );
-      if (typeof opened.sessionId !== "string") {
+      const created = await step(connection.newSession({ cwd, mcpServers, ...sessionParams }));
+      if (typeof created?.sessionId !== "string") {
         throw new Error(`${descriptor.label} did not start a session.`);
       }
-      sessionId = opened.sessionId;
+      opened = created;
+      sessionId = created.sessionId;
       createdSession = true;
     }
     const activeSessionId = sessionId!;
-    await selectModel(agent, activeSessionId, opened, request.model.id, descriptor, step);
+    await selectModel(connection, activeSessionId, opened, request.model.id, descriptor, step);
 
     const fresh = !session;
     const current: AgentSession = session ?? {
@@ -477,8 +458,14 @@ async function runAcpTurn(
       replies: new Set(),
       usedAt: Date.now(),
     };
-    const takesImages = Boolean((capabilities.promptCapabilities as Update | undefined)?.image);
-    const turn = turnText(request, current, fresh, includeOwnReplies, seesImages && takesImages);
+    const takesImages = Boolean(capabilities.promptCapabilities?.image);
+    const turn = turnText(
+      withPromptContext(request),
+      current,
+      fresh,
+      includeOwnReplies,
+      seesImages && takesImages,
+    );
     if (turn.leftOut) {
       getLogger().warn("The agent CLI does not take images; the message's images were left out", {
         agent: descriptor.id,
@@ -491,11 +478,8 @@ async function runAcpTurn(
       cachedSession = true;
     }
 
-    const send = async (prompt: Update[]) => {
-      const prompting = agent.request<Update>("session/prompt", {
-        sessionId: activeSessionId,
-        prompt,
-      });
+    const send = async (prompt: ContentBlock[]) => {
+      const prompting = connection.prompt({ sessionId: activeSessionId, prompt });
       inFlight = prompting;
       sentPrompt = true;
       try {
@@ -544,18 +528,7 @@ async function runAcpTurn(
     // A call the CLI was cancelled during still settles its result, which may carry the reply.
     await toolsDone;
     // The same endings as a turn in the runtime this one wraps.
-    const ending = toolBudget.exceeded
-      ? toolCallBudgetExceededMessage(toolBudget.limit)
-      : !host.pausePending && terminatedReply
-        ? terminatedReply
-        : !host.pausePending && !replyText.trim() && !request.allowSilentEmpty
-          ? request.emptyResponseText?.trim() || "No response. Try again."
-          : undefined;
-    if (ending) {
-      const text = replyText.trim() ? `\n\n${ending}` : ending;
-      push({ type: "text", text });
-      replyText += text;
-    }
+    replyText = closeTurnText(replyText, terminatedReply, host, request, push);
     replied = true;
     // So the chat's session can tell its own replies from those written elsewhere.
     if (replyText.trim()) {
@@ -587,13 +560,13 @@ async function runAcpTurn(
     if ((error as NodeJS.ErrnoException)?.code === "ENOENT") {
       throw new Error(descriptor.notInstalled);
     }
-    if (error instanceof AcpRequestError && error.code === AUTH_REQUIRED) {
+    if (error instanceof RequestError && error.code === AUTH_REQUIRED) {
       // Shaped like a provider's 401 so the run's error is shown as a sign-in problem.
       throw new Error(
         `${descriptor.label} API error (401): ${descriptor.label} on this server is not signed in.${descriptor.signIn ? ` ${descriptor.signIn}` : ""}`,
       );
     }
-    if (error instanceof AcpRequestError) {
+    if (error instanceof RequestError) {
       throw new Error(`${descriptor.label} error: ${sanitizeSensitiveText(error.message)}`);
     }
     throw error;
@@ -603,10 +576,13 @@ async function runAcpTurn(
     if (includeOwnReplies && !sentPrompt) noteReplyElsewhere(key);
     // A turn beside the chat's own wrote a reply its session never saw; the next turn sends it.
     if (!ownsChatSession && !oneShot && replied) noteReplyElsewhere(key);
-    if (connection) {
+    if (agent) {
+      const { connection } = agent;
       // Give a cancelled turn a moment to settle so the CLI saves the session cleanly.
       if (inFlight && sessionId) {
-        if (!cancelled) connection.notify("session/cancel", { sessionId });
+        if (!cancelled) {
+          void bestEffort("Cancel the agent CLI's prompt", connection.cancel({ sessionId }));
+        }
         const grace = new AbortController();
         const settled = await Promise.race([
           bestEffort("Settle the agent CLI's cancelled prompt", inFlight),
@@ -616,7 +592,7 @@ async function runAcpTurn(
         // The CLI did the model work even when the turn ended at a pause or a stop.
         await bestEffort(
           "Record the agent CLI's usage",
-          reportUsage(request, descriptor, (settled as Update | undefined)?.usage, push),
+          reportUsage(request, descriptor, (settled as PromptResponse | undefined)?.usage, push),
         );
       }
       // A helper's or a parallel turn's session, or one never kept, is removed however the turn ended.
@@ -625,15 +601,18 @@ async function runAcpTurn(
         sessionId &&
         endSession
       ) {
+        // The protocol's own close, or the delete the CLIs offer under its wire name.
         const ending = bestEffort(
           "Remove the agent CLI's helper session",
-          connection.request(endSession, { sessionId }),
+          endSession === "session/close"
+            ? connection.closeSession({ sessionId })
+            : connection.extMethod(endSession, { sessionId }),
         );
         const waited = new AbortController();
         await Promise.race([ending, abortableDelay(CANCEL_GRACE_MS, waited.signal)]);
         waited.abort();
       }
-      connection.stop();
+      agent.stop();
     }
     await closeToolServer?.();
     // Only once the CLI is gone may the chat's next turn continue its session.
@@ -648,7 +627,7 @@ async function runAcpTurn(
 /** Waits for one exchange with the CLI, failing when it exits, goes quiet, or the turn stops. */
 async function awaitStep<T>(
   work: Promise<T>,
-  agent: AcpConnection,
+  agent: AcpAgent,
   signal: AbortSignal,
   descriptor: AcpAgentDescriptor,
   activity: () => { quiet: boolean; since: number },
@@ -681,14 +660,11 @@ async function awaitStep<T>(
     return await Promise.race([
       work,
       agent.exited.then((reason) => {
-        const stderr = sanitizeSensitiveText(agent.stderrTail()).slice(-500);
         throw signal.aborted
           ? new TurnAborted()
           : (reason as NodeJS.ErrnoException).code === "ENOENT"
             ? reason
-            : new Error(
-                `${descriptor.label} ${reason.message} before it finished.${stderr ? ` ${stderr}` : ""}`,
-              );
+            : new Error(`${descriptor.label} ${reason.message} before it finished.`);
       }),
       stalled,
       new Promise<never>((_, reject) => {
@@ -705,14 +681,14 @@ async function awaitStep<T>(
 
 /** Chooses the deployment model when the CLI offers a model choice for the session. */
 async function selectModel(
-  agent: AcpConnection,
+  connection: AcpAgent["connection"],
   sessionId: string,
-  opened: Update | undefined,
+  opened: Pick<NewSessionResponse, "configOptions"> | null | undefined,
   modelId: string,
   descriptor: AcpAgentDescriptor,
   step: <T>(work: Promise<T>) => Promise<T>,
 ): Promise<void> {
-  const options = Array.isArray(opened?.configOptions) ? (opened.configOptions as Update[]) : [];
+  const options = (opened?.configOptions ?? []) as Update[];
   const choice = options.find((option) => option.category === "model" || option.id === "model");
   // Running on whatever the CLI defaults to would spend the plan on a model nobody chose.
   if (!choice) throw new Error(`${descriptor.label} offers no model choice for its sessions.`);
@@ -720,15 +696,11 @@ async function selectModel(
   const values = flattenValues(choice.options);
   if (values.length && !values.includes(modelId)) {
     throw new Error(
-      `${descriptor.label} on this server has no model "${modelId}". Set PI_DEFAULT_MODEL to one of: ${values.slice(0, 20).join(", ")}${values.length > 20 ? `, and ${values.length - 20} more the CLI lists` : ""}.`,
+      `${descriptor.label} on this server has no model "${modelId}". Set DEFAULT_MODEL to one of: ${values.slice(0, 20).join(", ")}${values.length > 20 ? `, and ${values.length - 20} more the CLI lists` : ""}.`,
     );
   }
   await step(
-    agent.request("session/set_config_option", {
-      sessionId,
-      configId: choice.id,
-      value: modelId,
-    }),
+    connection.setSessionConfigOption({ sessionId, configId: String(choice.id), value: modelId }),
   );
 }
 
@@ -760,14 +732,12 @@ async function reportUsage(
     model: request.model.id,
     callId: randomUUID(),
     operationKind: request.usageOperationKind ?? "answer",
-    ...(request.model.billing ? { billing: request.model.billing } : {}),
     inputTokens: count("inputTokens"),
     outputTokens: count("outputTokens"),
     cacheReadTokens: count("cachedReadTokens"),
     cacheWriteTokens: count("cachedWriteTokens"),
     reasoningTokens: count("thoughtTokens"),
     totalTokens: count("totalTokens"),
-    costUsd: null,
   };
   if (!request.onUsage) {
     push(event);
@@ -785,48 +755,33 @@ async function reportUsage(
 
 function toolHost(
   request: AgentRunRequest,
-  context: Partial<AdapterContext> | undefined,
   signal: AbortSignal,
   push: (event: AgentRuntimeEvent) => void,
   abortTurn: () => void,
   toolCallBudget: ReturnType<typeof toolCallBudgetFor>,
 ): ToolHost {
-  // Tools never call a model through the host; the CLI is the model.
-  toolHostModels ??= createRuntimeModels();
-  const model = {
-    id: request.model.id,
-    name: request.model.id,
-    api: "acp",
-    provider: request.model.provider,
-    baseUrl: "",
-    reasoning: false,
-    input: ["text", "image"],
-    cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-    contextWindow: 0,
-    maxTokens: 0,
-  } as Model<Api>;
+  return createToolHost({
+    ...{ emit: push, request, toolCallBudget },
+    ...{ abortTurn, signal },
+  });
+}
+
+/**
+ * What Rakazo answers the agent with: its session updates go to the turn, and every permission it
+ * asks for is refused, since the only tools it may use are Rakazo's, allowed up front.
+ */
+function client(handlers: {
+  onUpdate(params: Parameters<Client["sessionUpdate"]>[0]): void;
+  onPermissionRequest(title: string | null | undefined): void;
+}): Client {
   return {
-    queue: { push, fail: () => {}, close: () => {}, iterate: () => ({}) as never },
-    context,
-    request,
-    activeModel: {
-      config: request.model,
-      models: toolHostModels,
-      model,
-      cardMaxTokens: 0,
-      apiKey: undefined,
+    async sessionUpdate(params) {
+      handlers.onUpdate(params);
     },
-    models: toolHostModels,
-    model,
-    apiKey: undefined,
-    toolCallBudget,
-    toolCallSeq: { value: 0 },
-    providerToolCallIds: new Map(),
-    abortTurn,
-    signal,
-    pausePending: false,
-    pendingShells: [],
-    modelResponses: 0,
+    async requestPermission({ toolCall }) {
+      handlers.onPermissionRequest(toolCall.title);
+      return { outcome: { outcome: "cancelled" } };
+    },
   };
 }
 
@@ -839,7 +794,7 @@ function errorResult(text: string): CallToolResult {
   return { isError: true, content: [{ type: "text", text }] };
 }
 
-function toolResult(result: AgentToolResult<unknown>, finishedShells?: string): CallToolResult {
+function toolResult(result: ToolCallResult, finishedShells?: string): CallToolResult {
   const content: CallToolResult["content"] = [];
   for (const part of result?.content ?? []) {
     if (part.type === "text") content.push({ type: "text", text: part.text });
@@ -859,12 +814,9 @@ function toolResult(result: AgentToolResult<unknown>, finishedShells?: string): 
  * Whether the CLI refused a resume because it has no such session: the protocol's invalid-params
  * answer, or a message saying so. Any other error is not a reason to drop the session.
  */
-function isMissingSession(
-  error: unknown,
-  descriptor: AcpAgentDescriptor,
-): error is AcpRequestError {
+function isMissingSession(error: unknown, descriptor: AcpAgentDescriptor): error is RequestError {
   return (
-    error instanceof AcpRequestError &&
+    error instanceof RequestError &&
     (error.code === INVALID_PARAMS ||
       /not\s*found|no such session|unknown session/i.test(error.message) ||
       descriptor.isMissingSession?.(error) === true)

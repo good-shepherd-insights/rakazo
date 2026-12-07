@@ -53,7 +53,6 @@ const { push, back, replace, params, rpcCalls, saved, pinnedTo, focus } = vi.hoi
     held: null as Promise<void> | null,
     failMe: false,
     failConnect: false as boolean | string,
-    failProbe: undefined as string | undefined,
     showServerMessages: false,
     apiProtocol: undefined as string | undefined,
     reasoning: false,
@@ -114,10 +113,6 @@ vi.mock("../api/api", () => ({
         defaultModel: "model-fixture",
         needsModel: saved.needsModel,
       };
-    if (procedure === "models/probeOpenAiCompatible" && saved.failProbe)
-      throw new Error(saved.failProbe);
-    if (procedure === "models/probeOpenAiCompatible")
-      return { models: Array.from({ length: 11 }, (_, index) => `found-${index}`) };
     if (procedure === "models/role") return saved.roleSettings;
     if (procedure === "models/media") return saved.media;
     if (procedure === "models/setMedia") {
@@ -1157,38 +1152,10 @@ it("offers a retry when the first load fails, then shows the model lists", async
   }
 });
 
-it("searches discovered models without losing the selected default", async () => {
-  expect(field("Search")).toBeNull();
-  await act(async () =>
-    vi.waitFor(() =>
-      expect(rpcCalls.some(([name]) => name === "models/probeOpenAiCompatible")).toBe(true),
-    ),
-  );
-  const modelPicker = () =>
-    [...container.querySelectorAll("button")].find((button) => button.textContent === "Model")!;
-  await act(async () => modelPicker().click());
-  expect(field("Search")).not.toBeNull();
-  await act(async () =>
-    [...container.querySelectorAll("button")]
-      .find((button) => button.textContent === "found-0")!
-      .click(),
-  );
-  await act(async () => modelPicker().click());
-  await act(async () => field("found-1")!.click());
-  await change("Search", "found-10");
-  expect(container.textContent).not.toContain("found-0");
-  expect(container.textContent).toContain("found-10");
-  await change("Search", "");
-  expect(container.textContent).toContain("found-0");
-  expect(field("found-0")?.checked).toBe(true);
-  expect(field("found-1")?.checked).toBe(true);
-});
-
 describe("connection success with a failed refresh", () => {
   afterEach(() => {
     saved.failMe = false;
     saved.failConnect = false;
-    saved.failProbe = undefined;
     saved.showServerMessages = false;
   });
 
@@ -1256,83 +1223,6 @@ describe("connection success with a failed refresh", () => {
     expect(container.textContent).toContain("The provider did not accept ••• for this model.");
     expect(container.textContent).not.toContain("synthetic-test-key");
   });
-
-  it("hides the typed key when a failed model search's message repeats it", async () => {
-    await remount(() => renderConnection({ credentialId: null, baseUrl: "https://ollama.com/v1" }));
-    await change("API key", "synthetic-test-key");
-    saved.failProbe = "The server refused the header value synthetic-test-key.";
-    saved.showServerMessages = true;
-    await act(async () =>
-      vi.waitFor(() =>
-        expect(rpcCalls.some(([name]) => name === "models/probeOpenAiCompatible")).toBe(true),
-      ),
-    );
-    expect(container.textContent).toContain("The server refused the header value •••.");
-    expect(container.textContent).not.toContain("synthetic-test-key");
-  });
-});
-
-it("names a default the deployment pays for as included instead of by its provider", async () => {
-  saved.roleSettings = {
-    primary: null,
-    backups: [],
-    deploymentPrimary: { provider: "openrouter", modelId: "default-model" },
-    deploymentIncluded: true,
-  };
-  await remount(async () => {
-    await act(async () => root.render(createElement(Models)));
-  });
-  expect(container.textContent).toContain("Included");
-});
-
-it("keeps native picker credit and personal selections distinct for the same model", async () => {
-  saved.roleSettings.deploymentPrimary = { provider: "openrouter", modelId: "default-model" };
-  saved.roleCatalog = [
-    {
-      provider: "anthropic",
-      providerName: "Anthropic",
-      id: "model-example",
-      label: "Example",
-      billing: "",
-      creditOfferingId: "offering-example",
-    },
-  ];
-  saved.extraCredentials = [
-    {
-      id: "personal-example",
-      provider: "anthropic",
-      label: "Personal",
-      hasKey: true,
-      isDefault: false,
-    },
-  ];
-  await remount(async () => {
-    await act(async () => root.render(createElement(Models)));
-  });
-  const add = [...container.querySelectorAll("button")].find((button) =>
-    button.textContent?.includes("Add fallback"),
-  );
-  await act(async () => add!.click());
-  const request = modelPickerRequest(
-    (push.mock.calls.at(-1)![0] as { params: { requestId: string } }).params.requestId,
-  )!;
-  const credit = request.choices.find((choice) => choice.providerLabel === "Rakazo credits")!;
-  const personal = request.choices.find((choice) => choice.providerLabel?.includes("Personal"))!;
-  expect(credit.key).not.toBe(personal.key);
-  await act(async () => {
-    request.onSelect(credit);
-  });
-  expect(saved.roleSettings.backups).toEqual([
-    { provider: "anthropic", modelId: "model-example", creditOfferingId: "offering-example" },
-  ]);
-  await act(async () => {
-    request.onSelect(personal);
-  });
-  expect(saved.roleSettings.backups).toContainEqual({
-    provider: "anthropic",
-    modelId: "model-example",
-    credentialId: "personal-example",
-  });
 });
 
 it("runs the main model on an organization model until another model is picked", async () => {
@@ -1350,7 +1240,6 @@ it("runs the main model on an organization model until another model is picked",
       providerName: "Anthropic",
       id: "model-example",
       label: "Example",
-      billing: "",
     },
   ];
   saved.extraCredentials = [

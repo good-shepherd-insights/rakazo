@@ -85,6 +85,7 @@ export async function startMessagingRuntime({
           env: {
             mcpAllowPrivateEndpoint: env.mcpAllowPrivateEndpoint,
             deploymentVoice: env.deploymentVoice,
+            agentRuntime: env.agentRuntime,
           },
         },
         { spaceId, userId },

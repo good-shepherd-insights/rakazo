@@ -1,10 +1,9 @@
 import type { AgentRunModel } from "@rakazo/adapter-kit";
+import { createAgentRuntime } from "@rakazo/adapters";
 import { APPROVED_ACTION_NOT_RUN_ERROR, isConversationalRun } from "@rakazo/core";
-import { deferred } from "@rakazo/core/test-async";
 import { describe, expect, it, vi } from "vitest";
 import type * as ComputerLifecycle from "../../../adapters/src/computers/computer-lifecycle.js";
 import { createRunExecutor } from "../../../adapters/src/runs/executor/executor.js";
-import { PiAgentRuntime } from "../../../adapters/src/runtime/pi/pi-runtime.js";
 import { startModelEmulator } from "../model-emulator.js";
 
 vi.mock("../../../adapters/src/computers/computer-lifecycle.js", async (original) => ({
@@ -20,6 +19,9 @@ vi.mock("../../../adapters/src/computers/computer-lifecycle.js", async (original
     providerRef: "fixture-computer",
   }),
 }));
+
+/** The runtime every fixture runs on. */
+const runtime = await createAgentRuntime("mastra");
 
 function fixture(
   model: AgentRunModel,
@@ -298,14 +300,13 @@ function fixture(
   const executor = createRunExecutor({
     prisma,
     artifacts: { get: async () => new Uint8Array([137, 80, 78, 71]) },
-    runtime: new PiAgentRuntime(),
+    runtime,
     mcpAllowPrivateEndpoint: true,
     deploymentModelKey: "fixture-key",
     secretStore: {
       load: async () =>
         JSON.stringify({
           kind: "openai_compatible",
-          apiKey: "local",
           baseUrl: model.baseUrl,
           allowPrivateEndpoint: true,
           contextWindow: 160000,
@@ -383,6 +384,18 @@ function fixture(
   };
 }
 
+/**
+ * A text-only model's provider refusing the image a turn sends it: Rakazo no longer refuses the
+ * turn before the call (docs/agent-runtime/behavior-differences.md, "Images a text-only model
+ * cannot read"), so the provider's refusal fails it.
+ */
+const PROVIDER_REFUSES_IMAGE = {
+  expect(request: { messages: unknown[] }) {
+    expect(JSON.stringify(request.messages)).toContain("data:image/png;base64,iVBORw==");
+  },
+  response: { type: "error", status: 400, message: "This model does not support image input." },
+} as const;
+
 describe("executor paused transcript", () => {
   it.each(["user", "routine"])(
     "delivers a resumed %s reply image through bounded recent history",
@@ -420,10 +433,10 @@ describe("executor paused transcript", () => {
     },
   );
   it.each(["user", "routine"])(
-    "guards a resumed %s run's confirmed reply after a late text-only model change",
+    "fails a resumed %s run's confirmed reply when a late text-only model refuses its image",
     async (trigger) => {
       const model = await startModelEmulator({
-        steps: [{ expect() {}, response: { type: "text", text: "Must not call" } }],
+        steps: [PROVIDER_REFUSES_IMAGE],
       });
       try {
         const state = fixture(model.model, false, "fixture_write", false, {
@@ -434,7 +447,7 @@ describe("executor paused transcript", () => {
         expect(state.finalizeRun).toHaveBeenCalledWith(
           expect.objectContaining({ outcome: "failed", error: expect.stringMatching(/image/i) }),
         );
-        expect(model.requests).toHaveLength(0);
+        model.assertComplete();
       } finally {
         await model.close();
       }
@@ -463,9 +476,9 @@ describe("executor paused transcript", () => {
       await model.close();
     }
   });
-  it("guards the continuation that owns an image sent during background work", async () => {
+  it("fails the continuation that owns an image sent during background work when the model refuses it", async () => {
     const model = await startModelEmulator({
-      steps: [{ expect() {}, response: { type: "text", text: "Must not call" } }],
+      steps: [PROVIDER_REFUSES_IMAGE],
     });
     try {
       const state = fixture(model.model, false, "fixture_write", false, {
@@ -478,7 +491,7 @@ describe("executor paused transcript", () => {
       expect(state.finalizeRun).toHaveBeenCalledWith(
         expect.objectContaining({ outcome: "failed", error: expect.stringMatching(/image/i) }),
       );
-      expect(model.requests).toHaveLength(0);
+      model.assertComplete();
     } finally {
       await model.close();
     }
@@ -529,78 +542,6 @@ describe("executor paused transcript", () => {
           kind: "fixture_write",
           status: answer === "allow" ? "completed" : "denied",
         });
-      } finally {
-        await model.close();
-      }
-    },
-  );
-  it.each([false, true])(
-    "executes identical writes with a reused provider call ID once each (approval pauses: %s)",
-    async (approvalPauses) => {
-      const args = { content: "same-fixture" };
-      const model = await startModelEmulator({
-        steps: [
-          {
-            expect() {},
-            response: { type: "tool", id: "reused", name: "fixture_write", arguments: args },
-          },
-          {
-            expect(request) {
-              expect(request.messages.filter((m) => m.tool_call_id === "reused")).toHaveLength(1);
-            },
-            response: { type: "tool", id: "reused", name: "fixture_write", arguments: args },
-          },
-          {
-            expect(request) {
-              // The repeated id is renamed so each result stays paired with its own call.
-              const results = request.messages.filter(
-                (m) => m.tool_call_id === "reused" || m.tool_call_id === "reused_1",
-              );
-              expect(results.map((m) => m.tool_call_id)).toEqual(["reused", "reused_1"]);
-              for (const result of results)
-                expect(result.content).toContain("fixture-approved-result");
-            },
-            response: { type: "text", text: "Done." },
-          },
-        ],
-      });
-      try {
-        const state = fixture(model.model, false, "fixture_write", approvalPauses);
-        await state.executor.continueRun(state.run.id, "fixture-worker");
-        if (approvalPauses) {
-          for (let occurrence = 0; occurrence < 2; occurrence++) {
-            expect(state.run.status).toBe("waiting_input");
-            expect(state.writes).toHaveBeenCalledTimes(occurrence);
-            expect(state.pauseRunForInput).toHaveBeenCalledTimes(occurrence + 1);
-            const pending = state.effects.filter((effect) => effect.status === "intended");
-            expect(pending).toHaveLength(1);
-            pending[0]!.status = "approved";
-            // Neither restored arguments nor continuation text may replace approval.
-            const checkpoint = state.effects.find(
-              (effect) => effect.kind === "runtime_checkpoint",
-            )!;
-            const saved = JSON.parse(String(checkpoint.result));
-            const pendingMessage = saved.messages.findLast(
-              (message: { role: string }) => message.role === "assistant",
-            );
-            pendingMessage.content.find(
-              (call: { type: string }) => call.type === "toolCall",
-            ).arguments = { content: "different-content" };
-            checkpoint.result = JSON.stringify(saved);
-            state.task.prompt = "Write different-content instead.";
-            state.run.status = "queued";
-            await state.executor.continueRun(state.run.id, "fixture-worker");
-          }
-        }
-        model.assertComplete();
-        expect(state.writes.mock.calls).toEqual([[args], [args]]);
-        const actions = state.effects.filter((effect) => effect.kind === "fixture_write");
-        expect(actions).toHaveLength(2);
-        expect(new Set(actions.map((effect) => effect.idempotencyKey)).size).toBe(2);
-        expect(actions.every((effect) => effect.status === "completed")).toBe(true);
-        expect(state.finalizeRun).toHaveBeenCalledWith(
-          expect.objectContaining({ outcome: "completed" }),
-        );
       } finally {
         await model.close();
       }
@@ -665,7 +606,6 @@ describe("executor paused transcript", () => {
     },
   );
   it("keeps parallel checkpoint captures bound to the pausing call on resume", async () => {
-    const late = deferred();
     const model = await startModelEmulator({
       steps: [
         {
@@ -686,12 +626,11 @@ describe("executor paused transcript", () => {
         {
           expect(request) {
             const results = request.messages.filter((message) => message.role === "tool");
-            expect(
-              results.find((message) => message.tool_call_id === "late-read")?.content,
-            ).toContain("outcome is unknown");
-            expect(
-              results.find((message) => message.tool_call_id === "pending-write")?.content,
-            ).toContain("fixture-approved-result");
+            const result = (id: string) => results.find((m) => m.tool_call_id === id)?.content;
+            expect(result("finished-read")).toContain("unique-executor-evidence");
+            // A call not started once the pause holds the turn suspends with it and runs on resume.
+            expect(result("late-read")).toContain("unique-executor-evidence");
+            expect(result("pending-write")).toContain("fixture-approved-result");
           },
           response: { type: "text", text: "Done." },
         },
@@ -699,17 +638,8 @@ describe("executor paused transcript", () => {
     });
     try {
       const state = fixture(model.model);
-      state.reads.mockImplementation(async (_computer, path) => {
-        if (path === "late.txt") await late.promise;
-        return new TextEncoder().encode("unique-executor-evidence");
-      });
-      state.pauseRunForInput.mockImplementation(async () => {
-        state.run.status = "waiting_input";
-        late.resolve();
-        return { continuationRunId: null };
-      });
       await state.executor.continueRun(state.run.id, "fixture-worker");
-      expect(state.reads).toHaveBeenCalledTimes(2);
+      expect(state.reads.mock.calls.map(([, path]) => path)).toEqual(["finished.txt"]);
       const saved = state.effects.find((effect) => effect.kind === "runtime_checkpoint")!;
       expect(model.requests).toHaveLength(1);
       expect(JSON.parse(String(saved.result)).pendingToolCallId).toBe("pending-write");
@@ -718,13 +648,12 @@ describe("executor paused transcript", () => {
       state.run.status = "queued";
       await state.executor.continueRun(state.run.id, "fixture-worker");
       model.assertComplete();
-      expect(state.reads).toHaveBeenCalledTimes(2);
+      expect(state.reads.mock.calls.map(([, path]) => path)).toEqual(["finished.txt", "late.txt"]);
       expect(state.writes).toHaveBeenCalledExactlyOnceWith({ content: "approved-fixture" });
       expect(state.finalizeRun).toHaveBeenCalledWith(
         expect.objectContaining({ outcome: "completed" }),
       );
     } finally {
-      late.resolve();
       await model.close();
     }
   });
@@ -743,8 +672,10 @@ describe("executor paused transcript", () => {
         },
         {
           expect(request) {
-            const result = request.messages.find((m) => m.tool_call_id === "first-write");
-            expect(result?.content).toContain("fixture-approved-result");
+            for (const id of ["first-write", "second-write"]) {
+              const result = request.messages.find((m) => m.tool_call_id === id);
+              expect(result?.content).toContain("fixture-approved-result");
+            }
           },
           response: { type: "text", text: "Done." },
         },
@@ -773,10 +704,21 @@ describe("executor paused transcript", () => {
       approved.status = "approved";
       state.run.status = "queued";
       await state.executor.continueRun(state.run.id, "fixture-worker");
-      model.assertComplete();
-      expect(state.writes).toHaveBeenCalledExactlyOnceWith({ content: "first" });
+      // Both calls suspended the run, so on resume the second runs again and asks for its own
+      // approval (docs/agent-runtime/behavior-differences.md, "a pause beside another").
+      expect(state.writes.mock.calls).toEqual([[{ content: "first" }]]);
       expect(approved.status).toBe("completed");
-      expect(state.pauseRunForInput).toHaveBeenCalledOnce();
+      expect(state.pauseRunForInput).toHaveBeenCalledTimes(2);
+      const second = state.effects.find(
+        (effect) => effect.kind === "fixture_write" && effect.status === "intended",
+      )!;
+      expect(second.request).toEqual({ content: "second" });
+      second.status = "approved";
+      state.run.status = "queued";
+      await state.executor.continueRun(state.run.id, "fixture-worker");
+      model.assertComplete();
+      expect(state.writes.mock.calls).toEqual([[{ content: "first" }], [{ content: "second" }]]);
+      expect(state.pauseRunForInput).toHaveBeenCalledTimes(2);
       expect(state.finalizeRun).toHaveBeenCalledWith(
         expect.objectContaining({ outcome: "completed" }),
       );
@@ -898,7 +840,8 @@ describe("executor paused transcript", () => {
       }
     },
   );
-  it.each(["version", "missing-tool"])(
+  // A Mastra checkpoint names no tool, only the paused Mastra run it resumes.
+  it.each(["version", "missing-run"])(
     "falls back safely for a checkpoint with %s",
     async (failure) => {
       const model = await startModelEmulator({
@@ -913,8 +856,9 @@ describe("executor paused transcript", () => {
             },
           },
           {
+            // The turn starts again, and the model may call the tool again.
             expect(request) {
-              expect(JSON.stringify(request.messages)).toContain("fixture_write");
+              expect(JSON.stringify(request)).toContain("fixture_write");
             },
             response: {
               type: "tool",
@@ -933,10 +877,7 @@ describe("executor paused transcript", () => {
         const checkpoint = state.effects.find((effect) => effect.kind === "runtime_checkpoint")!;
         const saved = JSON.parse(String(checkpoint.result));
         if (failure === "version") saved.version = 99;
-        else
-          saved.messages.find(
-            (message: { role: string }) => message.role === "assistant",
-          ).content[0].name = "removed_fixture_tool";
+        else saved.runtimeRunId = "fixture-run:missing";
         checkpoint.result = JSON.stringify(saved);
         for (const effect of state.effects)
           if (effect.status === "intended") effect.status = "approved";
@@ -1031,7 +972,7 @@ describe("executor paused transcript", () => {
       }
     },
   );
-  it("gates a deferred built-in run through use_tool like a direct call", async () => {
+  it("gates a deferred built-in search_tools found like a listed tool", async () => {
     const args = { title: "Call the dentist" };
     const toolResult = (
       request: { messages: { role: string; tool_call_id?: string }[] },
@@ -1045,36 +986,38 @@ describe("executor paused transcript", () => {
         {
           expect(request) {
             const names = request.tools?.map((tool) => tool.function.name);
-            expect(names).toEqual(expect.arrayContaining(["find_tool", "use_tool"]));
+            expect(names).toContain("search_tools");
             expect(names).not.toContain("scratchpad_add");
           },
           response: {
             type: "tool",
             id: "find",
-            name: "find_tool",
+            name: "search_tools",
             arguments: { query: "scratchpad add" },
           },
         },
         {
           expect(request) {
-            expect(toolResult(request, "find")).toContain("Short title for the item.");
+            expect(toolResult(request, "find")).toContain("scratchpad_add");
+            const added = request.tools?.find((tool) => tool.function.name === "scratchpad_add");
+            expect(JSON.stringify(added)).toContain("Short title for the item.");
           },
           response: {
             type: "tool",
             id: "unoffered",
-            name: "use_tool",
-            arguments: { name: "call_user", arguments: { reason: "Fixture" } },
+            name: "call_user",
+            arguments: { reason: "Fixture" },
           },
         },
         {
           expect(request) {
-            expect(toolResult(request, "unoffered")).toContain("call_user is not available");
+            expect(toolResult(request, "unoffered")).toContain('call_user\\" not found');
           },
           response: {
             type: "tool",
             id: "pending",
-            name: "use_tool",
-            arguments: { name: "scratchpad_add", arguments: args },
+            name: "scratchpad_add",
+            arguments: args,
           },
         },
         {

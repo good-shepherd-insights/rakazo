@@ -1,44 +1,37 @@
 import type { ModelBackupChoice, ModelCatalogEntry, ModelCredential } from "./model-connections.js";
 import { OPENAI_COMPATIBLE_PROVIDER_ID } from "./model-connections.js";
-import { canonicalPiProviderId } from "./model-provider.js";
+import { canonicalProviderId } from "./model-provider.js";
 
 export type ConnectedBackupOption = ModelBackupChoice & {
   label: string;
   providerName: string;
   /** The connection serving it; absent for a deployment-managed model. */
   credentialId?: string;
-  creditOfferingId?: string;
   /** The connection's name, or the provider's for a deployment-managed model. */
   connectionName: string;
 };
 
 /** Provider and model only, so a model keeps its effort on whichever connection runs it. */
 export function backupChoiceKey(choice: ModelBackupChoice): string {
-  return JSON.stringify([canonicalPiProviderId(choice.provider), choice.modelId]);
+  return JSON.stringify([canonicalProviderId(choice.provider), choice.modelId]);
 }
 
 /** One row of a role list: the same model on two connections is two rows. */
 export function modelRoleChoiceKey(
-  choice: ModelBackupChoice & { credentialId?: string | null; creditOfferingId?: string | null },
+  choice: ModelBackupChoice & { credentialId?: string | null },
 ): string {
   return JSON.stringify([
-    canonicalPiProviderId(choice.provider),
+    canonicalProviderId(choice.provider),
     choice.modelId,
     modelRoleConnectionId(choice) ?? null,
   ]);
 }
 
-/** A runtime identity keeps funding distinct through retries and checkpoints. */
+/** A runtime identity keeps connections distinct through retries and checkpoints. */
 export function modelRoleConnectionId(choice: {
   credentialId?: string | null;
-  creditOfferingId?: string | null;
 }): string | undefined {
-  return choice.creditOfferingId
-    ? `credits:${choice.creditOfferingId}`
-    : (choice.credentialId ?? undefined);
-}
-export function creditOfferingFromConnectionId(connectionId?: string | null): string | undefined {
-  return connectionId?.startsWith("credits:") ? connectionId.slice("credits:".length) : undefined;
+  return choice.credentialId ?? undefined;
 }
 
 /**
@@ -121,13 +114,13 @@ export function connectedBackupOptions(
 ): ConnectedBackupOption[] {
   const connections = new Map<string, ModelCredential[]>();
   for (const credential of credentials) {
-    const provider = canonicalPiProviderId(credential.provider);
+    const provider = canonicalProviderId(credential.provider);
     connections.set(provider, [...(connections.get(provider) ?? []), credential]);
   }
   const entries = new Map<string, ModelCatalogEntry[]>();
   for (const entry of catalog) {
     if (entry.provider === OPENAI_COMPATIBLE_PROVIDER_ID || entry.placeholder) continue;
-    const provider = canonicalPiProviderId(entry.provider);
+    const provider = canonicalProviderId(entry.provider);
     entries.set(provider, [...(entries.get(provider) ?? []), entry]);
   }
   const options: ConnectedBackupOption[] = [];
@@ -144,21 +137,9 @@ export function connectedBackupOptions(
         connectionName: names.connectionName,
       };
     };
-    for (const entry of models) {
-      if (!entry.creditOfferingId || (computerUse && entry.images === false)) continue;
-      options.push({
-        ...option(entry),
-        creditOfferingId: entry.creditOfferingId,
-        connectionName: "Rakazo credits",
-      });
-    }
     if (owners.length === 0) {
       if (!computerUse)
-        options.push(
-          ...models
-            .filter((entry) => entry.managed && !entry.creditOfferingId)
-            .map((entry) => option(entry)),
-        );
+        options.push(...models.filter((entry) => entry.managed).map((entry) => option(entry)));
       continue;
     }
     for (const connection of owners)
@@ -213,8 +194,8 @@ export function sameBackupChoices(left: ModelBackupChoice[], right: ModelBackupC
     left.length === right.length &&
     left.every(
       (choice, index) =>
-        canonicalPiProviderId(choice.provider) ===
-          canonicalPiProviderId(right[index]?.provider ?? "") &&
+        canonicalProviderId(choice.provider) ===
+          canonicalProviderId(right[index]?.provider ?? "") &&
         choice.modelId === right[index]?.modelId,
     )
   );

@@ -18,7 +18,7 @@ import type {
   ToolStepCall,
 } from "@rakazo/contracts";
 import type { ToolStepOutcome } from "@rakazo/core";
-import { createStreamingRedactor, toolResultTaintsRun } from "@rakazo/core";
+import { createStreamingRedactor } from "@rakazo/core";
 import {
   isToolEffectIdempotencyKey,
   toolEffectIdempotencyKey,
@@ -40,8 +40,8 @@ import type { UnchangedVisualStreak } from "../../computers/screens/computer-too
 import type { selectRunConnections } from "../../integrations/connection-context.js";
 import type { RunMediaSources } from "../../media/media-sources.js";
 import type { loadBotMessageContext } from "../../messaging/bot-messages.js";
-import { namedAgentTools } from "../../runtime/pi/tools/pi-runtime-tools.js";
 import type { inferScript } from "../../runtime/scripted-runtime.js";
+import { toolExecutionId } from "../../runtime/tools/tool-execution-id.js";
 import type { VaultItemUse } from "../../secrets/bot-secrets.js";
 import { secretPausedToolResult } from "../../secrets/run-secret.js";
 import { recordVaultItemUse } from "../../secrets/vault/vault-activity.js";
@@ -49,17 +49,11 @@ import { partitionTools } from "../../tools/builtin-tool-bridge.js";
 import type { FleetRun } from "../../tools/fleet-tools.js";
 import type { ExecutorDeps } from "../executor/executor-deps.js";
 import type { createRunWorkspaceCheckpoint } from "../lifecycle/run-lifecycle.js";
-import { PausedTurnToolsUnavailableError } from "../lifecycle/run-lifecycle.js";
 import { subagentMarksUnread } from "../lifecycle/run-notifications.js";
 import type { ScreenTurn } from "../turn/screen-turn.js";
-import { providerToolCallId, runToolCallIds } from "../turn/tool-call-ids.js";
 import type { LoopGuardStreak } from "../turn/tool-loop.js";
 import type { ToolRefusal } from "../turn/tool-refusal.js";
-import {
-  restoreTurnCheckpoint,
-  resumingTurnCheckpointCalls,
-  unresolvedTurnCheckpointCalls,
-} from "../turn/turn-checkpoint.js";
+import { restoreTurnCheckpoint } from "../turn/turn-checkpoint.js";
 import type { ReplySnapshot } from "./reply-snapshot.js";
 import { restoreReply, snapshotReply } from "./reply-snapshot.js";
 import type { lazyRunComputer } from "./run-computer.js";
@@ -164,8 +158,6 @@ export interface ReplyState {
   assistantTurnBreakPending: boolean;
   /** Replaced whenever a secret is added, so streamed progress hides it too. */
   redactor: ReturnType<typeof createStreamingRedactor>;
-  /** The runtime's record of the turn as sent, stored with the final reply. */
-  transcript?: string;
 }
 
 export interface ApprovalState {
@@ -614,47 +606,23 @@ export async function persistTurnCheckpoint(ctx: RunContext, executionId?: strin
   }
 }
 
-/** The calls a saved turn runs when it resumes; none when it cannot be read. */
-export function resumingCheckpointCalls(
-  turnCheckpoint: string,
-  model: { provider: string; id: string },
-) {
-  try {
-    return resumingTurnCheckpointCalls(restoreTurnCheckpoint(turnCheckpoint, model));
-  } catch (error) {
-    // Restoring it falls back the same way, so the computer check has nothing to wait for.
-    getLogger().warn("run.turn_checkpoint_unreadable", { error });
-    return [];
-  }
-}
-
 /**
  * Reserve the effect occurrences a saved turn already assigned, so its pending call claims the
- * same effect when it resumes. Returns undefined when the turn cannot resume with this run's
- * tools or transcript format. A pinned computer-mode turn whose pending tool is not offered
- * right now throws PausedTurnToolsUnavailableError instead, so setup retries it quietly.
- * offlineCalls are pending calls whose device is offline now, which count as not offered.
+ * same effect when it resumes. Returns undefined when the turn cannot resume: it cannot be read,
+ * or its pinned computer mode is not the one this run restores.
  */
 export function restoreTurnCheckpointEffects(
   ctx: RunContext,
   turnCheckpoint: string,
-  model: { provider: string; id: string },
   computerMode?: "main" | "computer",
-  offlineCalls?: ReadonlySet<string>,
 ): string | undefined {
   const effects = ctx.state.effects;
   try {
-    const saved = restoreTurnCheckpoint(turnCheckpoint, model);
-    // The saved turn's tool results are outside content this run already read.
-    for (const message of saved.messages)
-      if (message.role === "toolResult" && toolResultTaintsRun(message.toolName))
-        ctx.state.outsideText = appendOutsideText(ctx.state.outsideText, message.content);
-    const unresolved = new Set(unresolvedTurnCheckpointCalls(saved.messages));
-    const namedTools = namedAgentTools(partitionTools(ctx.tools.offered).listed);
-    const available = new Set(namedTools.map((tool) => tool.name));
+    const saved = restoreTurnCheckpoint(turnCheckpoint);
     if (computerMode) {
       // Only the authenticated saved role authorizes a runtime transition. Do not
       // add it to the executor's tool table or mask a connector wire-name collision.
+      const available = new Set(partitionTools(ctx.tools.offered).listed.map((tool) => tool.name));
       if (
         saved.computerMode?.version !== 1 ||
         saved.computerMode.mode !== computerMode ||
@@ -662,26 +630,10 @@ export function restoreTurnCheckpointEffects(
         available.has("leave_computer_mode")
       )
         return undefined;
-      available.add(computerMode === "main" ? "enter_computer_mode" : "leave_computer_mode");
-    }
-    const missing = resumingTurnCheckpointCalls(saved).filter(
-      (call) => !available.has(call.name) || offlineCalls?.has(call.id),
-    );
-    if (missing.length) {
-      // A transition for the other mode is an invalid checkpoint, not a tool that went offline.
-      const transition = missing.some(
-        (call) => call.name === "enter_computer_mode" || call.name === "leave_computer_mode",
-      );
-      if (computerMode && !transition) throw new PausedTurnToolsUnavailableError();
-      return undefined;
     }
     if (saved.effectOccurrences) {
       effects.occurrences.push(...saved.effectOccurrences);
-      const pendingExecutionId = JSON.stringify([
-        "pi-tool",
-        "main",
-        providerToolCallId(runToolCallIds(saved.messages).provider, saved.pendingToolCallId),
-      ]);
+      const pendingExecutionId = toolExecutionId(saved.pendingToolCallId);
       // Provider IDs can repeat in later responses. Only the restored
       // pending call may consume its saved assignment, exactly once.
       effects.restoredPending = saved.effectOccurrences.findLast(
@@ -692,25 +644,6 @@ export function restoreTurnCheckpointEffects(
           fingerprint,
           Math.max(effects.counts.get(fingerprint) ?? 0, occurrence + 1),
         );
-      }
-    } else {
-      // Older snapshots have no executor assignments. Retained completed
-      // calls still reserve their occurrences before pending calls run.
-      for (const message of saved.messages) {
-        if (message.role !== "assistant") continue;
-        for (const call of message.content) {
-          if (call.type !== "toolCall" || unresolved.has(call)) continue;
-          const tool = namedTools.find((tool) => tool.name === call.name)?.tool;
-          // A code request counts like any tool: each one is its own card.
-          const single = tool?.name === "connect_app" || tool?.name === "request_secret";
-          if (tool && (!single || call.arguments.oneTimeCode !== undefined))
-            nextMutatingEffectOccurrence(
-              ctx,
-              tool.name,
-              call.arguments,
-              JSON.stringify(["pi-tool", "main", call.id]),
-            );
-        }
       }
     }
     // The restored system prompt still carries the instructions it was built from; the
@@ -725,8 +658,7 @@ export function restoreTurnCheckpointEffects(
     ctx.state.markedOutsideContent = saved.markedOutsideContent !== false;
     restoreReply(ctx.state.reply, saved.reply, ctx.runId);
     return turnCheckpoint;
-  } catch (error) {
-    if (error instanceof PausedTurnToolsUnavailableError) throw error;
+  } catch {
     // Incompatible transcripts use the existing canonical approval replay.
     // Decryption happens earlier and must still fail closed.
     return undefined;

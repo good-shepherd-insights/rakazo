@@ -1,13 +1,10 @@
 import { ORPCError } from "@orpc/server";
-import type { SavedDeploymentModel } from "@rakazo/adapters";
 import {
   adminDeploymentModel,
   deploymentModelRole,
   findConnectedModelCredential,
-  hasHostedModelCredits,
   hostCredentialSource,
   mcpStdioAvailable,
-  memberHoldsUnspentCreditGrant,
   resolveMemberMainModel,
   sandboxKindCapabilities,
   selectConfiguredModel,
@@ -17,9 +14,8 @@ import {
   AccountChatPreferencesSchema,
   attachmentMaxBytes,
   attachmentMaxCount,
-  canonicalPiProviderId,
+  canonicalProviderId,
   LAB_FEATURES,
-  modelCreditsUsd,
   resolveBotAvatarSet,
   resolveLabs,
 } from "@rakazo/contracts";
@@ -49,7 +45,6 @@ export async function meDto(deps: RouterDeps, actor: Actor): Promise<Me> {
         ...chatPreferencesSelect,
         notificationSounds: true,
         labs: true,
-        signupSurvey: { select: { userId: true } },
       },
     }),
     modelSetup(deps, actor),
@@ -77,7 +72,7 @@ export async function meDto(deps: RouterDeps, actor: Actor): Promise<Me> {
     isDeploymentOwner: false,
     isAdmin: admin,
     needsModel: setup.needsModel,
-    defaultProvider: canonicalPiProviderId(setup.model?.provider ?? deps.env.defaultProvider),
+    defaultProvider: canonicalProviderId(setup.model?.provider ?? deps.env.defaultProvider),
     defaultModel: setup.model?.modelId ?? deps.env.defaultModel,
     // Set only while the active default is the deployment's own, running on host credentials.
     ...hostCredentials(
@@ -105,9 +100,8 @@ export async function meDto(deps: RouterDeps, actor: Actor): Promise<Me> {
     chatPreferences: AccountChatPreferencesSchema.parse(user),
     timezone: user.timezone ?? null,
     locale: user.locale ?? null,
-    billingEnabled: Boolean(deps.billing),
-    // Only billing deployments ask; self-hosted installs never see the survey.
-    needsSignupSurvey: Boolean(deps.billing) && !user.signupSurvey,
+    // Only billing deployments asked; without billing nobody sees the survey.
+    needsSignupSurvey: false,
     paymentWalletProvider: deps.paymentWallet
       ? { id: deps.paymentWallet.describe().id, name: deps.paymentWallet.displayName }
       : null,
@@ -124,37 +118,15 @@ function computerHostFor(
   return null;
 }
 
-/** Whether this member can use the deployment's model under the current funding mode. */
-export async function deploymentModelAccess(
-  deps: RouterDeps,
-  actor: Actor,
-  settings: SavedDeploymentModel | null,
-) {
-  const funding = deps.billing ? await deps.billing.status(actor) : null;
-  const creditsAvailable = modelCreditsUsd(funding) !== null;
-  return {
-    creditsAvailable,
-    hasDeployment:
-      (Boolean(deps.env.deploymentModelConfigured) || Boolean(adminDeploymentModel(settings))) &&
-      (!funding?.creditPurchasesEnabled || creditsAvailable),
-  };
-}
-
 /** The main model chat runs: the member's while it can run, else the deployment's. */
 export async function modelSetup(deps: RouterDeps, actor: Actor) {
   const [member, settings] = await Promise.all([
     resolveMemberMainModel({ prisma: deps.prisma, secretStore: deps.secrets }, actor),
     deps.prisma.deploymentSettings.findUnique({ where: { id: "default" } }),
   ]);
-  const main =
-    member &&
-    (member.credential ||
-      member.organizationConnectionId ||
-      (deps.billing?.modelCreditsEnabled &&
-        (await hasHostedModelCredits(deps.prisma, actor, member.provider))))
-      ? member
-      : null;
-  const deploymentAccess = await deploymentModelAccess(deps, actor, settings);
+  const main = member && (member.credential || member.organizationConnectionId) ? member : null;
+  const hasDeployment =
+    Boolean(deps.env.deploymentModelConfigured) || Boolean(adminDeploymentModel(settings));
   return {
     main,
     model:
@@ -162,13 +134,10 @@ export async function modelSetup(deps: RouterDeps, actor: Actor) {
       deploymentModelRole("main", {
         settings,
         deployment: { provider: deps.env.defaultProvider, model: deps.env.defaultModel },
-        unspentCreditGrant:
-          deps.billing?.modelCreditsEnabled === true &&
-          (await memberHoldsUnspentCreditGrant(deps.prisma, actor)),
       }).primary,
     settings,
-    ...deploymentAccess,
-    needsModel: deps.env.agentRuntime !== "scripted" && !main && !deploymentAccess.hasDeployment,
+    hasDeployment,
+    needsModel: deps.env.agentRuntime !== "scripted" && !main && !hasDeployment,
   };
 }
 

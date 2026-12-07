@@ -78,7 +78,6 @@ function deps({ withCustomServer = false, manyServers = 0 } = {}): FleetPrepareD
               ? manySecret(ciphertext)
               : "fake-api-key",
       },
-      refreshExpiredCredential: vi.fn(),
       defaultModel: async () => ({ provider: "google", model: "gemini-3.8-flash" }),
     },
   };
@@ -129,7 +128,7 @@ describe("readOwnBotSettings", () => {
       avatar: "#8B5CF6",
       notifyOnFinish: true,
       dailyCheckIns: true,
-      model: "Google: Gemini 3.8 Flash (default)",
+      model: "Google: gemini-3.8-flash (default)",
       thinkingLevel: "default",
       readAloud: false,
       voice: "default",

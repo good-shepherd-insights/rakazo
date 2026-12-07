@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeOpenAiToolParameters } from "../models/endpoints/openai-tool-parameters.js";
+import { flattenRootUnion } from "../models/endpoints/openai-tool-parameters.js";
 import { builtinAgentTools } from "../tools/builtin.tool-definition.js";
 import { parseConnectorToolArgs } from "../tools/lazy-tool-catalog.js";
 
@@ -75,7 +75,7 @@ describe("release-watch guidance", () => {
       }),
     ).toThrow(/invalid/i);
 
-    const wire = normalizeOpenAiToolParameters(schema);
+    const wire = flattenRootUnion(schema);
     const properties = wire.properties as Record<string, unknown>;
     for (const name of ["cron", "every", "unit", "runAt", "delayMinutes", "delaySeconds"]) {
       expect(JSON.stringify(properties[name])).toContain('"null"');

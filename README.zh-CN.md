@@ -169,8 +169,7 @@ OpenAPI JSON 文档。连接器凭据在服务器上加密存储，API 不会返
 
 付费数据服务（地图地点、搜索结果、工作邮箱、个人资料、SEO 数据）同样是可选的。
 设置 `PAID_SERVICES_PROVIDER=treg`，并在 `PAID_SERVICES_API_KEY` 中填入组织级 [Treg](https://treg.to) 令牌，
-机器人即可使用部署方的账户查找并调用这些服务。启用模型额度时，每次调用按提供商成本加 20%
-从组织的额度中扣除。
+机器人即可使用部署方的账户查找并调用这些服务。
 
 ```bash
 pnpm install
@@ -329,7 +328,6 @@ pnpm test:e2e
 - [日志与监控](./docs/self-host-observability.md)
 - [审计日志](./docs/self-host-audit-log.md)
 - [应用与客户端](./docs/self-host-clients.md)
-- [计费](./docs/self-host-billing.md)
 - [计算机运行时与隔离](./docs/computer-runtime.md)
 - [桌面端发布](./docs/desktop-release.md)
 - [移动端发布](./docs/mobile-release.md)
@@ -366,7 +364,7 @@ pnpm test:e2e
 - PostgreSQL 和 Prisma
 - Better Auth
 - Graphile Worker
-- Pi
+- Mastra and the AI SDK
 - Docker、E2B、Daytona、CreateOS 和 Boat
 - Composio、Pipedream Connect、MCP 和 OpenAPI 集成
 

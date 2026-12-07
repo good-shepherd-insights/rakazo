@@ -1,8 +1,8 @@
 import type { Criterion } from "./cases.js";
 import type { DiagnosticToolObservation, HistoryDiagnostic } from "./history-observer.js";
 import type { Judgment } from "./judge.js";
-import type { CacheDecisionMeasurement, Operation } from "./measurement.js";
-import { OPERATION_KINDS, summarizeCacheDecisions } from "./measurement.js";
+import type { Operation } from "./measurement.js";
+import { OPERATION_KINDS } from "./measurement.js";
 import type { measureWorkflowSteps } from "./step-accounting.js";
 import type { DiagnosticWireObservation } from "./wire-observer.js";
 
@@ -12,7 +12,6 @@ export type TrialResult = {
   trial: number;
   strategy?: string;
   stepAccounting?: ReturnType<typeof measureWorkflowSteps>;
-  cacheDecisions?: CacheDecisionMeasurement[];
   historyDiagnostics?: HistoryDiagnostic[];
   toolLoopDiagnostics?: DiagnosticToolObservation[];
   wireDiagnostics?: DiagnosticWireObservation[];
@@ -73,10 +72,6 @@ export function summarize(results: readonly TrialResult[]) {
     return {
       caseId,
       ...(strategy ? { strategy } : {}),
-      cacheTelemetry: summarizeCacheDecisions(
-        attempted.flatMap((r) => r.cacheDecisions ?? []),
-        attempted.reduce((n, r) => n + r.modelCalls, 0),
-      ),
       modelCalls: attempted.reduce((n, r) => n + r.modelCalls, 0),
       costSources: [...new Set(attempted.flatMap((r) => r.costSources ?? []))],
       costUsd:

@@ -198,21 +198,15 @@ docker compose --env-file .env -f docker-compose.images.yml exec api \
 
 `bot webhook-key` 为没有 webhook 密钥的机器人生成新密钥，并打印其 webhook URL（有[已发布的 webhook 地址（英文）](../self-host-webhooks.md)时使用该地址，否则使用 `API_URL`，再加上 `/api/v1/bots/<bot-id>/webhook`）和密钥。机器人已有密钥时只打印 URL；`--rotate` 会替换密钥，旧密钥随即失效。`--json` 打印一行 `{"botId","url","key","created"}`，便于通过管道传给其他程序，让密钥不出现在聊天和日志中。每个新密钥都会记录为带 `by: operator` 的 `credential.changed` [安全事件（英文）](../self-host-observability.md#security-events)。
 
-### 删除账号与计费
-
-用 `node dist/cli/admin.js access grant <email> <free-months> [standard|pro|max|ultra]` 赠送自带密钥使用权限。例如，`node dist/cli/admin.js access grant person@example.test 6 max` 会在不创建订阅的情况下提供六个 30 天月的 Max 权益。同一命名档位的赠送会延长其到期时间。当组织使用自己的 API 密钥，且没有有效订阅或等待计费恢复的订阅时，适用未过期的最高命名档位。省略档位时使用原来的 Standard 权限赠送。
+### 删除账号
 
 以下命令在 API 容器中运行。省略 `--confirm` 可以预览目标和操作。
 
 ```sh
 node dist/cli/admin.js account delete person@example.test --confirm
-node dist/cli/admin.js billing cancel person@example.test --confirm
-node dist/cli/admin.js billing refund person@example.test EXAMPLE-0001 --confirm
 ```
 
-- **删除账号**使用与 Settings 相同的清理流程。它会永久删除该账号及其相关 Space，取消其订阅，并且需要数据库任务运行器。
-- **取消计费**会立即结束所选组织的订阅，并让其未完成的结账失效。如果该账号拥有多个计费组织，请在邮箱后传入组织 ID。
-- **计费退款**会全额退还一张已支付、只有一笔无争议卡费的发票。确认前请检查发票和额度使用情况。模型额度购买的退款会通过常规计费同步对账。要结束周期性套餐，请使用单独的取消命令。
+它使用与 Settings 相同的清理流程：永久删除该账号及其相关 Space，并且需要数据库任务运行器。
 
 ## 报告问题
 

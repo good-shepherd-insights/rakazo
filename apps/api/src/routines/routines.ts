@@ -13,7 +13,7 @@ import {
   routineRunModelPin,
 } from "@rakazo/adapters";
 import type { Actor, CreateRoutineInput, Routine } from "@rakazo/contracts";
-import { canonicalPiProviderId, RoutineEmailSendersSchema } from "@rakazo/contracts";
+import { canonicalProviderId, RoutineEmailSendersSchema } from "@rakazo/contracts";
 import {
   ClientError,
   displayName,
@@ -128,7 +128,7 @@ export function mapRoutine(row: {
     githubEnabled: row.githubEnabled,
     messageProvider: row.messageProvider,
     emailSenders: RoutineEmailSendersSchema.safeParse(row.emailSenders).data ?? null,
-    modelProvider: row.modelProvider ? canonicalPiProviderId(row.modelProvider) : null,
+    modelProvider: row.modelProvider ? canonicalProviderId(row.modelProvider) : null,
     modelId: row.modelId ?? null,
     thinkingLevel: (row.thinkingLevel as Routine["thinkingLevel"]) ?? null,
     watch: parseRoutineWatch(row.watch),

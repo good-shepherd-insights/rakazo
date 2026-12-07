@@ -20,16 +20,10 @@ change server configuration:
 
 - **Server admins** are the accounts named in `RAKAZO_ADMIN_EMAILS`, comma-separated, once their
   email is verified. They review plugin submissions, add stdio MCP servers
-  ([integrations](self-host-integrations.md)), choose the model for everyone
-  ([models](self-host-models.md#default-for-everyone)), and, on deployments that sell model
-  credits, give free access at `/admin/access`. Nothing else.
+  ([integrations](self-host-integrations.md)), and choose the model for everyone
+  ([models](self-host-models.md#default-for-everyone)). Nothing else.
 - **Organization admins** manage the members of their own organization
   ([Set up a team](#set-up-a-team)). They have no rights over the server or other organizations.
-
-A free-access grant names an email and gives up to $1,000 of model credits, up to 12 free own-key
-months, or both. Whoever owns an organization with that verified email receives it the next time they
-open the app, whether they signed up before or after the grant. A grant can be revoked until it is
-received.
 
 ## Set up a team
 
@@ -40,7 +34,7 @@ they choose.
    `SIGNUPS_ENABLED=true` and list the team's addresses or domain in `SIGNUP_ALLOWLIST`, or provision
    them through [SSO](#openid-connect-sso) or [SCIM](#directory-provisioning-scim).
 2. **Give everyone a model.** Teammates without a model of their own use the
-   [deployment model](./self-host-models.md#deployment-model), billed to the operator's key. Each
+   [deployment model](./self-host-models.md#deployment-model), which runs on the operator's key. Each
    person can still connect their own.
 3. **Invite them to the organization.** In **Settings → Organization → Members**, enter an email
    and choose **Invite**. The invitee signs in with that address and chooses **Join**. Without
@@ -53,8 +47,7 @@ The owner and admins invite people, change roles and remove members; the owner c
 removed member's spaces that nobody else uses pass to whoever removed them.
 
 SSO and SCIM create accounts but don't add anyone to an organization: invite them after their first
-sign-in. A self-hosted server has no seats or billing unless you
-[set it up](./self-host-billing.md).
+sign-in.
 
 ## Email verification and sign-in codes
 
@@ -140,20 +133,17 @@ loopback host. In `NODE_ENV=development`, captured messages are available from
 `http://127.0.0.1:3100/api/dev/emails` with cache disabled; the API logs only delivery
 metadata, never reset tokens. The inbox route is not registered in test, staging, or production.
 
-Rakazo can also send product emails, each with an unsubscribe link: a welcome email after a new
-account first signs in, a referral email when billing referrals are on, and, with billing
-configured, mails after a plan starts (a one-time model credit when no model is connected yet,
-import an agent). This repository holds no wording for them, so each one goes out only when you
+Rakazo can also send a product email with an unsubscribe link: a welcome email after a new
+account first signs in. This repository holds no wording for it, so it goes out only when you
 supply its copy, and only with one of the providers above.
 
-Copy is a folder with one `<email>.json` file per email (`welcome`, `referral`,
-`model-connection`, `model-credit`, `agent-import`). Each file maps an app language (`en`, `de`,
-`pt-BR`, ...) to that email's strings by key:
+Copy is a folder with one `<email>.json` file per email (`welcome`). Each file maps an app
+language (`en`, `de`, `pt-BR`, ...) to that email's strings by key:
 
 ```json
 {
-  "en": { "subject": "...", "body": "... {weeks} ..." },
-  "de": { "subject": "...", "body": "... {weeks} ..." }
+  "en": { "subject": "...", "intro": "..." },
+  "de": { "subject": "...", "intro": "..." }
 }
 ```
 
@@ -164,7 +154,7 @@ English. At startup the API and worker log each email that is off and why.
 
 The app reads the folder from `EMAIL_COPY_DIR` (`/app/email-copy` in the image), so mount yours
 there for both the `api` and `worker` services, or point `EMAIL_COPY_DIR` at it. The worker sends
-the reminders, so give it the same mail settings as the API (the Compose files already do).
+product mail, so give it the same mail settings as the API (the Compose files already do).
 `node packages/auth/scripts/check-email-copy.ts <dir>` checks a folder and fails on anything that
 would leave an email unsent or falling back.
 

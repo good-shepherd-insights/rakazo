@@ -1,11 +1,11 @@
 import { RPCHandler } from "@orpc/server/fetch";
-import type { PiOAuthConnected, PiOAuthPersist } from "@rakazo/adapters";
+import type { SignInConnected, SignInPersist } from "@rakazo/adapters";
 import * as adapters from "@rakazo/adapters";
 import { ModelSignInError } from "@rakazo/adapters";
 import type { Actor } from "@rakazo/contracts";
 import { MODEL_KEY_FORMAT_ERROR } from "@rakazo/contracts";
 import { accountPreferencesChangesScope } from "@rakazo/db";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import type { RouterHandler } from "../router-test-support.js";
 import {
@@ -29,7 +29,7 @@ describe("model credential persistence", () => {
     deploymentModelConfigured?: boolean;
   }) {
     const upsert = vi.fn(async (_args: unknown) => ({ id: "preference" }));
-    const finish = vi.fn();
+    const status = vi.fn();
     // Connect loads any previous credential on the root client before the write transaction.
     const userModelCredential = {
       findFirst: vi.fn().mockResolvedValue(null),
@@ -66,7 +66,7 @@ describe("model credential persistence", () => {
         put: vi.fn().mockResolvedValue({ id: "secret-1", ciphertext: "cipher" }),
       },
       oauthLogins: {
-        finish,
+        status,
       },
       env: {
         defaultProvider: "openrouter",
@@ -74,22 +74,26 @@ describe("model credential persistence", () => {
         webOrigin: "http://127.0.0.1:5173",
         screenProxySecret: "fake-test-secret",
         sandboxProvider: "fake",
-        agentRuntime: "pi",
+        agentRuntime: "mastra",
         deploymentModelConfigured: options?.deploymentModelConfigured ?? false,
       },
     } as unknown as RouterDeps;
-    return { upsert, finish, deps, handler: appHandler(deps) };
+    return { upsert, status, deps, handler: appHandler(deps) };
   }
 
   /** A sign-in whose provider exchange returned `login`: begin hands over the save, and
-   *  finish returns what it saved. */
+   *  the finished status returns what it saved. */
   async function finishSignIn(
-    { deps, finish, handler }: ReturnType<typeof persistDeps>,
-    login: Omit<PiOAuthConnected, "signal">,
+    { deps, status, handler }: ReturnType<typeof persistDeps>,
+    login: { provider: string; credential: SignInConnected["credential"] } & Record<
+      string,
+      unknown
+    >,
   ) {
-    let persist: PiOAuthPersist<unknown> | undefined;
+    const { credential, ...choice } = login;
+    let persist: SignInPersist<unknown> | undefined;
     Object.assign(deps.oauthLogins, {
-      begin: vi.fn(async (input: { persist: PiOAuthPersist<unknown> }) => {
+      begin: vi.fn(async (input: { persist: SignInPersist<unknown> }) => {
         persist = input.persist;
         return {
           loginId: "login-1",
@@ -101,9 +105,10 @@ describe("model credential persistence", () => {
         };
       }),
     });
-    await call(handler, "models/beginOAuth", { provider: login.provider });
-    const value = await persist?.({ ...login, signal: new AbortController().signal });
-    finish.mockResolvedValue({ status: "connected", value, provider: login.provider });
+    await call(handler, "models/beginOAuth", choice);
+    const signal = new AbortController().signal;
+    const value = await persist?.({ credential, mode: "device-code", signal });
+    status.mockReturnValue({ status: "connected", value, provider: login.provider });
     return call(handler, "models/finishOAuth", { loginId: "login-1" });
   }
 
@@ -166,24 +171,6 @@ describe("model credential persistence", () => {
     } finally {
       build.mockRestore();
     }
-  });
-
-  it("refuses zero data retention for a provider that cannot enforce it, and stores nothing", async () => {
-    const { deps, handler } = persistDeps();
-    const response = await call(handler, "models/connect", {
-      provider: "anthropic",
-      apiKey: "fake-long-enough-key",
-      modelId: "claude-sonnet-4-5",
-      zeroDataRetention: true,
-    });
-    expect(response.status).toBe(400);
-    await expect(response.json()).resolves.toMatchObject({
-      json: {
-        code: "DATA_RETENTION_UNSUPPORTED",
-        message: expect.stringContaining("cannot restrict data retention"),
-      },
-    });
-    expect(deps.secrets.put).not.toHaveBeenCalled();
   });
 
   it("hands the zero data retention choice to the connection builder", async () => {
@@ -484,149 +471,6 @@ describe("model credential persistence", () => {
     );
   });
 
-  it("saves what a compatible server's model list says about the enabled models", async () => {
-    const { deps, handler } = persistDeps();
-    const transport = vi.fn<typeof fetch>(async () =>
-      Response.json({
-        data: [
-          {
-            id: "fixture-model",
-            max_input_tokens: 200_000,
-            max_tokens: 32_000,
-            capabilities: { image_input: { supported: false }, thinking: { supported: true } },
-          },
-          { id: "other-model", max_input_tokens: 100_000 },
-        ],
-      }),
-    );
-    Object.assign(deps, { modelConnectionFetch: transport });
-    const response = await call(handler, "models/connect", {
-      provider: "openai-compatible",
-      baseUrl: "https://api.concentrate.ai/v1",
-      apiKey: "fake-fixture-key",
-      modelId: "fixture-model",
-    });
-    expect(response.status).toBe(200);
-    const plaintext = vi.mocked(deps.secrets.put).mock.calls[0]?.[0] as string;
-    expect(adapters.parseModelSecret(plaintext)).toMatchObject({
-      listedModels: {
-        "fixture-model": {
-          contextWindow: 200_000,
-          maxTokens: 32_000,
-          images: false,
-          reasoning: true,
-        },
-      },
-    });
-    expect(adapters.parseModelSecret(plaintext)).not.toHaveProperty("listedModels.other-model");
-  });
-
-  it.each([401, 403, 503])(
-    "rejects an unverified compatible Ollama connection (%i) before saving",
-    async (status) => {
-      const { deps, handler } = persistDeps();
-      const transport = vi.fn<typeof fetch>(async () => new Response(null, { status }));
-      Object.assign(deps, { modelConnectionFetch: transport });
-      const response = await call(handler, "models/connect", {
-        provider: "openai-compatible",
-        baseUrl: "https://ollama.com/v1",
-        apiKey: "fake-fixture-key",
-        modelId: "fixture-model",
-      });
-      expect(response.status).toBe(400);
-      expect(String(transport.mock.calls[0]?.[0])).toBe("https://ollama.com/api/balance");
-      expect(deps.secrets.put).not.toHaveBeenCalled();
-      expect(deps.prisma.$transaction).not.toHaveBeenCalled();
-    },
-  );
-
-  it.each(
-    ["openrouter", "google", "deepseek"].flatMap((provider) =>
-      [401, 403].map((status) => ({ provider, status })),
-    ),
-  )(
-    "rejects a refused $provider replacement ($status) without changing the saved connection",
-    async ({ provider, status }) => {
-      const { upsert, deps, handler } = persistDeps();
-      const saved = {
-        id: "credential-fixture",
-        userId: actor.userId,
-        provider,
-        secretId: "secret-fixture",
-      };
-      vi.mocked(deps.prisma.userModelCredential.findFirst).mockResolvedValue(saved as never);
-      Object.assign(deps.prisma, {
-        secret: { findFirst: vi.fn().mockResolvedValue({ ciphertext: "fixture-ciphertext" }) },
-      });
-      Object.assign(deps.secrets, { load: vi.fn().mockResolvedValue("fixture-previous-key") });
-      const fetchImpl = vi.fn<typeof fetch>(
-        async () => new Response("private upstream details", { status }),
-      );
-      vi.stubGlobal("fetch", fetchImpl);
-      try {
-        const response = await call(handler, "models/connect", {
-          provider,
-          apiKey: "fixture-replacement-key",
-        });
-        expect(response.status).toBe(400);
-        await expect(response.json()).resolves.toMatchObject({
-          json: {
-            code: "BAD_REQUEST",
-            message: "API key was rejected by the provider.",
-          },
-        });
-        expect(fetchImpl).toHaveBeenCalledOnce();
-        expect(deps.secrets.put).not.toHaveBeenCalled();
-        expect(deps.prisma.$transaction).not.toHaveBeenCalled();
-        expect(upsert).not.toHaveBeenCalled();
-      } finally {
-        vi.unstubAllGlobals();
-      }
-    },
-  );
-
-  it.each([
-    {
-      provider: "openrouter",
-      url: "https://openrouter.ai/api/v1/key",
-      headers: { Authorization: "Bearer fixture-key" },
-    },
-    {
-      provider: "deepseek",
-      url: "https://api.deepseek.com/models",
-      headers: { Authorization: "Bearer fixture-key" },
-    },
-    {
-      provider: "google",
-      url: "https://generativelanguage.googleapis.com/v1beta/models",
-      headers: { "x-goog-api-key": "fixture-key" },
-    },
-  ])(
-    "saves a $provider key only after its authentication check succeeds",
-    async ({ provider, url, headers }) => {
-      const { deps, handler } = persistDeps();
-      const fetchImpl = vi.fn<typeof fetch>(async () => Response.json({ data: {} }));
-      vi.stubGlobal("fetch", fetchImpl);
-      try {
-        const response = await call(handler, "models/connect", {
-          provider,
-          apiKey: "fixture-key",
-        });
-        expect(response.status).toBe(200);
-        expect(fetchImpl).toHaveBeenCalledWith(url, expect.objectContaining({ headers }));
-        expect(deps.secrets.put).toHaveBeenCalledWith(
-          "fixture-key",
-          expect.objectContaining({ userId: actor.userId }),
-        );
-        expect(fetchImpl.mock.invocationCallOrder[0]).toBeLessThan(
-          vi.mocked(deps.secrets.put).mock.invocationCallOrder[0]!,
-        );
-      } finally {
-        vi.unstubAllGlobals();
-      }
-    },
-  );
-
   it("rejects an API key for ChatGPT-subscription Codex before persisting", async () => {
     const { upsert, deps, handler } = persistDeps();
 
@@ -800,7 +644,7 @@ describe("model credential persistence", () => {
 
   it("binds an older app's sign-in to the provider's newest connection when it begins", async () => {
     const { deps, handler } = persistDeps();
-    const begin = vi.fn(async () => ({
+    const begin = vi.fn(async (_input: { persist: SignInPersist<unknown> }) => ({
       loginId: "login-1",
       provider: "openai-codex",
       mode: "auth-url" as const,
@@ -823,13 +667,22 @@ describe("model credential persistence", () => {
     expect((await call(handler, "models/beginOAuth", { provider: "openai-codex" })).status).toBe(
       200,
     );
-    expect(begin).toHaveBeenLastCalledWith(
-      expect.objectContaining({ credentialId: "cred-newest" }),
-    );
+    const signedIn = {
+      credential: { type: "oauth" as const, access: "a", refresh: "r", expires: Date.now() + 1 },
+      mode: "auth-url" as const,
+      signal: new AbortController().signal,
+    };
+    const lookups = () => credentials.findFirst!.mock.calls.map(([query]) => query?.where?.id);
+    credentials.findFirst!.mockClear();
+    // Only which connection the save looks up matters here; the rest of the save is not faked.
+    await Promise.allSettled([begin.mock.lastCall?.[0].persist(signedIn)]);
+    expect(lookups()).toContain("cred-newest");
 
     // A new account stays a new account.
     await call(handler, "models/beginOAuth", { provider: "openai-codex", credentialId: null });
-    expect(begin).toHaveBeenLastCalledWith(expect.objectContaining({ credentialId: null }));
+    credentials.findFirst!.mockClear();
+    await Promise.allSettled([begin.mock.lastCall?.[0].persist(signedIn)]);
+    expect(lookups()).not.toContain("cred-newest");
   });
 
   it("answers a provider sign-in outage as a retryable 503", async () => {
@@ -843,20 +696,6 @@ describe("model credential persistence", () => {
     });
     const response = await call(handler, "models/beginOAuth", { provider: "openai-codex" });
     expect(response.status).toBe(503);
-  });
-
-  it("passes the app's reason for stopping a sign-in, and none from an older app", async () => {
-    const { deps, handler } = persistDeps();
-    const cancel = vi.fn().mockResolvedValue(undefined);
-    Object.assign(deps.oauthLogins, { cancel });
-
-    await call(handler, "models/cancelOAuth", { loginId: "login-1", reason: "left" });
-    await call(handler, "models/cancelOAuth", { loginId: "login-2" });
-
-    expect(cancel.mock.calls).toEqual([
-      ["login-1", expect.objectContaining({ userId: actor.userId }), "left"],
-      ["login-2", expect.objectContaining({ userId: actor.userId }), undefined],
-    ]);
   });
 
   it("tells the user to restart a pasted-code sign-in that is gone", async () => {
@@ -876,13 +715,13 @@ describe("model credential persistence", () => {
   it("names a second subscription account by the email it signed in with", async () => {
     const setup = persistDeps();
     const { deps } = setup;
-    const access = `fake.${Buffer.from(
-      JSON.stringify({ "https://api.openai.com/profile": { email: "work@example.com" } }),
-    ).toString("base64url")}.fake`;
     const response = await finishSignIn(setup, {
       provider: "openai-codex",
       credentialId: null,
-      credential: { type: "oauth", access, refresh: "refresh-token", expires: Date.now() + 1 },
+      credential: {
+        ...{ type: "oauth", access: "access-token", refresh: "refresh-token" },
+        ...{ expires: Date.now() + 1, email: "work@example.com" },
+      },
     });
 
     expect(response.status).toBe(200);
@@ -898,6 +737,11 @@ describe("model credential persistence", () => {
     ["openai-codex", "OpenAI Codex"],
     ["anthropic", "Anthropic"],
   ])("labels a %s subscription sign-in with its own provider name", async (provider, label) => {
+    // Copilot's account label asks GitHub for the login; this account has none to give.
+    vi.stubGlobal("fetch", async () => new Response("", { status: 401 }));
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
     const setup = persistDeps();
     const { deps } = setup;
     const response = await finishSignIn(setup, {
@@ -948,17 +792,15 @@ describe("model disconnect", () => {
       userVoiceCredential: { count: vi.fn(async () => 0) },
       secret: { deleteMany: vi.fn(async () => ({ count: 1 })) },
     };
-    const cancelProvider = vi.fn(async () => undefined);
     const deps = {
       prisma: { $transaction: vi.fn(async (fn: (client: typeof tx) => unknown) => fn(tx)) },
-      oauthLogins: { cancelProvider },
       env: {
         defaultProvider: "fake",
         defaultModel: "fake-model",
         webOrigin: "http://127.0.0.1:5173",
         screenProxySecret: "fake-test-secret",
         sandboxProvider: "fake",
-        agentRuntime: "pi",
+        agentRuntime: "mastra",
       },
     } as unknown as RouterDeps;
     const handler = new RPCHandler(createRouter(deps));
@@ -972,18 +814,13 @@ describe("model disconnect", () => {
         }),
         { prefix: "/rpc", context: { actor } },
       );
-    return { tx, cancelProvider, call };
+    return { tx, call };
   }
 
   it("removes one connection and its rows, keeping the other account's", async () => {
-    const { tx, cancelProvider, call } = disconnectDeps();
+    const { tx, call } = disconnectDeps();
     const response = await call({ provider: "openai-codex", credentialId: "work" });
     expect(response.status).toBe(200);
-    expect(cancelProvider).toHaveBeenCalledWith({
-      userId: actor.userId,
-      provider: "openai-codex",
-      credentialId: "work",
-    });
     const workRows = {
       where: {
         userId: actor.userId,
@@ -1009,10 +846,7 @@ describe("model disconnect", () => {
       where: {
         userId: actor.userId,
         provider: "openai-codex",
-        OR: [
-          { credentialId: { in: ["personal", "work"] } },
-          { credentialId: null, creditOfferingId: null },
-        ],
+        OR: [{ credentialId: { in: ["personal", "work"] } }, { credentialId: null }],
       },
     };
     expect(tx.userModelRoleChoice.deleteMany).toHaveBeenCalledWith(providerRows);

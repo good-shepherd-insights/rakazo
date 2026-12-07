@@ -62,17 +62,9 @@ export const areas = [
       },
       {
         id: "invites",
-        name: "Accept an invitation or redeem a code",
-        web: ["/invite/:token", "/join/:invitationId", "/redeem/:code?"],
+        name: "Accept an invitation",
+        web: ["/invite/:token", "/join/:invitationId"],
         mobile: [],
-        exact: [],
-        status: "missing",
-      },
-      {
-        id: "referral",
-        name: "Share a referral link",
-        web: ["components/spaces/InviteDialog.tsx"],
-        mobile: ["invite"],
         exact: [],
         status: "missing",
       },
@@ -668,7 +660,7 @@ export const areas = [
     ],
   },
   {
-    area: "Organization and billing",
+    area: "Organization",
     features: [
       {
         id: "usage",
@@ -676,14 +668,6 @@ export const areas = [
         web: ["settings:usage"],
         mobile: ["(settings)/account"],
         mobileGap: "Shown on the account screen.",
-        exact: [],
-        status: "missing",
-      },
-      {
-        id: "billing",
-        name: "Plans and billing",
-        web: ["settings:billing", "pages/auth/Paywall.tsx"],
-        mobile: ["(settings)/billing", "paywall"],
         exact: [],
         status: "missing",
       },
@@ -713,7 +697,7 @@ export const areas = [
       {
         id: "admin",
         name: "Server admin access",
-        web: ["/admin", "/admin/access"],
+        web: ["/admin"],
         mobile: [],
         mobileGap: "Web only.",
         exact: [],

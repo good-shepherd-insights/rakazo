@@ -14,6 +14,7 @@ import {
   pickCatalogModelId,
   popularModelProvidersFirst,
   resolveSelectableModelId,
+  sameCompatibleModelEndpoint,
   savedCompatibleModelIds,
   toggleEnabledModelId,
 } from "./model-providers.js";
@@ -442,6 +443,13 @@ describe("openai-compatible model rows", () => {
     expect(savedCompatibleModelIds(undefined, saved.baseUrl)).toEqual([]);
   });
 
+  it("recognizes edits that keep a key on the same normalized endpoint", () => {
+    const baseUrl = "https://models.example.test/v1";
+    expect(sameCompatibleModelEndpoint("https://models.example.test", `${baseUrl}/`)).toBe(true);
+    expect(sameCompatibleModelEndpoint(baseUrl, "https://models.example.test/v2")).toBe(false);
+    expect(sameCompatibleModelEndpoint(baseUrl, "https://")).toBe(false);
+  });
+
   it("compares endpoints the way the server stores them", () => {
     expect(savedCompatibleModelIds(saved, "http://127.0.0.1:8000/v1/")).toEqual(["a", "b"]);
     expect(savedCompatibleModelIds(saved, "http://127.0.0.1:8000")).toEqual(["a", "b"]);
@@ -457,8 +465,8 @@ describe("openai-compatible model rows", () => {
     ]);
   });
 
-  it("lists saved, ticked and probed ids once each, in that order", () => {
-    expect(compatibleModelRows(["a", "b"], ["b", "c"], ["d", "a"])).toEqual(["a", "b", "c", "d"]);
+  it("lists saved and ticked ids once each, in that order", () => {
+    expect(compatibleModelRows(["a", "b"], ["b", "c"])).toEqual(["a", "b", "c"]);
   });
 
   it("ticks and unticks an id without duplicates", () => {

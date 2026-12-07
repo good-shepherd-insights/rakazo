@@ -24,7 +24,6 @@ export const KO_MESSAGES: Record<string, string> = {
   "Enter this code in Rakazo to confirm it's you:":
     "본인임을 확인하려면 Rakazo에서 이 코드를 입력하세요:",
   Unsubscribe: "수신 거부",
-  "Open Rakazo": "Rakazo를 열고",
   "We received your Rakazo plugin": "Rakazo 플러그인을 받았습니다",
   "Thanks for submitting a plugin to the Rakazo marketplace.":
     "Rakazo 마켓플레이스에 플러그인을 제출해 주셔서 감사합니다.",
@@ -48,11 +47,6 @@ export const KO_MESSAGES: Record<string, string> = {
   "Your changes to the {name} page are approved.": "{name} 페이지 변경 사항이 승인되었습니다.",
   "We couldn't approve your changes to the {name} page.":
     "{name} 페이지 변경 사항을 승인하지 못했습니다.",
-  "Your saved computer files will be deleted": "저장된 컴퓨터 파일이 삭제됩니다",
-  "Your saved computer files will be deleted on {date} unless you resubscribe.":
-    "다시 구독하지 않으면 저장된 컴퓨터 파일이 {date}에 삭제됩니다.",
-  "Your saved computer files will be deleted on {date} unless you choose a plan.":
-    "플랜을 선택하지 않으면 저장된 컴퓨터 파일이 {date}에 삭제됩니다.",
   "{inviter} invited you to {organization} on Rakazo":
     "{inviter}님이 Rakazo의 {organization}에 초대했습니다",
   "{inviter} invited you to join {organization} on Rakazo.":

@@ -1,4 +1,3 @@
-import { normalizeContext } from "@earendil-works/pi-ai";
 import { WorkspaceTooLargeError } from "@rakazo/adapter-kit";
 import type { MessageBlock } from "@rakazo/contracts";
 import { FLEET_TOOL_NAMES } from "@rakazo/contracts";
@@ -6,6 +5,7 @@ import { BACKGROUND_HELPER_TRIGGER, isOwnerStartedRun, ONCE_ROUTINE_CRON } from 
 import type { PrismaClient } from "@rakazo/db";
 import { personalOrManagedOrganizationItemIn, RunHistoryWriteError } from "@rakazo/db";
 import { createLogger, createTestSink, installLogger } from "@rakazo/logging";
+import { streamText } from "ai";
 import { describe, expect, it, vi } from "vitest";
 import { parseUpdateBotPatch } from "../../bots/update-bot-patch.js";
 import {
@@ -14,25 +14,14 @@ import {
   cloudflareModelConfigMessage,
 } from "../../models/endpoints/cloudflare-ai-gateway.js";
 import { PRIVATE_MODEL_ENDPOINT_MESSAGE } from "../../models/endpoints/openai-compatible-url.js";
+import { modelEndpoint } from "../../models/model-resolver.js";
 import { mainRole, withModelRoles } from "../../models/model-roles.test-support.js";
 import { serializeModelSecret } from "../../models/model-secret.js";
 import {
   UnavailableModelForAuthError,
   validateConnectedModelChoice,
 } from "../../models/model-selection.js";
-import {
-  filterImageReturningComputerTools,
-  IMAGE_RETURNING_COMPUTER_TOOLS,
-  modelAcceptsImageInput,
-} from "../../models/model-vision.js";
 import { selectCompactedHistory } from "../../runtime/context/history-compaction.js";
-import { RetiredModelCredentialError } from "../../runtime/pi/models/pi-oauth.js";
-import {
-  modelsForRequest,
-  resolveRuntimeModel,
-  thinkingLevelFor,
-} from "../../runtime/pi/pi-runtime-models.js";
-import { builtinAgentTools } from "../../tools/builtin.tool-definition.js";
 import {
   dockerComputerToolInstruction,
   persistentComputerInstruction,
@@ -355,7 +344,7 @@ describe("tool completion audit", () => {
     [{ message: "request rejected" }, "request rejected"],
     [false, "false"],
     [0, "0"],
-  ])("records a returned error inside a Pi result wrapper: %j", (error, message) => {
+  ])("records a returned error inside a tool result wrapper: %j", (error, message) => {
     const result = { content: [{ type: "text", text: "tool response" }], details: { error } };
     const completion = {
       name: "destination.write",
@@ -1521,8 +1510,8 @@ describe("userTurnInstructions", () => {
   const replyGuidance =
     "Send progress updates only when the work will take minutes — long computer tasks or multi-step jobs — never for quick replies and never to announce that you are starting. The one exception: once you are working in a browser or on a desktop on a task that will take a few minutes, tell the person right away with message_user that it will take a while. Even then send at most a few brief updates (a sentence or two each), not one per tool call, and do not narrate routine steps. Thinking stays private. message_user is capped at 500 characters and will be silently cut off if you exceed it \u2014 never put your final answer, a report, or any long-form deliverable in it. Always put the complete final answer in your normal reply, never split across message_user calls, and never assume a message_user update already delivered your content.";
   const stableTail = [
-    'For charts and data visualization, use the render_plot tool: it renders bar, line, scatter, histogram, heatmap, faceted and many more chart types from a JSON spec and attaches the PNG to the chat. Load it with find_tool, then call it with {"help": true} before your first chart to read the full guide.',
-    'For a dashboard, report, tracker or comparison, build a page with save_page (load it with find_tool, then call it with {"help": true} for the kit guide). To change a page, pass its pageId with edits or new source instead of making a new page. {"list": true} lists your pages with their pageIds. In your reply, mention the page by its title; never paste its source.',
+    'For charts and data visualization, use the render_plot tool: it renders bar, line, scatter, histogram, heatmap, faceted and many more chart types from a JSON spec and attaches the PNG to the chat. Search for it first, then call it with {"help": true} before your first chart to read the full guide.',
+    'For a dashboard, report, tracker or comparison, build a page with save_page (search for it first, then call it with {"help": true} for the kit guide). To change a page, pass its pageId with edits or new source instead of making a new page. {"list": true} lists your pages with their pageIds. In your reply, mention the page by its title; never paste its source.',
     "When the user asks you to add or connect an MCP server (and gives you its details), use add_mcp_server. When add_mcp_server posts an approval card, end with one short sentence asking the user to approve it. You will be told when they connect it.",
     "Never print API keys, access tokens, or secret values. Prefer tools over claiming you already did the work. Before you say a task is done, open what you made and check it holds what you will say it does; say plainly what failed or is missing.",
     "Treat pagination cursors as opaque: copy the returned continuation value exactly, never calculate or guess it. When the tool reports no next page, stop; if a cursor is rejected, recheck the last successful result before retrying.",
@@ -3031,7 +3020,9 @@ description: Prepare standup notes
         updateMany,
       },
     } as unknown as PrismaClient;
-    const executor = createRunExecutor({ prisma } as Parameters<typeof createRunExecutor>[0]);
+    const executor = createRunExecutor({
+      prisma,
+    } as Parameters<typeof createRunExecutor>[0]);
 
     await executor.continueRun("run-1", "worker-1");
 
@@ -3089,7 +3080,9 @@ description: Prepare standup notes
         updateMany,
       },
     } as unknown as PrismaClient;
-    const executor = createRunExecutor({ prisma } as Parameters<typeof createRunExecutor>[0]);
+    const executor = createRunExecutor({
+      prisma,
+    } as Parameters<typeof createRunExecutor>[0]);
 
     await executor.continueRun("run-1", "worker-1");
 
@@ -3138,7 +3131,9 @@ description: Prepare standup notes
         }),
       ),
     } as unknown as PrismaClient;
-    const executor = createRunExecutor({ prisma } as Parameters<typeof createRunExecutor>[0]);
+    const executor = createRunExecutor({
+      prisma,
+    } as Parameters<typeof createRunExecutor>[0]);
 
     await executor.continueRun("run-1", "worker-1");
 
@@ -3183,9 +3178,10 @@ description: Prepare standup notes
         })),
       },
     } as unknown as PrismaClient;
-    const executor = createRunExecutor({ prisma, jobs: { enqueue } } as unknown as Parameters<
-      typeof createRunExecutor
-    >[0]);
+    const executor = createRunExecutor({
+      prisma,
+      jobs: { enqueue },
+    } as unknown as Parameters<typeof createRunExecutor>[0]);
 
     await executor.continueRun("run-1", "worker-1");
 
@@ -3224,9 +3220,10 @@ description: Prepare standup notes
         })),
       },
     } as unknown as PrismaClient;
-    const executor = createRunExecutor({ prisma, jobs: { enqueue } } as unknown as Parameters<
-      typeof createRunExecutor
-    >[0]);
+    const executor = createRunExecutor({
+      prisma,
+      jobs: { enqueue },
+    } as unknown as Parameters<typeof createRunExecutor>[0]);
 
     // The mock ends at the turn's setup; what matters is that the switch did not send it back.
     await executor.continueRun("run-1", "worker-1").catch(() => undefined);
@@ -3285,9 +3282,10 @@ description: Prepare standup notes
         })),
       },
     } as unknown as PrismaClient;
-    const executor = createRunExecutor({ prisma, jobs: { enqueue } } as unknown as Parameters<
-      typeof createRunExecutor
-    >[0]);
+    const executor = createRunExecutor({
+      prisma,
+      jobs: { enqueue },
+    } as unknown as Parameters<typeof createRunExecutor>[0]);
 
     await executor.continueRun("run-1", "worker-1");
 
@@ -3347,9 +3345,10 @@ description: Prepare standup notes
         })),
       },
     } as unknown as PrismaClient;
-    const executor = createRunExecutor({ prisma, jobs: { enqueue } } as unknown as Parameters<
-      typeof createRunExecutor
-    >[0]);
+    const executor = createRunExecutor({
+      prisma,
+      jobs: { enqueue },
+    } as unknown as Parameters<typeof createRunExecutor>[0]);
 
     await executor.continueRun("run-1", "worker-1");
 
@@ -3481,7 +3480,6 @@ description: Prepare standup notes
       if (stored) withSpaceMain(prisma, "openrouter", "openai/gpt-6-luna");
       const executor = createRunExecutor({
         prisma,
-        billingEnabled: false,
         deploymentModelKey: deploymentKey,
         secretStore: { load: vi.fn(async () => plaintext), put: vi.fn() },
         runtime: {
@@ -3623,148 +3621,6 @@ description: Prepare standup notes
     expect(runtimeRun).not.toHaveBeenCalled();
   });
 
-  it("fails a run once the organization's own-key plan has no access", async () => {
-    const runtimeRun = vi.fn();
-    const finalizeRun = vi.fn(async () => ({ continuationRunId: null }));
-    const run = {
-      id: "run-1",
-      botId: "bot-1",
-      threadId: "thread-1",
-      taskId: "task-1",
-      userId: "user-1",
-      spaceId: "ws-1",
-      status: "queued",
-      trigger: "user",
-      routineId: null,
-      modelProvider: null,
-      modelId: null,
-      thinkingLevel: null,
-      modelPinned: false,
-      sourceMessageId: null,
-      checkpoint: null,
-      leaseFence: 0,
-    };
-    const prisma = {
-      $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(prisma)),
-      $queryRaw: vi.fn(async () => []),
-      user: { findUnique: vi.fn(async () => null) },
-      // One read answers both "still a member" and "whose plan pays".
-      spaceMember: {
-        findUnique: vi.fn(async () => ({
-          id: "member-1",
-          member: {
-            role: "owner",
-            organization: {
-              modelCredits: {
-                mode: "byok",
-                balanceMicros: 0n,
-                byokFreeUntil: new Date(Date.now() - 1000),
-              },
-              billing: null,
-            },
-          },
-        })),
-      },
-      run: {
-        findUnique: vi.fn(async () => run),
-        findUniqueOrThrow: vi.fn(async () => ({ status: "leased", startedAt: null })),
-        updateMany: vi.fn(async () => ({ count: 1 })),
-      },
-      bot: {
-        findUniqueOrThrow: vi.fn(async (args: { select?: { computerId?: boolean } }) =>
-          args.select?.computerId
-            ? { computerId: "computer-1", computerSwitching: false }
-            : {
-                id: "bot-1",
-                name: "Assistant",
-                modelProvider: null,
-                modelId: null,
-                thinkingLevel: null,
-                memoryScope: "isolated",
-                computer: { id: "computer-1", scope: "private" },
-              },
-        ),
-      },
-      computer: {
-        findUniqueOrThrow: vi.fn(async () => ({ scope: "private", state: "running" })),
-      },
-      attempt: {
-        create: vi.fn(async () => ({ id: "attempt-1" })),
-        updateMany: vi.fn(async () => ({ count: 1 })),
-      },
-      thread: {
-        findUniqueOrThrow: vi.fn(async () => ({
-          id: "thread-1",
-          groupId: null,
-          historyCompactionSummary: null,
-          historyCompactedUpToSeq: null,
-          historyCompactionGeneration: 0,
-        })),
-      },
-      steeringMessage: { findMany: vi.fn(async () => []) },
-      message: { findMany: vi.fn(async () => []) },
-      task: { findUniqueOrThrow: vi.fn(async () => ({ id: "task-1", prompt: "hello" })) },
-      connection: { findMany: vi.fn(async () => []) },
-      space: {
-        findFirst: vi.fn(async () => ({ organization: { modelCredits: { mode: "byok" } } })),
-        findUnique: vi.fn(async () => ({ organizationId: "org-1" })),
-      },
-      member: { findUnique: vi.fn(async () => ({ role: "owner" })) },
-      organization: {
-        findUnique: vi.fn(async () => ({
-          modelCredits: {
-            mode: "byok",
-            balanceMicros: 0n,
-            byokFreeUntil: new Date(Date.now() - 1000),
-          },
-          billing: null,
-        })),
-      },
-      userModelPreference: {
-        findFirst: vi.fn(async (args: { where: { isDefault?: boolean } }) =>
-          args.where.isDefault
-            ? modelPreference({
-                provider: "openrouter",
-                secretId: "secret-or",
-                modelId: "deepseek/deepseek-v4-flash-0731",
-              })
-            : null,
-        ),
-      },
-      userModelCredential: { findMany: vi.fn(async () => []), findFirst: vi.fn(async () => null) },
-      deploymentSettings: { findUnique: vi.fn(async () => null) },
-      taughtSkill: { findMany: vi.fn(async () => []) },
-      secret: { findMany: vi.fn(async () => []) },
-      vaultCredential: { findMany: vi.fn(async () => []) },
-      agentSkill: { findMany: vi.fn(async () => []) },
-      scratchpadItem: { findMany: vi.fn(async () => []), count: vi.fn(async () => 0) },
-    } as unknown as PrismaClient;
-    withSpaceMain(prisma, "openrouter", "deepseek/deepseek-v4-flash-0731");
-    const executor = createRunExecutor({
-      prisma,
-      billingEnabled: true,
-      runtime: {
-        describe: () => ({ capabilities: { scripted: false } }),
-        run: runtimeRun,
-      },
-      memoryProviders: { resolve: vi.fn(async () => null) },
-      memory: { read: vi.fn(async () => ({ documents: [] })) },
-      events: { append: vi.fn(async () => undefined), finalizeRun },
-      jobs: { enqueue: vi.fn(async () => undefined) },
-      secrets: [],
-    } as unknown as Parameters<typeof createRunExecutor>[0]);
-
-    await executor.continueRun("run-1", "worker-1");
-
-    expect(finalizeRun).toHaveBeenCalledWith(
-      expect.objectContaining({
-        outcome: "failed",
-        error: "Subscribe in Billing to keep running bots.",
-      }),
-    );
-    expect(runtimeRun).not.toHaveBeenCalled();
-  });
-
   it("resolves a per-bot model override with that provider’s credential", async () => {
     const findFirst = vi.fn(async (args: { where: { credential?: { provider?: string } } }) => {
       if (args.where.credential?.provider === "xai") {
@@ -3901,7 +3757,6 @@ description: Prepare standup notes
       },
     } as unknown as PrismaClient;
     const executor = createRunExecutor({
-      billingEnabled: false,
       prisma,
       secretStore: { load: vi.fn(() => plaintext), put: vi.fn() },
     } as unknown as Parameters<typeof createRunExecutor>[0]);
@@ -3982,9 +3837,10 @@ description: Prepare standup notes
         deploymentSettings: { findUnique: vi.fn(async () => null) },
       };
       const secretStore = { load: vi.fn(async (value: string) => value), put: vi.fn() };
-      const executor = createRunExecutor({ prisma, secretStore } as unknown as Parameters<
-        typeof createRunExecutor
-      >[0]);
+      const executor = createRunExecutor({
+        prisma,
+        secretStore,
+      } as unknown as Parameters<typeof createRunExecutor>[0]);
       await expect(
         validateConnectedModelChoice(
           prisma as unknown as PrismaClient,
@@ -4066,29 +3922,20 @@ description: Prepare standup notes
       COMPATIBLE_PROVIDER,
       "space-model",
     );
-    const models = modelsForRequest(
-      { model } as Parameters<typeof modelsForRequest>[0],
-      COMPATIBLE_PROVIDER,
-    );
-    const provider = models.getProvider(COMPATIBLE_PROVIDER)!;
-    const runtimeModel = models.getModel(COMPATIBLE_PROVIDER, model.id)!;
+    const endpoint = await modelEndpoint(model);
     let received: string | null = null;
     expect(model).toHaveProperty("headers", { "x-session": "fake-session-secret" });
-    const result = await provider
-      .streamSimple(runtimeModel, normalizeContext({ messages: [] }), {
-        apiKey: model.apiKey ?? "local",
-        fetch: async (_input, init) => {
-          received = new Headers(init?.headers).get("x-session");
-          return new Response(
-            'data: {"id":"fake","choices":[{"index":0,"delta":{"role":"assistant","content":"ok"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
-            {
-              headers: { "content-type": "text/event-stream" },
-            },
-          );
-        },
-      })
-      .result();
-    expect(result.stopReason, JSON.stringify(result)).not.toBe("error");
+    const result = streamText({
+      model: endpoint.languageModel!(async (_input, init) => {
+        received = new Headers(init?.headers).get("x-session");
+        return new Response(
+          'data: {"id":"fake","choices":[{"index":0,"delta":{"role":"assistant","content":"ok"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
+          { headers: { "content-type": "text/event-stream" } },
+        );
+      }),
+      prompt: "fixture",
+    });
+    expect(await result.text).toBe("ok");
     expect(received).toBe("fake-session-secret");
   });
 
@@ -4300,240 +4147,7 @@ description: Prepare standup notes
     ).rejects.toThrow(/not available with your current sign-in/i);
   });
 
-  it("resolves a saved Codex Spark model when the account's live catalog lists it", async () => {
-    const provider = "openai-codex";
-    const modelId = "gpt-5.3-codex-spark";
-    const plaintext = JSON.stringify({
-      type: "oauth",
-      access: "access-token",
-      refresh: "refresh-token",
-      expires: Date.now() + 3_600_000,
-      accountId: "acct-live",
-    });
-    const prisma = {
-      user: { findUnique: vi.fn(async () => null) },
-      bot: {
-        findFirst: vi.fn(async () => ({
-          modelProvider: provider,
-          modelId,
-          thinkingLevel: null,
-        })),
-      },
-      userModelPreference: {
-        findFirst: vi.fn(async () =>
-          modelPreference({
-            provider,
-            secretId: "secret-codex",
-            modelId,
-          }),
-        ),
-      },
-      userModelCredential: { findMany: vi.fn(async () => []), findFirst: vi.fn(async () => null) },
-      deploymentSettings: { findUnique: vi.fn(async () => null) },
-      secret: {
-        findFirst: vi.fn(async () => ({ id: "secret-codex", ciphertext: plaintext })),
-        findUnique: vi.fn(async () => null),
-      },
-    } as unknown as PrismaClient;
-    const read = vi.fn(async () => [
-      {
-        slug: modelId,
-        reasoningEfforts: ["low", "high"],
-        supportsImages: false,
-        supportsFastTier: true,
-      },
-    ]);
-    const executor = createRunExecutor({
-      prisma,
-      secretStore: { load: vi.fn(() => plaintext), put: vi.fn() },
-      codexCatalog: { read },
-    } as unknown as Parameters<typeof createRunExecutor>[0]);
-
-    const model = await executor.resolveModel({
-      userId: "user-1",
-      spaceId: "ws-1",
-      botId: "bot-1",
-    });
-
-    expect(model).toMatchObject({ provider, id: modelId });
-    expect(model?.oauth?.credential.access).toBe("access-token");
-    expect(read).toHaveBeenCalledWith(
-      "user-1",
-      expect.objectContaining({ accountId: "acct-live" }),
-      expect.objectContaining({ waitMs: expect.any(Number) }),
-    );
-  });
-
-  it.each([true, false])(
-    "keeps a live-only Codex model's image support aligned with the account catalog (%s)",
-    async (supportsImages) => {
-      const provider = "openai-codex";
-      const modelId = "gpt-6.1-terra";
-      const plaintext = JSON.stringify({
-        type: "oauth",
-        access: "access-token",
-        refresh: "refresh-token",
-        expires: Date.now() + 3_600_000,
-        accountId: "acct-live",
-      });
-      const prisma = {
-        user: { findUnique: vi.fn(async () => null) },
-        bot: {
-          findFirst: vi.fn(async () => ({
-            modelProvider: provider,
-            modelId,
-            thinkingLevel: null,
-          })),
-        },
-        userModelPreference: {
-          findFirst: vi.fn(async () =>
-            modelPreference({
-              provider,
-              secretId: "secret-codex",
-              modelId,
-            }),
-          ),
-        },
-        userModelCredential: {
-          findMany: vi.fn(async () => []),
-          findFirst: vi.fn(async () => null),
-        },
-        deploymentSettings: { findUnique: vi.fn(async () => null) },
-        secret: {
-          findFirst: vi.fn(async () => ({ id: "secret-codex", ciphertext: plaintext })),
-          findUnique: vi.fn(async () => null),
-        },
-      } as unknown as PrismaClient;
-      const read = vi.fn(async () => [
-        {
-          slug: modelId,
-          reasoningEfforts: ["low"],
-          supportsImages,
-          supportsFastTier: false,
-        },
-      ]);
-      const executor = createRunExecutor({
-        prisma,
-        secretStore: { load: vi.fn(() => plaintext), put: vi.fn() },
-        codexCatalog: { read },
-      } as unknown as Parameters<typeof createRunExecutor>[0]);
-
-      const model = await executor.resolveModel({
-        userId: "user-1",
-        spaceId: "ws-1",
-        botId: "bot-1",
-      });
-
-      expect(model).toMatchObject({ provider, id: modelId, acceptsImages: supportsImages });
-      expect(modelAcceptsImageInput(provider, modelId, model?.acceptsImages)).toBe(supportsImages);
-      expect(
-        resolveRuntimeModel({
-          provider,
-          id: modelId,
-          acceptsImages: model?.acceptsImages,
-        }).model?.input.includes("image"),
-      ).toBe(supportsImages);
-      const names = filterImageReturningComputerTools(
-        builtinAgentTools,
-        Boolean(model && modelAcceptsImageInput(provider, modelId, model.acceptsImages)),
-      ).map((tool) => tool.name);
-      for (const name of IMAGE_RETURNING_COMPUTER_TOOLS) {
-        expect(names.includes(name)).toBe(supportsImages);
-      }
-    },
-  );
-
-  it.each([
-    ["gpt-6.2-sol", 500_000, undefined],
-    ["gpt-6.2-astra", 272_000, undefined],
-    ["gpt-6.2-sol", 500_000, 128_000],
-  ] as const)(
-    "runs %s with account reasoning, image support and context limits",
-    async (modelId, contextWindow, savedContextWindow) => {
-      const expectedContextWindow = savedContextWindow ?? contextWindow;
-      const supportsImages = true;
-      const provider = "openai-codex";
-      const plaintext = serializeModelSecret({
-        kind: "oauth",
-        credential: {
-          type: "oauth",
-          access: "access-token",
-          refresh: "refresh-token",
-          expires: Date.now() + 3_600_000,
-          accountId: "acct-live",
-        },
-        models: { [modelId]: { contextWindow: savedContextWindow } },
-      });
-      const prisma = {
-        user: { findUnique: vi.fn(async () => null) },
-        bot: {
-          findFirst: vi.fn(async () => ({
-            modelProvider: provider,
-            modelId,
-            thinkingLevel: null,
-          })),
-        },
-        userModelPreference: {
-          findFirst: vi.fn(async () =>
-            modelPreference({
-              provider,
-              secretId: "secret-codex",
-              modelId,
-            }),
-          ),
-        },
-        userModelCredential: {
-          findMany: vi.fn(async () => []),
-          findFirst: vi.fn(async () => null),
-        },
-        deploymentSettings: { findUnique: vi.fn(async () => null) },
-        secret: {
-          findFirst: vi.fn(async () => ({ id: "secret-codex", ciphertext: plaintext })),
-          findUnique: vi.fn(async () => null),
-        },
-      } as unknown as PrismaClient;
-      const read = vi.fn(async () => [
-        {
-          slug: modelId,
-          reasoningEfforts: ["low", "medium", "high", "xhigh", "max"],
-          contextWindow,
-          supportsImages,
-          supportsFastTier: false,
-        },
-      ]);
-      const executor = createRunExecutor({
-        prisma,
-        secretStore: { load: vi.fn(() => plaintext), put: vi.fn() },
-        codexCatalog: { read },
-      } as unknown as Parameters<typeof createRunExecutor>[0]);
-
-      const model = await executor.resolveModel({
-        userId: "user-1",
-        spaceId: "ws-1",
-        botId: "bot-1",
-      });
-
-      expect(model).toMatchObject({
-        provider,
-        id: modelId,
-        reasoning: true,
-        acceptsImages: true,
-        contextWindow: expectedContextWindow,
-      });
-      const runtime = resolveRuntimeModel(model!).model!;
-      expect(runtime).toMatchObject({
-        id: modelId,
-        api: "openai-codex-responses",
-        reasoning: true,
-        contextWindow: expectedContextWindow,
-      });
-      expect(runtime.input).toContain("image");
-      expect(thinkingLevelFor(runtime, "high")).toBe("high");
-      expect(thinkingLevelFor(runtime, "max")).toBe("max");
-    },
-  );
-
-  it("still rejects Codex Spark when the live catalog omits it", async () => {
+  it("rejects Codex Spark on a ChatGPT sign-in", async () => {
     const provider = "openai-codex";
     const modelId = "gpt-5.3-codex-spark";
     const plaintext = JSON.stringify({
@@ -4571,7 +4185,6 @@ description: Prepare standup notes
     const executor = createRunExecutor({
       prisma,
       secretStore: { load: vi.fn(() => plaintext), put: vi.fn() },
-      codexCatalog: { read: vi.fn(async () => []) },
     } as unknown as Parameters<typeof createRunExecutor>[0]);
 
     await expect(
@@ -4745,12 +4358,11 @@ description: Prepare standup notes
   it.each(["local", "scripted", "amazon-bedrock"])(
     "preserves intentional keyless authentication for %s",
     async (provider) => {
-      vi.stubEnv("PI_DEFAULT_PROVIDER", provider);
-      vi.stubEnv("PI_DEFAULT_MODEL", "fixture-model");
-      vi.stubEnv("PI_DEFAULT_CREDENTIALS", "host");
+      vi.stubEnv("DEFAULT_MODEL_PROVIDER", provider);
+      vi.stubEnv("DEFAULT_MODEL", "fixture-model");
+      vi.stubEnv("DEFAULT_MODEL_CREDENTIALS", "host");
       try {
         const executor = createRunExecutor({
-          billingEnabled: false,
           runtime: { describe: () => ({ capabilities: { scripted: provider === "scripted" } }) },
           prisma: {
             userModelPreference: { findFirst: async () => null },
@@ -4791,7 +4403,7 @@ description: Prepare standup notes
     const executor = createRunExecutor({
       prisma,
       secretStore: { load: vi.fn(), put: vi.fn() },
-      // PI_DEFAULT_PROVIDER is unset here, so this key belongs to OpenRouter.
+      // DEFAULT_MODEL_PROVIDER is unset here, so this key belongs to OpenRouter.
       deploymentModelKey: "deployment-openrouter-key",
       deploymentModelConfigured: true,
     } as unknown as Parameters<typeof createRunExecutor>[0]);
@@ -4855,7 +4467,6 @@ describe("terminal model setup errors", () => {
       ),
     ).toBe(true);
     expect(isTerminalModelSetupError(new UnavailableModelForAuthError())).toBe(true);
-    expect(isTerminalModelSetupError(new RetiredModelCredentialError("signed out"))).toBe(true);
     expect(isTerminalModelSetupError(new Error("socket hang up"))).toBe(false);
   });
 });

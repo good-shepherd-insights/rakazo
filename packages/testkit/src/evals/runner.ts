@@ -39,7 +39,7 @@ import { EvalFailure, judgeOutcome, observe, settle, withinDeadline } from "./gr
 import type { HistoryMessage } from "./history-fixtures.js";
 import type { DiagnosticToolObservation, HistoryDiagnostic } from "./history-observer.js";
 import type { EvalJudge } from "./judge.js";
-import type { CacheDecisionMeasurement, EvalPricing } from "./measurement.js";
+import type { EvalPricing } from "./measurement.js";
 import { measureCalls } from "./measurement.js";
 import type { FailureCategory, TrialResult } from "./report.js";
 import { emptyTrial, evidenceSnapshot, redact } from "./report.js";
@@ -63,7 +63,6 @@ export type EvalApp = {
   harnessIssues?: readonly string[];
   awaitIdle?: () => Promise<void>;
   finalizeBackground?: () => Promise<void>;
-  cacheDecisions?: readonly CacheDecisionMeasurement[];
   historyDiagnostics?: readonly HistoryDiagnostic[];
   toolLoopDiagnostics?: readonly DiagnosticToolObservation[];
   toolCallObservations?: readonly ObservedToolCall[];
@@ -1498,7 +1497,6 @@ export async function runTrial(
         options.connection.cacheCapabilities?.minimumTokens,
         pricedModel,
       );
-      result.cacheDecisions = handles.cacheDecisions ? [...handles.cacheDecisions] : [];
       result.historyDiagnostics = handles.historyDiagnostics ? [...handles.historyDiagnostics] : [];
       result.toolLoopDiagnostics = handles.toolLoopDiagnostics
         ? [...handles.toolLoopDiagnostics]

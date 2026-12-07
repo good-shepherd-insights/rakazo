@@ -149,15 +149,18 @@ to the base endpoint and honors standard `OTEL_EXPORTER_OTLP_HEADERS` (comma-sep
 read these settings from `.env`. With an empty or unset endpoint, no tracing SDK loads
 or initializes. No collector or hosted service is required to run Rakazo.
 
-Traces contain a `rakazo.agent.run` span with `pi.ai.request` model-call spans and
-`pi.agent.tool` steps, including duration, token usage, cost when known, and success/error
-status. Each span carries `rakazo.bot.id`, `rakazo.run.id`, and `rakazo.routine.id`
-when the run belongs to a routine. Helper model calls inherit the same correlation.
-Pi 0.87.1 exposes built-in telemetry through its newer harness; Rakazo’s legacy Agent
-adapter maps its model and tool lifecycle through the same Pi telemetry contract.
+Mastra's spans go out through its OTel bridge (`@mastra/otel-bridge`,
+loaded only when the endpoint is set) under the OTel GenAI names: `invoke_agent Rakazo bot`
+at the root, then `agent_step Rakazo bot`, `chat <model>` (one per model call, a retried call's
+failed attempt with an error status), `execute_tool <name>`, and Mastra's processor and memory
+spans. Each carries the run's ids as `mastra.metadata.rakazo.bot.id`, `.run.id` and `.routine.id`,
+and allowlisted attributes: `gen_ai.request.model`, `gen_ai.provider.name`,
+`gen_ai.response.finish_reasons`, the step index, tool name and type, and token counts such as
+`gen_ai.usage.input_tokens`. A successful span's status is OK; a failed one says only `error`.
+A run the person stops ends without an error status.
 
 Prompt, response, tool arguments and tool results are excluded by default.
-`OTEL_CAPTURE_CONTENT=true` includes them: enable only with a trusted collector and
+`OTEL_CAPTURE_CONTENT=true` includes them (as `gen_ai.input.messages`, `gen_ai.output.messages` and the tool call's arguments and result): enable only with a trusted collector and
 appropriate retention/access controls, since this content can contain secrets or personal
 data. Unknown attributes and exception messages/stacks stay excluded. Export is batched,
 best effort, and flushed when the worker shuts down; collector failures do not fail runs.

@@ -63,7 +63,6 @@ For compatible APIs, see [Models](./models.md) for custom server connections.
 ## Billing and limits
 
 Your provider's allowance, charges, and rate limits apply when you connect your own account.
-This does not add Rakazo model credits or change your Rakazo hosting plan.
 
 A [fallback model](./models.md#main-model-and-fallbacks) can use a separately billed connection
-when your subscription reaches a limit. See [Account and billing](./account.md).
+when your subscription reaches a limit.

@@ -1,6 +1,5 @@
 import { hostname } from "node:os";
 import type {
-  AgentRuntime,
   ArtifactStore,
   BackgroundJobPayloads,
   ConnectorProvider,
@@ -44,12 +43,8 @@ import { createMessagingContextLoader } from "../../messaging/messaging-context.
 import { MessagingDelivery } from "../../messaging/messaging-delivery.js";
 import { TeamChat } from "../../messaging/team-chat/team-chat.js";
 import { ModelTeamChatEngagementJudge } from "../../messaging/team-chat/team-chat-judge.js";
-import { modelCreditUsageLookup } from "../../model-credits/routing.js";
-import { createModelCreditReconciler } from "../../models/credits/model-credit-reconciler.js";
-import {
-  deploymentModelUsageLookup,
-  resolveDeploymentModel,
-} from "../../models/deployment-model.js";
+import { resolveDeploymentModel } from "../../models/deployment-model.js";
+import { localModelsApiKey } from "../../models/local-provider-id.js";
 import { ExpoPushProvider } from "../../notifications/expo-push.js";
 import { createPageRevisions } from "../../pages/page-revision.js";
 import { reconcilePurchases } from "../../payments/purchase-poll.js";
@@ -74,7 +69,8 @@ import {
 } from "../../providers/integration/pipedream/pipedream-connector.js";
 import { deleteStrandedEndedRoutines } from "../../routines/routine-end.js";
 import { createStrategicInitiativeReconciler } from "../../routines/strategic-initiative.js";
-import { localModelsApiKey } from "../../runtime/pi/models/pi-local-provider-id.js";
+import type { AgentRuntimeKind } from "../../runtime/agent-runtime-kind.js";
+import { agentRuntimeKind } from "../../runtime/agent-runtime-kind.js";
 import type { SecretCleanupDeps } from "../../secrets/secret-cleanup.js";
 import { webOriginFromEnv } from "../../server/server-foundation.js";
 import { workspaceSaveLimits } from "../../storage/workspace-save-policy.js";
@@ -118,6 +114,8 @@ export interface RunRuntimeEnv extends PipedreamEnvironmentValues, DigitalOceanE
   inboundEmailDomain: string | undefined;
   /** The web app's origin; an ask sent to a chat app links to the bot's chat there. */
   webOrigin: string;
+  /** The runtime AGENT_RUNTIME names, whose stored sign-in refresh runs and the judge use. */
+  agentRuntime: AgentRuntimeKind;
 }
 
 /** The worker's reading of the run runtime settings, values and defaults as the worker has them. */
@@ -154,6 +152,7 @@ export function runRuntimeEnvFromProcess(source: NodeJS.ProcessEnv): RunRuntimeE
     workspaceSaveLimits: workspaceSaveLimits(source),
     inboundEmailDomain: source.INBOUND_EMAIL_DOMAIN?.trim().toLowerCase() || undefined,
     webOrigin: webOriginFromEnv(source),
+    agentRuntime: agentRuntimeKind(source.AGENT_RUNTIME),
   };
 }
 
@@ -279,30 +278,25 @@ type SetByRunRuntime =
   | "messagingDelivery";
 
 /** The run executor and the background job handlers that drive it. */
-export function createRunRuntime(
+export async function createRunRuntime(
   env: RunRuntimeEnv,
   connectors: ConnectorRuntime,
   deps: Omit<ExecutorDeps, SetByRunRuntime> & {
     /** Also keeps one sender's direct-message settles in order. */
     jobs: JobPublisher & JobQueueOrder;
     artifacts: ArtifactStore;
-    pageRevisionRuntime: AgentRuntime;
     messaging?: MessagingSurface;
     /** Whether a connected workspace still has its bot installed. */
     isMessagingInstallationActive?: (installationId: string) => Promise<boolean>;
-    /** Answers the lifecycle-mail job where account mail is configured. */
     meetingCalendarSync?: (job: BackgroundJobPayloads["meeting.calendar-sync"]) => Promise<void>;
     meetingWork?: (job: BackgroundJobPayloads["meeting.work"]) => Promise<unknown>;
-    lifecycleEmail?: (job: BackgroundJobPayloads["email.lifecycle"]) => Promise<void>;
   },
 ) {
   const {
     messaging,
     isMessagingInstallationActive,
-    lifecycleEmail,
     meetingWork,
     meetingCalendarSync,
-    pageRevisionRuntime,
     ...executorDeps
   } = deps;
   const runtime = cliModelRuntime(env, deps.runtime, deps);
@@ -382,7 +376,7 @@ export function createRunRuntime(
     prisma: deps.prisma,
     events: deps.events,
     jobs: deps.jobs,
-    runtime: cliModelRuntime(env, pageRevisionRuntime, deps),
+    runtime,
     resolveModel: executor.resolveModel,
   });
   const jobHandlers = createBackgroundJobHandlers({
@@ -410,7 +404,6 @@ export function createRunRuntime(
     paymentWallet: deps.paymentWallet,
     mediaGeneration: deps.mediaGeneration,
     maxUploadSizeBytes: env.maxUploadSizeBytes,
-    lifecycleEmail,
     meetingWork,
     meetingCalendarSync,
     taskCallbackRootKey: taskCallbackRootKey(env.encryptionKey),
@@ -424,13 +417,7 @@ type JobReconcilerDeps = Parameters<typeof createJobReconciler>[0];
 export function createRunReconciler(
   deps: Pick<
     ExecutorDeps,
-    | "prisma"
-    | "jobs"
-    | "events"
-    | "notifications"
-    | "billingEnabled"
-    | "mediaGeneration"
-    | "secretStore"
+    "prisma" | "jobs" | "events" | "notifications" | "mediaGeneration" | "secretStore"
   > & {
     cloudAgent: NonNullable<ExecutorDeps["cloudAgent"]> | null;
     userCloudAgents?: ExecutorDeps["userCloudAgents"];
@@ -458,16 +445,7 @@ export function createRunReconciler(
             await teamChat.sweepStalled();
           }
         : undefined,
-    reconcileModelCredits: createModelCreditReconciler({
-      prisma,
-      lookup: deploymentModelUsageLookup(),
-      lookupForOffering: (offering) => modelCreditUsageLookup(prisma, deps.secretStore, offering),
-    }),
-    reconcileStrategicInitiatives: createStrategicInitiativeReconciler({
-      prisma,
-      jobs,
-      billingEnabled: deps.billingEnabled,
-    }),
+    reconcileStrategicInitiatives: createStrategicInitiativeReconciler({ prisma, jobs }),
     reconcileCloudAgents: () =>
       reconcileCloudAgents({ prisma, jobs, cloudAgent, userCloudAgents: deps.userCloudAgents }),
     reconcilePurchases: () => reconcilePurchases({ prisma, jobs, paymentWallet }),

@@ -226,6 +226,7 @@ function makeDisconnectDeps(
   const deps = {
     prisma: prisma as unknown as PrismaClient,
     secrets: { put: vi.fn(), load: vi.fn() },
+    env: { agentRuntime: "mastra" },
   } as unknown as VoiceDeps;
   return {
     deps,
@@ -421,6 +422,7 @@ describe("prepareVoice", () => {
       prisma,
       secrets: { load: vi.fn().mockReturnValue("key"), put: vi.fn() },
       speechSummary: summarize ? { summarize, minChars: 600 } : undefined,
+      env: { agentRuntime: "mastra" },
     } as unknown as VoiceDeps;
   }
 
@@ -518,6 +520,7 @@ describe("synthesizeVoice", () => {
     const deps = {
       prisma,
       secrets: { load: vi.fn().mockReturnValue("fish-key"), put: vi.fn() },
+      env: { agentRuntime: "mastra" },
     } as unknown as VoiceDeps;
 
     await synthesizeVoice(deps, actor, { text: "Hello" });
@@ -562,6 +565,7 @@ describe("synthesizeVoice", () => {
     const deps = {
       prisma,
       secrets: { load: vi.fn().mockReturnValue("fish-key"), put: vi.fn() },
+      env: { agentRuntime: "mastra" },
     } as unknown as VoiceDeps;
 
     await synthesizeVoice(deps, actor, { text: "Hello" });
@@ -598,6 +602,7 @@ describe("synthesizeVoice", () => {
     const deps = {
       prisma,
       secrets: { load: vi.fn().mockReturnValue("fish-key"), put: vi.fn() },
+      env: { agentRuntime: "mastra" },
     } as unknown as VoiceDeps;
 
     await synthesizeVoice(deps, actor, { text: "Hello", scope: "account" });
@@ -643,6 +648,7 @@ describe("synthesizeVoice", () => {
     const deps = {
       prisma,
       secrets: { load: vi.fn().mockReturnValue("fish-key"), put: vi.fn() },
+      env: { agentRuntime: "mastra" },
     } as unknown as VoiceDeps;
     const app = new Hono();
     mountVoiceHttpRoutes(app, deps, async () => actor, voiceOriginEnv);
@@ -760,6 +766,7 @@ describe("voiceCredentialServer", () => {
     return {
       prisma: { secret: { findFirst } },
       secrets: { load: vi.fn(load), put: vi.fn() },
+      env: { agentRuntime: "mastra" },
     } as unknown as VoiceDeps;
   }
 
@@ -1032,6 +1039,7 @@ describe("transcribeInboundVoice", () => {
         load: vi.fn().mockImplementation(async () => overrides.load?.() ?? "key"),
         put: vi.fn(),
       },
+      env: { agentRuntime: "mastra" },
     } as unknown as VoiceDeps;
   }
 

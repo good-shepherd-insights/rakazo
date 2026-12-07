@@ -594,7 +594,6 @@ describe("mobile API sign-in and account", () => {
       sso: null,
       passwordReset: true,
       resetUrl: "https://rakazo.test/reset-password",
-      billing: false,
     });
   });
 

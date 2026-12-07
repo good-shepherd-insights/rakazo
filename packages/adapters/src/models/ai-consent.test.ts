@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { aiRecipient } from "./ai-consent.js";
 
@@ -7,13 +8,20 @@ describe("mobile AI recipient disclosure", () => {
   it("identifies both gateways without querying or changing their routing", () => {
     const fetch = vi.fn();
     vi.stubGlobal("fetch", fetch);
-    for (const provider of ["openrouter", "vercel-ai-gateway"]) {
+    for (const provider of ["openrouter", "vercel"]) {
       const recipient = aiRecipient({ provider, use: "model" });
       expect(recipient?.detail).toBe("Forwards to model providers");
       expect(recipient?.privacyUrl).toBeTruthy();
       expect(recipient).not.toHaveProperty("payloadFields");
     }
     expect(fetch).not.toHaveBeenCalled();
+  });
+  it("keeps a provider's consent under the key the provider id migration recomputes", () => {
+    // 20270114000000_mastra_provider_ids grants a renamed provider's consent again under this key.
+    const key = createHash("sha256")
+      .update(JSON.stringify(["model", "togetherai", ""]))
+      .digest("hex");
+    expect(aiRecipient({ provider: "togetherai", use: "model" })?.key).toBe(key);
   });
   it("adds no detail for direct providers", () => {
     expect(aiRecipient({ provider: "openai", use: "model" })?.detail).toBe("");

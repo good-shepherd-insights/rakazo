@@ -1,31 +1,17 @@
 import type { AgentRuntimeEvent, AutoReviewProvider } from "@rakazo/adapter-kit";
 import { recordUsage } from "@rakazo/db";
 import type { AutoReviewChecker } from "../../approvals/auto-review.js";
-import {
-  autoReviewTimeoutMs,
-  includedReviewChecker,
-  isAutoReviewCheckerConfigured,
-  resolveAutoReviewProviderKind,
-} from "../../approvals/auto-review.js";
+import { autoReviewTimeoutMs, resolveAutoReviewProviderKind } from "../../approvals/auto-review.js";
 import { createAutoReviewProvider } from "../../approvals/auto-review-factory.js";
-import { CheckerConnectionUnavailableError } from "../../approvals/auto-review-failures.js";
+import {
+  CheckerConnectionUnavailableError,
+  DataRetentionRefusedError,
+} from "../../approvals/auto-review-failures.js";
 import { DecisionAutoReviewProvider } from "../../approvals/decision-auto-review.js";
 import { decisionModel } from "../../approvals/decision-models.js";
-import { operatorReviewObserver } from "../../approvals/operator-review-usage.js";
-import { DataRetentionRefusedError } from "../../models/endpoints/data-retention.js";
-import {
-  findConnectedModelCredential,
-  hasHostedModelCredits,
-} from "../../models/model-selection.js";
+import { findConnectedModelCredential } from "../../models/model-selection.js";
 import type { ExecutorDeps } from "../executor/executor-deps.js";
-import { modelCreditBillingEnabled, resolveModelKey } from "./run-model.js";
-
-/** The deployment's operator-funded reviewer, when hosted credits include one. */
-export async function includedAutoReviewChecker(
-  deps: Pick<ExecutorDeps, "prisma" | "billingEnabled">,
-): Promise<AutoReviewChecker | null> {
-  return includedReviewChecker(await modelCreditBillingEnabled(deps));
-}
+import { resolveModelKey } from "./run-model.js";
 
 /** The Auto Review provider that judges a run's action with one checker choice. */
 export async function autoReviewCheckerProvider(
@@ -49,24 +35,13 @@ export async function autoReviewCheckerProvider(
   const { runId, spaceId, userId, botId, threadId, operationId } = scope;
   const { injectedReview, memberChecker, registerSecrets } = options;
   if (injectedReview) return injectedReview;
-  const deploymentChoice = !memberChecker && !checker.credentialId && !checker.creditOfferingId;
+  const deploymentChoice = !memberChecker && !checker.credentialId;
   const kind =
     memberChecker || (checker.provider !== "jev" && checker.provider !== "scripted")
       ? "llm"
       : resolveAutoReviewProviderKind();
-  const hosted =
-    deploymentChoice &&
-    (Boolean(decisionModel(checker.provider, checker.model)) ||
-      kind === "jev" ||
-      kind === "scripted") &&
-    (await modelCreditBillingEnabled(deps));
-  // Only the included decision checker uses operator auth without a personal connection.
-  const included =
-    hosted &&
-    Boolean(decisionModel(checker.provider, checker.model)) &&
-    isAutoReviewCheckerConfigured({ checker });
   const reviewCredential =
-    checker.creditOfferingId || included || kind === "jev" || kind === "scripted"
+    kind === "jev" || kind === "scripted"
       ? null
       : await findConnectedModelCredential(
           deps.prisma,
@@ -76,18 +51,6 @@ export async function autoReviewCheckerProvider(
           checker.model,
           { credentialId: checker.credentialId },
         );
-  const operatorFunded = hosted && !reviewCredential;
-  const operatorObserver = operatorFunded
-    ? operatorReviewObserver(deps.prisma, {
-        spaceId,
-        userId,
-        botId,
-        runId,
-        parentRunId: runId,
-        operationId,
-        operationKind: "setup",
-      })
-    : undefined;
   const onUsage = (event: Extract<AgentRuntimeEvent, { type: "usage" }>) =>
     recordUsage(deps.prisma, event, {
       spaceId,
@@ -97,20 +60,9 @@ export async function autoReviewCheckerProvider(
       runId,
       operationId,
       operationKind: "setup",
-      fundingSource: operatorFunded ? "operator" : "customer",
     });
-  if (kind === "jev" || kind === "scripted") {
-    return createAutoReviewProvider(kind, {
-      callObserver: operatorObserver,
-      onUsage: operatorFunded ? undefined : onUsage,
-    });
-  }
-  if (
-    (memberChecker || checker.credentialId) &&
-    !reviewCredential &&
-    !checker.creditOfferingId &&
-    !(await hasHostedModelCredits(deps.prisma, { userId, spaceId }, checker.provider))
-  ) {
+  if (kind === "jev" || kind === "scripted") return createAutoReviewProvider(kind, { onUsage });
+  if ((memberChecker || checker.credentialId) && !reviewCredential) {
     throw new CheckerConnectionUnavailableError();
   }
   const decision = decisionModel(checker.provider, checker.model);
@@ -127,13 +79,8 @@ export async function autoReviewCheckerProvider(
         checker.provider,
         checker.model,
         registerSecrets,
-        {
-          creditOfferingId: checker.creditOfferingId,
-          requireStoredSecret: Boolean(checker.credentialId),
-          operatorFunded,
-        },
+        { requireStoredSecret: Boolean(checker.credentialId) },
       );
-  const callObserver = operatorObserver ?? judgeKey?.callObserver;
   if (decision && judgeKey?.zeroDataRetention && !decision.dataRetentionControl) {
     throw new DataRetentionRefusedError("Selected checker cannot restrict data retention");
   }
@@ -142,8 +89,7 @@ export async function autoReviewCheckerProvider(
       provider: decision.create({
         apiKey: deploymentKey ?? judgeKey?.apiKey ?? "",
         ...(judgeKey?.zeroDataRetention ? { zeroDataRetention: true } : {}),
-        callObserver,
-        onUsage: operatorFunded ? undefined : onUsage,
+        onUsage,
       }),
       providerId: checker.provider,
       model: checker.model,
@@ -156,8 +102,6 @@ export async function autoReviewCheckerProvider(
       runtime: deps.runtime,
       checker,
       apiKey: judgeKey.oauth ? undefined : judgeKey.apiKey,
-      callObserver,
-      billing: judgeKey.billing,
       accountId: judgeKey.accountId,
       gatewayId: judgeKey.gatewayId,
       projectId: judgeKey.projectId,
@@ -170,14 +114,7 @@ export async function autoReviewCheckerProvider(
       contextWindow: judgeKey.contextWindow,
       maxTokens: judgeKey.maxTokens,
       reasoning: judgeKey.reasoning,
-      oauth: judgeKey.oauth
-        ? {
-            credential: judgeKey.oauth,
-            persist: judgeKey.persistOAuth,
-            refresh: judgeKey.refreshOAuth,
-            retire: judgeKey.retireOAuth,
-          }
-        : undefined,
+      oauth: judgeKey.oauth,
       runId,
       spaceId,
       userId,

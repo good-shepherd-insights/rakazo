@@ -10,8 +10,8 @@ import {
   browserNavigateFromTool,
   browserSnapshotFromTool,
   builtinAgentTools,
+  createAgentRuntime,
   observationToolResult,
-  PiAgentRuntime,
 } from "@rakazo/adapters";
 import type {
   ModelEmulatorRequest,
@@ -32,7 +32,7 @@ export function computerReplayContext(): AdapterContext {
   };
 }
 
-/** Real Pi and production tool helpers; excludes database executor, authorization, and UI. */
+/** The real runtime and production tool helpers; excludes database executor, authorization, and UI. */
 export async function runComputerReplay(
   sandbox: SandboxProvider,
   browser: BrowserProvider,
@@ -87,12 +87,6 @@ export async function runComputerReplay(
           const result = request.messages.findLast((message) => message.role === "tool");
           assert.equal(result?.tool_call_id, "observe");
           assert.match(String(result?.content), /computer observed/);
-          // Shared OpenAI-compatible connections currently advertise text-only.
-          // Protect the explicit fallback; do not pretend this tests image understanding.
-          assert.match(
-            String(result?.content),
-            /tool image omitted: model does not support images/,
-          );
         },
         response: tool("read-csv", "read_file", { path: CONTACTS_PATH }),
       },
@@ -111,7 +105,7 @@ export async function runComputerReplay(
       "computer_observe",
       "read_file",
     ]);
-    for await (const event of new PiAgentRuntime().run(
+    for await (const event of (await createAgentRuntime("mastra")).run(
       {
         botId: context.botId!,
         threadId: "fixture-thread",
@@ -184,7 +178,7 @@ function lastToolResult(
   assert.equal(
     result?.tool_call_id,
     expectedId,
-    "Pi must continue with the corresponding tool result",
+    "The runtime must continue with the corresponding tool result",
   );
   const content = result?.content;
   const text =

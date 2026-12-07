@@ -40,7 +40,7 @@ import {
 } from "../../providers/integration/composio/composio-connector.js";
 import { routineRunUsesOwnerComputer } from "../../routines/routine-owner-computer.js";
 import { LEGACY_HISTORY_WINDOW_SIZE } from "../../runtime/context/history-compaction.js";
-import { restoreComputerModels } from "../../runtime/pi/tools/pi-runtime-computer-mode.js";
+import { restoreComputerModels } from "../../runtime/tools/computer-mode.js";
 import {
   loadCommandVariables,
   loadLoginPasswordRedactions,
@@ -56,7 +56,7 @@ import {
   RunOriginUnauthorizedError,
 } from "../lifecycle/run-origin.js";
 import { runReplaysToolHistory } from "../turn/tool-step-calls.js";
-import { restoreTurnCheckpoint } from "../turn/turn-checkpoint.js";
+import { restoreTurnCheckpoint, UNSUPPORTED_TURN_CHECKPOINT } from "../turn/turn-checkpoint.js";
 import type { HistoryReach } from "./run-instructions.prompt.js";
 
 export async function loadSavedTurn(services: RunExecutorServices, hold: RunHold) {
@@ -69,7 +69,7 @@ export async function loadSavedTurn(services: RunExecutorServices, hold: RunHold
   try {
     saved = await loadRunTurnState(deps.prisma, run);
   } catch (error) {
-    checkpointLoadError = error instanceof Error ? error : new Error("Unsupported turn checkpoint");
+    checkpointLoadError = error instanceof Error ? error : new Error(UNSUPPORTED_TURN_CHECKPOINT);
   }
   const turnCheckpoint = saved?.turnCheckpoint;
   const storedTurnCheckpoint = Boolean(turnCheckpoint);
@@ -88,14 +88,12 @@ export async function loadSavedTurn(services: RunExecutorServices, hold: RunHold
       effort ?? null,
       connectionId,
     );
-  const checkpointIdentity = { provider: run.modelProvider ?? "", id: run.modelId ?? "" };
   const checkpointModelResolver = computerCheckpointResolver(
     turnCheckpoint,
-    checkpointIdentity,
     resolveCheckpointModel,
   );
   const savedComputerMode = checkpointModelResolver
-    ? restoreTurnCheckpoint(turnCheckpoint!, checkpointIdentity).computerMode
+    ? restoreTurnCheckpoint(turnCheckpoint!).computerMode
     : undefined;
   let pinnedComputerModels: Awaited<ReturnType<typeof restoreComputerModels>> | undefined;
   let pinnedComputerFailure: string | undefined;
@@ -185,6 +183,28 @@ export async function loadRunRecords(
   // A routine the owner let use their computer reads only its own prompt.
   const ownerComputerRoutine = await routineRunUsesOwnerComputer(deps.prisma, run);
   const historyReach = ownerComputerRoutine ? "none" : runHistoryReach(run);
+  const historyLimit = ownerComputerRoutine
+    ? 0
+    : historyReach === "recent"
+      ? ROUTINE_RECENT_MESSAGES
+      : LEGACY_HISTORY_WINDOW_SIZE;
+  const groupTurn =
+    run.trigger === BACKGROUND_HELPER_TRIGGER
+      ? undefined
+      : channelId
+        ? { channelId }
+        : unknownChannelSourceId
+          ? { sourceMessageId: unknownChannelSourceId }
+          : undefined;
+  const routineHistory =
+    run.trigger === "routine" && run.routineId
+      ? {
+          routineId: run.routineId,
+          // Keep recent owner decisions visible even when scheduled reports fill the window.
+          ownerMessages: historyReach === "recent" ? ROUTINE_RECENT_MESSAGES : 0,
+          earlierResults: historyReach === "recent" ? ROUTINE_EARLIER_RESULTS : 0,
+        }
+      : undefined;
   // Skip fetching and decrypting toolHistory whenever the trigger or channel already rules out replay.
   const mayReplayToolHistory = runReplaysToolHistory(run.trigger, {
     fromUser: true,
@@ -227,31 +247,9 @@ export async function loadRunRecords(
       // Two members are enough to tell a shared Space from a personal one.
       include: { space: { select: { memberships: { select: { id: true }, take: 2 } } } },
     }),
-    loadRunHistoryMessages(
-      deps.prisma,
-      run,
-      ownerComputerRoutine
-        ? 0
-        : historyReach === "recent"
-          ? ROUTINE_RECENT_MESSAGES
-          : LEGACY_HISTORY_WINDOW_SIZE,
-      run.trigger === BACKGROUND_HELPER_TRIGGER
-        ? undefined
-        : channelId
-          ? { channelId }
-          : unknownChannelSourceId
-            ? { sourceMessageId: unknownChannelSourceId }
-            : undefined,
-      run.trigger === "routine" && run.routineId
-        ? {
-            routineId: run.routineId,
-            // Keep recent owner decisions visible even when scheduled reports fill the window.
-            ownerMessages: historyReach === "recent" ? ROUTINE_RECENT_MESSAGES : 0,
-            earlierResults: historyReach === "recent" ? ROUTINE_EARLIER_RESULTS : 0,
-          }
-        : undefined,
-      { includeToolHistory: mayReplayToolHistory },
-    ),
+    loadRunHistoryMessages(deps.prisma, run, historyLimit, groupTurn, routineHistory, {
+      includeToolHistory: mayReplayToolHistory,
+    }),
     run.trigger === "bot_message"
       ? loadBotMessageContext(deps.prisma, run.sourceMessageId)
       : Promise.resolve(undefined),
@@ -308,6 +306,15 @@ export async function loadRunRecords(
     fromUser: messages.find((message) => message.id === run.sourceMessageId)?.role === "user",
     nonOwnerChat: nonOwnerChatRun,
   });
+  // The run reads the whole chat, its tool steps included: no filter narrows its history. A
+  // runtime that keeps the chat itself keeps it per person, so the tool steps it recalls are only
+  // those of this run's person, as replayed tool history is narrowed to the run's author.
+  const readsWholeChat =
+    replaysToolHistory &&
+    historyLimit === LEGACY_HISTORY_WINDOW_SIZE &&
+    !groupTurn &&
+    !routineHistory &&
+    run.trigger !== BACKGROUND_HELPER_TRIGGER;
   const ticketBoardEnabled = hasLab(resolveLabs(ownerLabs, deps.deploymentLabs), "board");
   const historySearchBeforeSeq =
     contextStrategy !== "current" && conversationRun.sourceMessageId
@@ -371,6 +378,7 @@ export async function loadRunRecords(
     agentSkills,
     nonOwnerChatRun,
     replaysToolHistory,
+    readsWholeChat,
     ticketBoardEnabled,
     historySearchBeforeSeq,
     agentEnvironmentInstruction,

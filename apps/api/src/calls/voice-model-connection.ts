@@ -1,5 +1,5 @@
 import {
-  listPiCatalog,
+  listModelCatalog,
   listVoiceCatalog,
   modelProviderAllowed,
   modelProviderAllowlist,
@@ -31,7 +31,7 @@ export async function accountVoiceCatalog(
         orderBy: newestModelCredentialOrder,
         select: { id: true, provider: true, label: true },
       });
-      const models = listPiCatalog().filter((model) => model.provider === entry.id);
+      const models = listModelCatalog().filter((model) => model.provider === entry.id);
       if (rows.length) {
         // Named as Models names them, so a connection reads the same in both places.
         const providerName = models[0]?.providerName ?? entry.name;

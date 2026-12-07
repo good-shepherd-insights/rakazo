@@ -1,4 +1,4 @@
-import type { PiOAuthPending } from "@rakazo/adapters";
+import type { SignInPending } from "@rakazo/adapters";
 import type { Actor } from "@rakazo/contracts";
 import {
   AnalyticsEvent,
@@ -10,8 +10,6 @@ import type { RouterDeps } from "../router.js";
 import {
   modelConnectErrorKind,
   modelConnectProperties,
-  recordCreditsChoice,
-  recordSignInEnded,
   recordSignInStep,
   signInRecorder,
   startModelConnect,
@@ -54,12 +52,11 @@ describe("model connect analytics", () => {
     const capture = vi.fn();
     let count = starts;
     const update = vi.fn(async () => ({ modelConnectStarts: ++count }));
-    const updateMany = vi.fn(async () => ({ count: 1 }));
     const deps = {
       analytics: { capture, setPersonProperties: vi.fn(), flush: async () => undefined },
-      prisma: { user: { update, updateMany } },
+      prisma: { user: { update } },
     } as unknown as RouterDeps;
-    return { deps, capture, update, updateMany };
+    return { deps, capture, update };
   }
 
   it("numbers each try and carries the app on its events", async () => {
@@ -160,28 +157,7 @@ describe("model connect analytics", () => {
     expect(modelSetup).not.toHaveBeenCalled();
   });
 
-  it("connects a credits choice at once when credits can run a model, else waits for the purchase", async () => {
-    const { deps, capture, updateMany } = measuredDeps();
-    modelSetup.mockResolvedValue({ needsModel: true });
-    const started = await startModelConnect(deps, actor, "credits", undefined, { surface: "ios" });
-
-    await recordCreditsChoice(deps, actor, started);
-    expect(capture).toHaveBeenCalledTimes(1);
-    expect(updateMany).toHaveBeenCalledWith({
-      where: { id: "user-1", modelConnectStarts: 1 },
-      data: { pendingCreditsConnect: 1 },
-    });
-
-    modelSetup.mockResolvedValue({ needsModel: false });
-    await recordCreditsChoice(deps, actor, started);
-    expect(updateMany).toHaveBeenCalledTimes(1);
-    expect(capture.mock.calls[1]).toEqual([
-      "user-1",
-      { name: "model_connected", method: "credits", surface: "ios", attempt: 1 },
-    ]);
-  });
-
-  const signIn: PiOAuthPending = {
+  const signIn: SignInPending = {
     userId: "user-1",
     provider: "openai-codex",
     mode: "device-code",
@@ -189,37 +165,23 @@ describe("model connect analytics", () => {
     measure: { surface: "android", attempt: 3 },
   };
 
-  it("reports sign-in steps and endings with fixed fields the contract accepts", () => {
+  it("reports sign-in steps with fixed fields the contract accepts", () => {
     const capture = vi.fn();
     const analytics = { capture, setPersonProperties: vi.fn(), flush: async () => undefined };
 
     recordSignInStep(analytics, signIn, "code_issued");
     recordSignInStep(analytics, { ...signIn, mode: "auth-url" }, "page_opened");
     recordSignInStep(analytics, signIn, "code_copied");
-    recordSignInEnded(analytics, {
-      ...signIn,
-      reason: "provider_refused",
-      errorClass: "denied",
-    });
 
     const tried = { method: "oauth", provider: "openai-codex", surface: "android", attempt: 3 };
     expect(capture.mock.calls.map(([, event]) => event)).toEqual([
       { name: "model_connect_code_issued", ...tried, flow: "device_code" },
       { name: "model_connect_page_opened", ...tried, flow: "paste_code" },
       { name: "model_connect_code_copied", ...tried, flow: "device_code" },
-      {
-        name: "model_connect_ended",
-        ...tried,
-        flow: "device_code",
-        reason: "provider_refused",
-        errorClass: "denied",
-        durationMs: expect.any(Number),
-      },
     ]);
     for (const [, event] of capture.mock.calls) {
       expect(AnalyticsEvent.safeParse(event).success).toBe(true);
     }
-    expect(capture.mock.calls[3]?.[1].durationMs).toBeGreaterThanOrEqual(5_000);
   });
 
   it("leaves out a sign-in that is not measured, an unknown app and an unknown provider", () => {
@@ -227,22 +189,22 @@ describe("model connect analytics", () => {
     const analytics = { capture, setPersonProperties: vi.fn(), flush: async () => undefined };
 
     recordSignInStep(analytics, { ...signIn, measure: undefined }, "code_issued");
-    recordSignInEnded(analytics, { ...signIn, measure: undefined, reason: "cancelled" });
     expect(capture).not.toHaveBeenCalled();
 
-    recordSignInEnded(analytics, {
-      ...signIn,
-      provider: "https://private.example.test",
-      measure: { surface: "kiosk", attempt: 1 },
-      reason: "timed_out",
-    });
+    recordSignInStep(
+      analytics,
+      {
+        ...signIn,
+        provider: "https://private.example.test",
+        measure: { surface: "kiosk", attempt: 1 },
+      },
+      "code_issued",
+    );
     expect(capture.mock.calls[0]?.[1]).toEqual({
-      name: "model_connect_ended",
+      name: "model_connect_code_issued",
       method: "oauth",
       attempt: 1,
       flow: "device_code",
-      reason: "timed_out",
-      durationMs: expect.any(Number),
     });
   });
 });

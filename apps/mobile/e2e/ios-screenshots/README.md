@@ -17,7 +17,7 @@ DATABASE_URL=postgres://USER:PASSWORD@127.0.0.1:5432/postgres pnpm ios:screensho
 
 - `DATABASE_URL` only names the server: each run drops and recreates its own
   `rakazo_ios_screenshots` database there, so no other database is touched.
-- The API runs on port 3110 with scripted models, a fake computer, and offline billing,
+- The API runs on port 3110 with scripted models, a fake computer, and offline
   wallet, board, plugin marketplace, and app catalog. Nothing calls a hosted provider.
 - Metro starts on the first free port from 8081 and stops after the run, so the screenshots
   always show the code on disk. The run points the app at that port and restores it afterwards.
@@ -28,7 +28,7 @@ DATABASE_URL=postgres://USER:PASSWORD@127.0.0.1:5432/postgres pnpm ios:screensho
 Run some sections only:
 
 ```sh
-pnpm ios:screenshots -- --section settings --section billing
+pnpm ios:screenshots -- --section settings --section payments
 ```
 
 Add `--publish` to a full run to upload the gallery page and its screenshots to the

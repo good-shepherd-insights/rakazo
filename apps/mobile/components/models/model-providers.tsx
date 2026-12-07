@@ -2,7 +2,7 @@ import type { MenuAction } from "@expo/ui/community/menu";
 import { useLingui } from "@lingui/react/macro";
 import type { ModelCatalogEntry, ModelCredential } from "@rakazo/contracts";
 import {
-  canonicalPiProviderId,
+  canonicalProviderId,
   MAX_MODEL_CONNECTION_LABEL,
   modelConnectionNames,
 } from "@rakazo/contracts";
@@ -32,8 +32,7 @@ export function ModelProviders({
   const confirmModelDisconnect = useConfirmModelDisconnect();
   const catalogEntry = (credential: ModelCredential) =>
     catalog.find(
-      (entry) =>
-        canonicalPiProviderId(entry.provider) === canonicalPiProviderId(credential.provider),
+      (entry) => canonicalProviderId(entry.provider) === canonicalProviderId(credential.provider),
     );
   const rows = credentials
     .map((credential) => {

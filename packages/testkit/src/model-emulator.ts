@@ -31,6 +31,8 @@ export type ModelEmulatorResponse =
       assistantText?: string;
       /** Concatenation must equal the JSON arguments. Each fragment is a separate SSE delta. */
       argumentChunks?: string[];
+      /** "length" when the reply ran out of output room while writing the call. */
+      finishReason?: "length";
     }
   | { type: "error"; status: number; message: string }
   | { type: "disconnect"; text?: string }
@@ -52,7 +54,7 @@ export interface ModelEmulatorStep {
 }
 
 /**
- * A loopback-only model protocol fixture. Pi itself and its HTTP/SSE transport
+ * A loopback-only model protocol fixture. The runtime itself and its HTTP/SSE transport
  * stay real. This tests execution, not whether a model can choose these actions.
  * Always call assertComplete: a runtime can consume a provider failure without
  * propagating the original fixture assertion.
@@ -81,7 +83,10 @@ export async function startModelEmulator(options: {
     void (async () => {
       assert.equal(request.method, "POST", "Expected a model POST request");
       assert.equal(request.url, "/v1/chat/completions", "Unexpected model endpoint");
-      assert.equal(request.headers.authorization, `Bearer ${options.apiKey ?? "local"}`);
+      assert.equal(
+        request.headers.authorization,
+        options.apiKey ? `Bearer ${options.apiKey}` : undefined,
+      );
       const chunks: Buffer[] = [];
       let bytes = 0;
       for await (const chunk of request) {
@@ -151,7 +156,7 @@ export async function startModelEmulator(options: {
         for (const fragment of reply.argumentChunks ?? [JSON.stringify(reply.arguments)]) {
           emit({ tool_calls: [{ index: 0, function: { arguments: fragment } }] });
         }
-        emit({}, "tool_calls");
+        emit({}, reply.finishReason ?? "tool_calls");
       } else {
         if (reply.text) emit({ content: reply.text });
         if (reply.type === "hold") {

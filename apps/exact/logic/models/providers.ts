@@ -1,7 +1,7 @@
 import type { ModelCatalogEntry, ModelCredential } from "@rakazo/contracts";
 import { modelConnectionNames, providerDisplayName } from "@rakazo/contracts/model-backups";
 import { OPENAI_COMPATIBLE_PROVIDER_ID } from "@rakazo/contracts/model-connections";
-import { canonicalPiProviderId } from "@rakazo/contracts/model-provider";
+import { canonicalProviderId } from "@rakazo/contracts/model-provider";
 import {
   compatibleEndpointPresets,
   savedCompatibleEndpointMatches,
@@ -53,7 +53,7 @@ export function unconnectedProviders(
       provider.baseUrl
         ? entry.provider !== OPENAI_COMPATIBLE_PROVIDER_ID ||
           !savedCompatibleEndpointMatches(entry.baseUrl ?? "", provider.baseUrl)
-        : canonicalPiProviderId(entry.provider) !== canonicalPiProviderId(provider.provider),
+        : canonicalProviderId(entry.provider) !== canonicalProviderId(provider.provider),
     ),
   );
 }
@@ -72,7 +72,7 @@ export function connectionNames(
 ): { providerName: string; connectionName: string } {
   const entry = catalog.find(
     (candidate) =>
-      canonicalPiProviderId(candidate.provider) === canonicalPiProviderId(credential.provider),
+      canonicalProviderId(candidate.provider) === canonicalProviderId(credential.provider),
   );
   return modelConnectionNames(entry ?? { provider: credential.provider }, credential);
 }

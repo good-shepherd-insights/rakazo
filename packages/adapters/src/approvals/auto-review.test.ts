@@ -1,6 +1,7 @@
 import type { AgentRunModel } from "@rakazo/adapter-kit";
 import { expectLinearTime } from "@rakazo/contracts/test-timing";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { redactToolArgsForReview } from "../runtime/transcript/kept-text.js";
 import {
   autoReviewMinConfidence,
   autoReviewTimeoutMs,
@@ -9,7 +10,6 @@ import {
   MAX_REVIEW_COMMAND_CHARS,
   ownComputerReviewArgs,
   parseAutoReviewJudgeText,
-  redactToolArgsForReview,
   resolveAutoReviewChecker,
   resolveAutoReviewProviderKind,
   runAutoReviewJudge,
@@ -32,7 +32,7 @@ describe("resolveAutoReviewChecker", () => {
         RAKAZO_AUTO_REVIEW_PROVIDER: "openrouter",
         RAKAZO_AUTO_REVIEW_MODEL: "cheap/fast",
         RAKAZO_LOCAL_MODELS: "local-a",
-        PI_DEFAULT_MODEL: "other",
+        DEFAULT_MODEL: "other",
       }),
     ).toEqual({ provider: "openrouter", model: "cheap/fast" });
   });
@@ -41,8 +41,8 @@ describe("resolveAutoReviewChecker", () => {
     expect(
       resolveAutoReviewChecker({
         RAKAZO_LOCAL_MODELS: " llama-local , other ",
-        PI_DEFAULT_PROVIDER: "openrouter",
-        PI_DEFAULT_MODEL: "deepseek/deepseek-v4-flash-0731",
+        DEFAULT_MODEL_PROVIDER: "openrouter",
+        DEFAULT_MODEL: "deepseek/deepseek-v4-flash-0731",
       }),
     ).toEqual({ provider: "local", model: "llama-local" });
   });
@@ -50,8 +50,8 @@ describe("resolveAutoReviewChecker", () => {
   it("falls back to deployment defaults", () => {
     expect(
       resolveAutoReviewChecker({
-        PI_DEFAULT_PROVIDER: "openrouter",
-        PI_DEFAULT_MODEL: "deepseek/deepseek-v4-flash-0731",
+        DEFAULT_MODEL_PROVIDER: "openrouter",
+        DEFAULT_MODEL: "deepseek/deepseek-v4-flash-0731",
       }),
     ).toEqual({ provider: "openrouter", model: "deepseek/deepseek-v4-flash-0731" });
   });
@@ -61,8 +61,8 @@ describe("resolveAutoReviewChecker", () => {
       resolveAutoReviewChecker({
         RAKAZO_AUTO_REVIEW_PROVIDER: "jev",
         TYPESAFE_API_KEY: "ts-key",
-        PI_DEFAULT_PROVIDER: "openrouter",
-        PI_DEFAULT_MODEL: "cheap/fast",
+        DEFAULT_MODEL_PROVIDER: "openrouter",
+        DEFAULT_MODEL: "cheap/fast",
       }),
     ).toEqual({ provider: "jev", model: "jev-latest" });
     expect(
@@ -78,8 +78,8 @@ describe("resolveAutoReviewChecker", () => {
     expect(
       resolveAutoReviewChecker({
         RAKAZO_AUTO_REVIEW_PROVIDER: "jev",
-        PI_DEFAULT_PROVIDER: "openrouter",
-        PI_DEFAULT_MODEL: "cheap/fast",
+        DEFAULT_MODEL_PROVIDER: "openrouter",
+        DEFAULT_MODEL: "cheap/fast",
       }),
     ).toEqual({ provider: "openrouter", model: "cheap/fast" });
   });
@@ -111,14 +111,14 @@ describe("isAutoReviewCheckerConfigured", () => {
   it("requires a runnable checker", () => {
     expect(
       isAutoReviewCheckerConfigured({
-        env: { PI_DEFAULT_PROVIDER: "openrouter", PI_DEFAULT_MODEL: "x" },
+        env: { DEFAULT_MODEL_PROVIDER: "openrouter", DEFAULT_MODEL: "x" },
       }),
     ).toBe(false);
     expect(
       isAutoReviewCheckerConfigured({
         env: {
-          PI_DEFAULT_PROVIDER: "openrouter",
-          PI_DEFAULT_MODEL: "x",
+          DEFAULT_MODEL_PROVIDER: "openrouter",
+          DEFAULT_MODEL: "x",
           OPENROUTER_API_KEY: "or-key",
         },
       }),
@@ -130,7 +130,7 @@ describe("isAutoReviewCheckerConfigured", () => {
     ).toBe(true);
     expect(
       isAutoReviewCheckerConfigured({
-        env: { PI_DEFAULT_PROVIDER: "openrouter", PI_DEFAULT_MODEL: "x" },
+        env: { DEFAULT_MODEL_PROVIDER: "openrouter", DEFAULT_MODEL: "x" },
         hasUserCredentialForProvider: (provider) => provider === "openrouter",
       }),
     ).toBe(true);
@@ -143,8 +143,8 @@ describe("isAutoReviewCheckerConfigured", () => {
       isAutoReviewCheckerConfigured({
         env: {
           RAKAZO_AUTO_REVIEW_PROVIDER: "jev",
-          PI_DEFAULT_PROVIDER: "openrouter",
-          PI_DEFAULT_MODEL: "x",
+          DEFAULT_MODEL_PROVIDER: "openrouter",
+          DEFAULT_MODEL: "x",
         },
       }),
     ).toBe(false);
@@ -540,10 +540,6 @@ describe("runAutoReviewJudge instructions", () => {
   it("anchors the present moment in the judge system instructions", async () => {
     vi.resetModules();
     const { runAutoReviewJudge } = await import("./auto-review.js");
-    const callObserver = {
-      beforeCall: vi.fn(async () => "reservation"),
-      afterCall: vi.fn(async () => {}),
-    };
     let captured: { instructions?: string; model?: AgentRunModel } | undefined;
     const runtime = {
       describe: () => ({ capabilities: { scripted: false } }),
@@ -561,7 +557,6 @@ describe("runAutoReviewJudge instructions", () => {
     await runAutoReviewJudge({
       runtime: runtime as never,
       checker: { provider: "openrouter", model: "x" },
-      callObserver,
       prompt: "test",
       runId: "run",
       spaceId: "ws",
@@ -571,7 +566,6 @@ describe("runAutoReviewJudge instructions", () => {
     });
     expect(captured?.instructions).toContain("Current date and time");
     expect(captured?.instructions).toContain("fast safety checker");
-    expect(captured?.model?.callObserver).toBe(callObserver);
     expect(captured?.model?.thinkingLevel).toBeNull();
 
     await runAutoReviewJudge({
@@ -800,27 +794,6 @@ describe("runAutoReviewJudge timeout", () => {
       }),
     ).resolves.toMatchObject({ decision: "error", reason: "Checker failed." });
     expect(seen?.aborted).toBe(true);
-  });
-});
-
-describe("included approval default", () => {
-  it("selects a decision model with deployment auth, without changing self-hosted defaults", () => {
-    const env = {
-      OPENROUTER_API_KEY: "fake-key",
-      PI_DEFAULT_PROVIDER: "openrouter",
-      PI_DEFAULT_MODEL: "reasoning-fixture",
-    };
-    expect(resolveAutoReviewChecker(env, true)).toEqual({
-      provider: "openrouter",
-      model: "typesafe/jev-1.14",
-    });
-    expect(resolveAutoReviewChecker(env, false)?.model).toBe("reasoning-fixture");
-    expect(
-      resolveAutoReviewChecker(
-        { ...env, RAKAZO_AUTO_REVIEW_PROVIDER: "custom", RAKAZO_AUTO_REVIEW_MODEL: "checker" },
-        true,
-      ),
-    ).toEqual({ provider: "custom", model: "checker" });
   });
 });
 

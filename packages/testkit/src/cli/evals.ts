@@ -4,6 +4,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import type { AgentContextStrategy, AgentRunRequest } from "@rakazo/adapter-kit";
+import { agentRuntimeKind } from "@rakazo/adapters/agent-runtime-kind";
+import { defaultModelId } from "@rakazo/adapters/default-model-env";
 import { ModelConnectInputSchema, ReplyModeSchema } from "@rakazo/contracts";
 import { loadRootEnv } from "@rakazo/core/node/load-root-env";
 import { z } from "zod";
@@ -33,7 +35,7 @@ import type { DiagnosticToolObservation, HistoryDiagnostic } from "../evals/hist
 import { observeSyntheticHistory } from "../evals/history-observer.js";
 import type { EvalJudge, JudgeInput } from "../evals/judge.js";
 import { createEvalJudge, judgeSettings } from "../evals/judge.js";
-import type { CacheDecisionMeasurement, EvalPricing, MeasuredCall } from "../evals/measurement.js";
+import type { EvalPricing, MeasuredCall } from "../evals/measurement.js";
 import { measureCalls, SpendBudget, validatePricing } from "../evals/measurement.js";
 import type { TrialResult } from "../evals/report.js";
 import {
@@ -147,6 +149,7 @@ async function main() {
       "cases-file": { type: "string" },
       "timeout-ms": { type: "string", default: "180000" },
       "max-tool-calls": { type: "string", default: "30" },
+      runtime: { type: "string", default: "mastra" },
       "reply-mode": { type: "string" },
       output: { type: "string", default: "test-report/evals/report.json" },
       /** A private folder of finished runs; reuses stored trials whose fingerprint matches. */
@@ -322,7 +325,7 @@ async function main() {
     kind: "real-model-product-eval",
     suite: values.suite!,
     startedAt: new Date().toISOString(),
-    model: values.model ?? process.env.PI_DEFAULT_MODEL ?? null,
+    model: values.model ?? defaultModelId() ?? null,
     provider: values.provider ?? null,
     modelLimits: {
       contextWindow: values["context-window"] ? Number(values["context-window"]) : null,
@@ -440,7 +443,7 @@ async function main() {
     ? readConnection(values.connection)
     : {
         provider: values.provider,
-        modelId: values.model ?? process.env.PI_DEFAULT_MODEL,
+        modelId: values.model ?? defaultModelId(),
         apiKey: values["api-key-env"] ? process.env[values["api-key-env"]] : undefined,
         baseUrl: values["base-url"],
         cacheCapabilities: values["cache-capabilities"]
@@ -451,6 +454,8 @@ async function main() {
         label: "Eval model",
       };
   const { personalCliRuntime } = await import("@rakazo/adapters/personal-cli-runtime");
+  const runtimes = await import("@rakazo/adapters/agent-runtime-factory");
+  const subjectRuntime = agentRuntimeKind(values.runtime);
   /**
    * A connection, and for a model the person runs through their own signed-in CLI, how to route
    * calls to it. That model needs no key. Every account in this run's disposable database is a
@@ -462,7 +467,7 @@ async function main() {
     const onPlan =
       named.success &&
       named.data.modelId?.trim() &&
-      personalCliRuntime(named.data.provider, named.data.modelId, async () => undefined);
+      personalCliRuntime(named.data.provider, async () => undefined);
     if (onPlan) return { connection: named.data, onPlan };
     const parsed = ModelConnectInputSchema.safeParse(raw);
     return parsed.success && parsed.data.modelId?.trim()
@@ -568,26 +573,7 @@ async function main() {
       modelCalls: 0,
       costUsd: null,
     };
-    const { PiAgentRuntime } = await import("../../../adapters/src/runtime/pi/pi-runtime.ts");
-    const runtime = new PiAgentRuntime({
-      modelCallObserver: {
-        beforeCall: (call) => {
-          if (
-            call.provider !== judgeConnection.provider ||
-            call.modelId !== judgeConnection.modelId
-          )
-            throw new Error("Judge model has no configured pricing");
-          if (!judgePricing) return liveBudget.reserveCostBound(0);
-          return liveBudget.reserve(
-            call.inputTokensEstimate,
-            call.maxOutputTokens,
-            call.cacheWriteRetention,
-            judgePricing,
-          );
-        },
-        afterCall: (id, usage) => liveBudget.settleUsage(id, usage),
-      },
-    });
+    const runtime = await runtimes.createAgentRuntime("mastra");
     const collect: NonNullable<AgentRunRequest["onUsage"]> = (usage) => {
       if (usage.callId) judgeCalls.set(usage.callId, { id: usage.callId, ...usage });
     };
@@ -630,35 +616,8 @@ async function main() {
   save();
   if (values["cache-probe"]) {
     if (!pricing) return notRun("The cache probe prices each call, so it needs --pricing");
-    const { PiAgentRuntime } = await import("../../../adapters/src/runtime/pi/pi-runtime.ts");
     const { runCachePrefixProbe } = await import("../evals/cache-probe.js");
-    const decisions: CacheDecisionMeasurement[] = [];
-    const runtime = new PiAgentRuntime({
-      onContextDecision: (decision) => {
-        const measured = measureCalls([{ id: "call", ...decision.usage }], pricing);
-        decisions.push({
-          predictedCache: decision.predictedCache,
-          observedReuse: decision.observedReuse,
-          estimatedInputTokens: decision.estimatedInputTokens,
-          droppedMessages: decision.droppedMessages,
-          truncatedToolResults: decision.truncatedToolResults,
-          costUsd: measured.costUsd,
-          cacheReadTokens: decision.usage.cacheReadTokens ?? null,
-        });
-      },
-      modelCallObserver: {
-        beforeCall: (call) => {
-          if (call.provider !== connection.provider || call.modelId !== connection.modelId)
-            throw new Error("Eval model has no configured pricing");
-          return liveBudget.reserve(
-            call.inputTokensEstimate,
-            call.maxOutputTokens,
-            call.cacheWriteRetention,
-          );
-        },
-        afterCall: (id, usage) => liveBudget.settleUsage(id, usage),
-      },
-    });
+    const runtime = await runtimes.createAgentRuntime("mastra");
     const probe = await runCachePrefixProbe(
       runtime,
       {
@@ -669,7 +628,6 @@ async function main() {
         maxTokens: connection.maxTokens ?? undefined,
       },
       pricing,
-      decisions,
     );
     trials.length = 0;
     probeTotals = probe;
@@ -703,6 +661,7 @@ async function main() {
   // This CLI owns a disposable database. Never migrate or evaluate against an inherited database.
   const dataDir = mkdtempSync(path.join(tmpdir(), "rakazo-evals-"));
   let postgres: DisposablePostgres | undefined;
+  let memoryPool: { end(): Promise<void> } | undefined;
   let stopRequested = false;
   const stop = new AbortController();
   const requestStop = () => {
@@ -727,7 +686,7 @@ async function main() {
       SIGNUPS_ENABLED: "true",
       SIGNUP_ALLOWLIST: "",
       SANDBOX_PROVIDER: "fake",
-      AGENT_RUNTIME: "pi",
+      AGENT_RUNTIME: "mastra",
       DATA_DIR: dataDir,
       MAX_TOOL_CALLS_PER_TURN: String(controls.maxToolCalls),
       WEB_PROVIDER: "fake",
@@ -750,14 +709,10 @@ async function main() {
       MODEL_API_KEY: "",
       // Configured the way a self-hosted server runs its model through the CLI.
       ...(subjectOnPlan && {
-        PI_DEFAULT_PROVIDER: connection.provider,
-        PI_DEFAULT_MODEL: connection.modelId,
-        PI_DEFAULT_CREDENTIALS: "host",
+        DEFAULT_MODEL_PROVIDER: connection.provider,
+        DEFAULT_MODEL: connection.modelId,
+        DEFAULT_MODEL_CREDENTIALS: "host",
       }),
-      // A developer .env with Stripe keys would put the disposable app behind billing.
-      STRIPE_SECRET_KEY: "",
-      STRIPE_WEBHOOK_SECRET: "",
-      STRIPE_PRICE_ID: "",
     });
     execFileSync("pnpm", ["--filter", "@rakazo/db", "generate"], {
       stdio: "pipe",
@@ -770,9 +725,13 @@ async function main() {
     // Import runtime modules only after generation; their barrel exports load Prisma.
     const { createApp } = await import("@rakazo/api/app");
     const { runTrial } = await import("../evals/runner.js");
-    const { dispatcherFetch, PiAgentRuntime } = await import("@rakazo/adapters");
+    const { dispatcherFetch } = await import("@rakazo/adapters");
     const { EvalSandboxProvider } = await import("../evals/sandbox.js");
     const { observeToolCalls } = await import("../evals/tool-calls.js");
+    // Mastra keeps each chat on the eval database, as the app's runtime does, so clearing a chat
+    // forgets it.
+    const pool = (await import("@rakazo/db")).createPool(databaseUrl);
+    memoryPool = pool;
     type StoredPlan = Exclude<CasePlan, { kind: "run" }>;
     const plans = new Map<string, CasePlan>();
     const fromStore = async (
@@ -874,50 +833,9 @@ async function main() {
             judge,
             createApp: async (composio, messaging, witnesses, site) => {
               const sandbox = new EvalSandboxProvider(scenario.computer);
-              let acceptingCalls = true;
-              const cacheDecisions: CacheDecisionMeasurement[] = [];
-              const runtime = new PiAgentRuntime({
+              const runtime = await runtimes.createAgentRuntime(subjectRuntime, {
                 modelFetch,
-                onContextDecision: (decision) => {
-                  const measured = measureCalls([{ id: "call", ...decision.usage }], pricing);
-                  cacheDecisions.push({
-                    predictedCache: decision.predictedCache,
-                    observedReuse: decision.observedReuse,
-                    estimatedInputTokens: decision.estimatedInputTokens,
-                    droppedMessages: decision.droppedMessages,
-                    truncatedToolResults: decision.truncatedToolResults,
-                    costUsd: measured.costUsd,
-                    cacheReadTokens: decision.usage.cacheReadTokens ?? null,
-                  });
-                },
-                modelCallObserver: {
-                  // Other models the product calls, such as the Auto Review checker, run too, but
-                  // only ever at their own pricing: the eval model's rates would undercharge them
-                  // whenever their provider reports no cost.
-                  beforeCall: ({
-                    inputTokensEstimate,
-                    maxOutputTokens,
-                    provider,
-                    modelId,
-                    cacheWriteRetention,
-                    maxCostUsd,
-                  }) => {
-                    if (!acceptingCalls || stored.plan)
-                      throw new Error("Eval trial stopped scheduling inference");
-                    if (provider === connection.provider && modelId === connection.modelId)
-                      return pricing
-                        ? liveBudget.reserve(
-                            inputTokensEstimate,
-                            maxOutputTokens,
-                            cacheWriteRetention,
-                          )
-                        : liveBudget.reserveCostBound(0);
-                    if (typeof maxCostUsd !== "number")
-                      throw new Error("Other model has no configured pricing");
-                    return liveBudget.reserveCostBound(maxCostUsd);
-                  },
-                  afterCall: (id, usage) => liveBudget.settleUsage(id, usage),
-                },
+                pool,
               });
               const historyDiagnostics: HistoryDiagnostic[] = [];
               const toolLoopDiagnostics: DiagnosticToolObservation[] = [];
@@ -937,7 +855,7 @@ async function main() {
                 realtimeDatabaseUrl: databaseUrl,
                 dataDir: path.join(dataDir, `${scenario.id}-${planned.strategy}-${planned.trial}`),
                 sandboxProvider: "fake",
-                agentRuntime: "pi",
+                agentRuntime: "mastra",
                 wakeupDriver: "memory",
                 composio,
                 messaging,
@@ -978,19 +896,12 @@ async function main() {
               return {
                 ...handles,
                 harnessIssues: sandbox.harnessIssues,
-                cacheDecisions,
                 historyDiagnostics,
                 toolLoopDiagnostics,
                 toolCallObservations,
                 toolLists,
-                finalizeBackground: async () => {
-                  acceptingCalls = false;
-                  await handles.jobs.close();
-                },
-                stop: async () => {
-                  acceptingCalls = false;
-                  await handles.stop();
-                },
+                finalizeBackground: () => handles.jobs.close(),
+                stop: () => handles.stop(),
                 awaitIdle: async () => {
                   if (!handles.awaitIdle) throw new Error("Eval queue cannot await idle");
                   await handles.awaitIdle();
@@ -1046,6 +957,7 @@ async function main() {
     process.off("SIGINT", requestStop);
     process.off("SIGTERM", requestStop);
     try {
+      await memoryPool?.end();
       await postgres?.stop();
     } finally {
       rmSync(dataDir, { recursive: true, force: true });

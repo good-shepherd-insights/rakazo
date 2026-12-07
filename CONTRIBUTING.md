@@ -31,8 +31,8 @@ Run `pnpm install --frozen-lockfile` when you need to run or test the worktree.
 | `pnpm test:e2e`             | Playwright against the emulated API. Needs Docker.                                                                                                  |
 | `pnpm test:topology`        | Local product-path smoke: Docker computer + Graphile worker recovery. Needs Docker. Not PR CI.                                                      |
 | `pnpm test:canary`          | Live provider canaries. Needs keys. Not PR CI.                                                                                                      |
-| `pnpm test:pi`              | Real Pi against a local HTTP model fixture: streaming, tool round trips, failures and cancellation. No keys.                                        |
-| `pnpm test:computer-replay` | Real Pi and Docker Chromium against a local model fixture. Needs the computer image; no keys or Electron windows.                                   |
+| `pnpm test:runtime`         | The real agent runtime against a local HTTP model fixture: streaming, tool round trips, failures and cancellation. Runs on Mastra. No keys.         |
+| `pnpm test:computer-replay` | The real agent runtime and Docker Chromium against a local model fixture. Needs the computer image; no keys or Electron windows.                    |
 | `pnpm test:evals --list`    | List agent-quality cases. Add `--live` and a model connection to measure repeated real-model task success.                                          |
 | `pnpm test:computer`        | Real vision model + E2B desktop. Needs keys; see [computer verification](docs/computer-runtime.md#verification). Not PR CI.                         |
 | `pnpm check`                | TypeScript checks via `tsrs` and Astro's own checker for the marketing site.                                                                        |
@@ -114,7 +114,7 @@ For the separate real-model desktop acceptance test, see
 - **Never** paste API keys, tokens, or passwords in issues or PRs.
 - Use placeholders in examples (`your-openrouter-key`, etc.).
 
-The product path is **Pi + Docker + Graphile**. Emulator settings (`AGENT_RUNTIME=scripted`, `SANDBOX_PROVIDER=fake`, `WAKEUP_DRIVER=memory`) are for tests only.
+The product path is **Mastra + Docker + Graphile**. Emulator settings (`AGENT_RUNTIME=scripted`, `SANDBOX_PROVIDER=fake`, `WAKEUP_DRIVER=memory`) are for tests only.
 
 **Integrations** can use [Composio](https://composio.dev/) or Pipedream Connect as optional managed
 app catalogs. Users can also install HTTPS MCP servers and bounded OpenAPI tool sources. Paid data

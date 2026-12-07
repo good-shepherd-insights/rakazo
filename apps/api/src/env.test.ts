@@ -49,23 +49,6 @@ describe("loadEnv", () => {
     );
   });
 
-  it("reads credit codes case-insensitively, with an optional account limit", () => {
-    expect(
-      loadEnv({ ...base, CREDIT_CODES: "gift-code:10, LAUNCH2027:2.50:100" }).creditCodes,
-    ).toEqual(
-      new Map([
-        ["GIFT-CODE", { code: "GIFT-CODE", creditCents: 1000, maxClaims: null }],
-        ["LAUNCH2027", { code: "LAUNCH2027", creditCents: 250, maxClaims: 100 }],
-      ]),
-    );
-  });
-  it.each(["SHORT:10", "GIFT-CODE:0", "GIFT-CODE:10:0", "GIFT-CODE:10,gift-code:5"])(
-    "rejects credit codes %s",
-    (value) => {
-      expect(() => loadEnv({ ...base, CREDIT_CODES: value })).toThrow("CREDIT_CODES");
-    },
-  );
-
   it("accepts an inbound email domain with an internationalized ending", () => {
     const secret = "fake-inbound-email-secret-0000000000";
     const source = {
@@ -136,27 +119,19 @@ describe("loadEnv", () => {
       loadEnv({ ...base, RAKAZO_NAV_LINKS: '[{"id":"x","label":"X","path":"/api/me"}]' }),
     ).toThrow("RAKAZO_NAV_LINKS");
   });
-  it("keeps Crisp chat off unless a valid website ID is set", () => {
-    expect(loadEnv(base).crispWebsiteId).toBeNull();
-    expect(
-      loadEnv({ ...base, CRISP_WEBSITE_ID: "c2c27ea6-4fdb-4350-a9fc-4b5b052dc5ec" }).crispWebsiteId,
-    ).toBe("c2c27ea6-4fdb-4350-a9fc-4b5b052dc5ec");
-    expect(() => loadEnv({ ...base, CRISP_WEBSITE_ID: "nope" })).toThrow("CRISP_WEBSITE_ID");
-  });
-  it("defaults the product path to Pi, Docker, and Graphile Worker", () => {
+  it("defaults the product path to Mastra, Docker, and Graphile Worker", () => {
     const env = loadEnv(base);
-    expect(env.agentRuntime).toBe("pi");
+    expect(env.agentRuntime).toBe("mastra");
     expect(env.sandboxProvider).toBe("docker");
     expect(env.wakeupDriver).toBe("graphile");
     expect(env.apiHost).toBe("127.0.0.1");
     expect(env.nodeEnv).toBe("test");
   });
 
-  it("defaults Pi JSONL session recording to off", () => {
-    expect(loadEnv(base).piSessionRecording).toBe(false);
-    expect(loadEnv({ ...base, PI_SESSION_RECORDING: "false" }).piSessionRecording).toBe(false);
-    expect(loadEnv({ ...base, PI_SESSION_RECORDING: "1" }).piSessionRecording).toBe(false);
-    expect(loadEnv({ ...base, PI_SESSION_RECORDING: "true" }).piSessionRecording).toBe(true);
+  it("refuses a runtime this release does not have, saying how to run on Mastra", () => {
+    expect(() => loadEnv({ ...base, AGENT_RUNTIME: "retired" })).toThrow(
+      'AGENT_RUNTIME must be one of mastra, scripted; got "retired". Runtimes of older releases were removed: unset AGENT_RUNTIME to run on mastra.',
+    );
   });
 
   it("keeps explicit emulator settings for pnpm test", () => {
@@ -458,14 +433,6 @@ describe("OIDC environment", () => {
         "SIGNUPS_ENABLED must be true or false",
       );
     }
-  });
-  it("refuses a RAKAZO_LIVE_MODEL_CATALOG value it can't read at startup", () => {
-    for (const value of ["off", "false", "0", "no", "on", ""]) {
-      expect(() => loadEnv({ ...base, RAKAZO_LIVE_MODEL_CATALOG: value })).not.toThrow();
-    }
-    expect(() => loadEnv({ ...base, RAKAZO_LIVE_MODEL_CATALOG: "disabled" })).toThrow(
-      "RAKAZO_LIVE_MODEL_CATALOG must be on or off",
-    );
   });
   it("reads USER_DEVICES_ENABLED strictly and refuses a value it can't read", () => {
     expect(loadEnv(base).userDevicesEnabled).toBe(true);

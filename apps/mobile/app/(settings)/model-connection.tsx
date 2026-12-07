@@ -1,7 +1,6 @@
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useListSearch } from "@rakazo/chat-ui/hooks";
-import { useCompatibleModelDiscovery } from "@rakazo/chat-ui/model-discovery";
 import type { ModelApiProtocol, ModelHeaderRow, ThinkingLevel } from "@rakazo/contracts";
 import {
   compatibleEndpointPresets,
@@ -27,7 +26,7 @@ import {
   savedCompatibleModelIds,
 } from "@rakazo/core";
 import { localizeModelEntry } from "@rakazo/i18n/model-provider";
-import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AccessibilityInfo,
@@ -114,7 +113,6 @@ export default function ModelConnection() {
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
   const credential = credentials.find((entry) => entry.id === credentialId);
-  const focused = useIsFocused();
   const isOpenAiCompatible = provider === OPENAI_COMPATIBLE_PROVIDER_ID;
   const endpointPresets = isOpenAiCompatible ? compatibleEndpointPresets(catalog) : [];
   const endpointPreset = matchCompatibleEndpointPreset(
@@ -123,25 +121,6 @@ export default function ModelConnection() {
   );
   const matchedEndpoint = matchCompatibleEndpointPreset(endpointPresets, baseUrl);
   const compatibleKeyRequired = Boolean(matchedEndpoint);
-  const {
-    discoverModels,
-    modelProbe,
-    probeError,
-    probeModels,
-    probing,
-    resetOpenAiCompatibleProbe,
-  } = useCompatibleModelDiscovery(
-    focused && isOpenAiCompatible
-      ? { baseUrl, apiKey, apiProtocol, headerRows, preset: matchedEndpoint, credential }
-      : null,
-    {
-      request: (input) =>
-        rpc("models/probeOpenAiCompatible", input, { timeoutMs: MODEL_CONNECT_TIMEOUT_MS }),
-      onModels: (models) => setModelId((current) => current.trim() || models[0] || ""),
-      errorMessage: (err) => connectionErrorText(err, t`Could not reach this model server`),
-    },
-  );
-
   const meRef = useRef<MobileMe | null>(null);
   meRef.current = me;
   const [feedbackAnchor, setFeedbackAnchor] = useState<FeedbackAnchor>("connection");
@@ -198,7 +177,6 @@ export default function ModelConnection() {
       setMe(nextMe);
       setCatalog(nextCatalog);
       setCredentials(nextCredentials);
-      resetOpenAiCompatibleProbe();
       setModelId(nextModel);
       setHeaderRows(null);
       setEnabledModelIds(fields.enabledModelIds);
@@ -212,7 +190,7 @@ export default function ModelConnection() {
       setZeroDataRetention(fields.zeroDataRetention ?? false);
       return nextMe;
     },
-    [request, resetOpenAiCompatibleProbe, rpc, t],
+    [request, rpc, t],
   );
 
   function adoptSavedCredential(saved: MobileModelCredential) {
@@ -258,16 +236,11 @@ export default function ModelConnection() {
     }
   }
 
-  const cancelInFlightWork = useCallback(() => {
-    modelProbe.invalidate();
-    leaveSignIn();
-  }, [leaveSignIn, modelProbe]);
-
   useEffect(
     () => () => {
-      cancelInFlightWork();
+      leaveSignIn();
     },
-    [cancelInFlightWork],
+    [leaveSignIn],
   );
 
   useFocusEffect(
@@ -289,9 +262,9 @@ export default function ModelConnection() {
         });
       return () => {
         active = false;
-        cancelInFlightWork();
+        leaveSignIn();
       };
-    }, [cancelInFlightWork, load]),
+    }, [leaveSignIn, load]),
   );
 
   const selectedEntry = localizeModelEntry(selected ?? { provider, providerName: "" });
@@ -312,7 +285,6 @@ export default function ModelConnection() {
   const compatibleRows = compatibleModelRows(
     savedCompatibleModelIds(credential, baseUrl),
     enabledModelIds,
-    probeModels,
   );
   const search = useListSearch(compatibleRows, {
     text: (id) => id,
@@ -349,21 +321,16 @@ export default function ModelConnection() {
         ? (credential?.modelId ?? "")
         : "",
     );
-    resetOpenAiCompatibleProbe();
     clearFeedback();
   }
 
   function updateApiProtocol(nextProtocol: ModelApiProtocol) {
     setApiProtocol(nextProtocol);
-    resetOpenAiCompatibleProbe();
     clearFeedback();
   }
 
   function updateApiKey(nextApiKey: string) {
     setApiKey(nextApiKey);
-    if (!matchedEndpoint?.publicModels && nextApiKey.trim() !== apiKey.trim()) {
-      resetOpenAiCompatibleProbe();
-    }
     clearFeedback();
   }
 
@@ -502,7 +469,6 @@ export default function ModelConnection() {
     }));
   function changeHeaderRows(rows: ModelHeaderRow[]) {
     setHeaderRows(rows);
-    resetOpenAiCompatibleProbe();
     clearFeedback();
   }
 
@@ -553,14 +519,11 @@ export default function ModelConnection() {
   const compatConfig = isOpenAiCompatible ? (
     <CompatibleEndpointForm
       busy={busy}
-      probing={probing}
       baseUrl={baseUrl}
       onChangeBaseUrl={updateBaseUrl}
       hasPreset={Boolean(endpointPreset)}
       apiProtocol={apiProtocol}
       onChangeProtocol={updateApiProtocol}
-      probeError={probeError}
-      onRetryProbe={discoverModels}
       keyField={compatKeySection}
       showModelPicker={showModelPicker}
       onToggleModelPicker={() => setShowModelPicker((visible) => !visible)}
@@ -571,7 +534,6 @@ export default function ModelConnection() {
       onSelectModel={setModelId}
       enabledModelIds={enabledModelIds}
       setEnabledModelIds={setEnabledModelIds}
-      probeModels={probeModels}
       showAdvanced={showAdvanced}
       onToggleAdvanced={toggleAdvanced}
       headerRows={visibleHeaderRows}

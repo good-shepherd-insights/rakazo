@@ -1,5 +1,5 @@
 import { ORPCError } from "@orpc/server";
-import type { CodexLiveCatalog, parseModelSecret } from "@rakazo/adapters";
+import type { parseModelSecret } from "@rakazo/adapters";
 import {
   assertModelProviderAllowed,
   findConnectedModelCredential,
@@ -153,8 +153,8 @@ export function disconnectedModelChoices(
     provider,
     OR: [
       { credentialId: { in: credentialIds } },
-      // Legacy choices without a funding pin ran on the provider's last connection.
-      ...(lastConnection ? [{ credentialId: null, creditOfferingId: null }] : []),
+      // Legacy choices without a connection pin ran on the provider's last connection.
+      ...(lastConnection ? [{ credentialId: null }] : []),
     ],
   };
 }
@@ -218,7 +218,6 @@ export async function assertRoutineModel(
   deps: RouterDeps,
   actor: Actor,
   model: { modelProvider?: string | null; modelId?: string | null },
-  codexCatalog: CodexLiveCatalog,
 ) {
   if (!model.modelProvider || !model.modelId) return;
   assertModelProviderAllowed(model.modelProvider);
@@ -228,7 +227,6 @@ export async function assertRoutineModel(
     actor,
     model.modelProvider,
     model.modelId,
-    { codexCatalog },
   );
   if (message) throw new ORPCError("BAD_REQUEST", { message });
 }

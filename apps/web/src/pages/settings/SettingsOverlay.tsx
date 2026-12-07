@@ -30,7 +30,6 @@ import { canChooseOwnComputer } from "../../lib/computers/computer-sandbox";
 import { desktopBridge } from "../../lib/platform/desktop";
 import { useQueryUserId } from "../../lib/query/query";
 import type { RpcClient } from "../../lib/query/rpc";
-import { selectedSpaceId } from "../../lib/query/rpc";
 import { SpaceRpcProvider } from "../../lib/query/space-rpc";
 import { useEventListener } from "../../lib/use-event-listener";
 import { ModelSettingsOverlay } from "../model-settings/ModelSettingsOverlay";
@@ -41,7 +40,6 @@ import {
   GeneralSettingsPanels,
   UpdatesSettingsPanel,
 } from "./AccountSettingsOverlay";
-import { BillingSettingsPanel } from "./BillingSettingsPanel";
 import { LabsSettingsPanel } from "./LabsSettingsPanel";
 import { MemorySettingsOverlay } from "./MemorySettingsOverlay";
 import { MessagingSettingsPanel } from "./MessagingSettingsPanel";
@@ -76,7 +74,6 @@ export function SettingsOverlay({
   labs,
   labsAvailable,
   onLabsChange,
-  billingEnabled = false,
   sandboxProvider,
   onSandboxProviderChange,
   computerSettingsEnabled = false,
@@ -85,7 +82,6 @@ export function SettingsOverlay({
   onClose,
   onVoiceStatusMaybeChanged,
   onLeftSpace,
-  shellRpc,
 }: {
   /** The space the Space page edits; it need not be the selected space. */
   space?: SettingsSpace | null;
@@ -110,7 +106,6 @@ export function SettingsOverlay({
   /** The Labs features this account can switch; Labs is hidden when there are none. */
   labsAvailable: readonly LabFeature[];
   onLabsChange: (labs: LabFeature[], client: RpcClient) => Promise<void>;
-  billingEnabled?: boolean;
   sandboxProvider?: string | null;
   onSandboxProviderChange?: (sandboxProvider: string) => void;
   /** Admins choose where new computers run. */
@@ -122,8 +117,6 @@ export function SettingsOverlay({
   onVoiceStatusMaybeChanged?: () => void | Promise<void>;
   /** After leaving a space, with the space the server moved this person to. */
   onLeftSpace?: (spaceId: string, activeSpaceId: string) => void;
-  /** Pinned to the space this window shows; billing acts on it. */
-  shellRpc: RpcClient;
 }) {
   const { t, i18n } = useLingui();
   const panelRef = useRef<HTMLDivElement>(null);
@@ -157,10 +150,9 @@ export function SettingsOverlay({
     thisComputer !== null ||
     plainHttp;
   const showUpdates = Boolean(desktopBridge()?.update);
-  // A section that isn't available yet (billing before its flag loads) shows General until it is.
+  // A section that isn't available yet shows General until it is.
   const section =
     (requestedSection === "computer" && !showComputer) ||
-    (requestedSection === "billing" && !billingEnabled) ||
     (requestedSection === "messaging" && !messagingEnabled) ||
     (requestedSection === "wallet" && !paymentWalletProvider) ||
     (requestedSection === "updates" && !showUpdates) ||
@@ -169,13 +161,9 @@ export function SettingsOverlay({
       : requestedSection;
   const panelBusy = memoryBusy || voiceBusy;
   // Settings are the account's, so they name no Space and the server reads the default one. Only
-  // a Space's own page names its Space; billing and the organization follow the one open.
+  // a Space's own page names its Space; the organization follows the one open.
   const spaceId =
-    section === "space"
-      ? (space?.id ?? null)
-      : section === "billing" || section === "organization"
-        ? undefined
-        : null;
+    section === "space" ? (space?.id ?? null) : section === "organization" ? undefined : null;
   const releaseComputerRecovery = useCallback(() => setRecoveryHold(null), []);
   const holdComputerRecovery = useCallback(() => setRecoveryHold({}), []);
   useTimeout(releaseComputerRecovery, recoveryHold ? 4000 : null, recoveryHold);
@@ -196,7 +184,6 @@ export function SettingsOverlay({
     messaging: messagingEnabled,
     wallet: Boolean(paymentWalletProvider),
     computer: showComputer,
-    billing: billingEnabled,
     updates: showUpdates,
     labs: labsAvailable.length > 0,
   });
@@ -230,7 +217,6 @@ export function SettingsOverlay({
     nav,
     section,
     showComputer,
-    billingEnabled,
     messagingEnabled,
     paymentWalletProvider,
     showUpdates,
@@ -447,12 +433,6 @@ export function SettingsOverlay({
                       onLeft={(activeSpaceId) => onLeftSpace?.(space.id, activeSpaceId)}
                       onClose={requestClose}
                       onBusyChange={setVoiceBusy}
-                      // Billing acts on the Space the app shows, so only its plan is offered.
-                      onUpgrade={
-                        billingEnabled && space.id === selectedSpaceId()
-                          ? () => onSectionChange("billing")
-                          : undefined
-                      }
                     />
                   ) : null}
                   {section === "organization" ? (
@@ -486,9 +466,7 @@ export function SettingsOverlay({
                         onRecoveryDismissed={releaseComputerRecovery}
                         computerSettingsEnabled={computerSettingsEnabled}
                       >
-                        <CloudComputerSizes
-                          onUpgrade={billingEnabled ? () => onSectionChange("billing") : undefined}
-                        />
+                        <CloudComputerSizes />
                       </ComputerSettingsPanel>
                       <ComputerDeviceSettings />
                     </div>
@@ -499,9 +477,6 @@ export function SettingsOverlay({
                       available={labsAvailable}
                       onLabsChange={onLabsChange}
                     />
-                  ) : null}
-                  {section === "billing" && billingEnabled ? (
-                    <BillingSettingsPanel client={shellRpc} />
                   ) : null}
                   {section === "updates" && showUpdates ? <UpdatesSettingsPanel /> : null}
                   {section === "models" ? (

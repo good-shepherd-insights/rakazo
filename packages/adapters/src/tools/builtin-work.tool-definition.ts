@@ -10,7 +10,6 @@ import {
   SCRATCHPAD_NOTES_MAX_LENGTH,
   SCRATCHPAD_TITLE_MAX_LENGTH,
 } from "../tasks/scratchpad-tools.js";
-import { SCHEDULE_TIMING_FIELDS } from "./schedule-tools.js";
 
 const scheduleCreateProperties = {
   name: { type: "string", description: "Short label shown in Routines." },
@@ -25,6 +24,16 @@ const scheduleCreateProperties = {
     description: "Run as a turn in this chat.",
   },
 };
+
+/** The timing fields every schedule tool takes; only schedule_create also takes `watch`. */
+export const SCHEDULE_TIMING_FIELDS = [
+  "cron",
+  "every",
+  "unit",
+  "runAt",
+  "delayMinutes",
+  "delaySeconds",
+] as const;
 
 const scheduleTimingNames = [...SCHEDULE_TIMING_FIELDS, "watch"] as const;
 
@@ -454,3 +463,10 @@ export const workTools: ConnectorTool[] = [
     },
   },
 ];
+
+export const SCHEDULE_TOOL_NAMES = new Set([
+  "schedule_create",
+  "schedule_list",
+  "schedule_update",
+  "schedule_cancel",
+]);

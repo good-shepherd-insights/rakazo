@@ -12,7 +12,7 @@ import {
   FakeComposioClient,
   FakeSandboxProvider,
   handoffToGroupBot,
-  listPiCatalog,
+  listModelCatalog,
   loadRunOrigin,
   organizeBot,
   returnHelperOutcome,
@@ -153,7 +153,7 @@ describeJourneys("required product journeys", () => {
     dataDir = mkdtempSync(path.join(tmpdir(), "rakazo-journey-"));
     const { createApp } = await import("@rakazo/api/app");
     const handles = await createApp({
-      modelConnectionFetch: createModelConnectionFixtureFetch(listPiCatalog()),
+      modelConnectionFetch: createModelConnectionFixtureFetch(listModelCatalog()),
       databaseUrl: process.env.DATABASE_URL!,
       dataDir,
       sandboxProvider: "fake",

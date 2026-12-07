@@ -121,7 +121,7 @@ describe("account preferences", () => {
   it("records only validated screens under the authenticated actor", async () => {
     const { deps, actor } = preferencesDeps("robot");
     const capture = vi.fn();
-    deps.analytics = { capture, setPersonProperties: vi.fn(), flush: async () => undefined };
+    deps.analytics = { capture, flush: async () => undefined };
     const client = createRouterClient(createRouter(deps), { context: { actor } as never });
     await expect(client.analytics.screen({ screen: "chat", surface: "desktop" })).resolves.toEqual({
       ok: true,
@@ -685,23 +685,17 @@ describe("account preferences", () => {
   });
 });
 
-describe("billing", () => {
+describe("signup survey", () => {
   const surveyCreatedAt = new Date("2026-10-23T12:00:00Z");
   const upsertSignupSurvey = vi.fn().mockResolvedValue({ createdAt: surveyCreatedAt });
 
-  function billingDeps(
-    isDeploymentOwner: boolean,
-    billing?: RouterDeps["billing"],
-    signupSurvey: { userId: string } | null = null,
-    analytics?: RouterDeps["analytics"],
-  ) {
+  function surveyDeps(analytics?: RouterDeps["analytics"]) {
     const prisma = {
       user: {
         findUniqueOrThrow: vi.fn().mockResolvedValue({
           email: "user@rakazo.test",
           name: "Test User",
           avatarStyle: "robot",
-          signupSurvey,
           secrets: [],
         }),
       },
@@ -711,7 +705,6 @@ describe("billing", () => {
     } as unknown as PrismaClient;
     const deps = {
       prisma,
-      billing,
       analytics,
       env: {
         defaultProvider: "fake",
@@ -726,53 +719,16 @@ describe("billing", () => {
       spaceId: "workspace-1",
       userId: "user-1",
       email: "user@rakazo.test",
-      isDeploymentOwner,
+      isDeploymentOwner: false,
     } satisfies Actor;
     return createRouterClient(createRouter(deps), { context: { actor } });
   }
 
-  it("is not found when the deployment does not bill", async () => {
-    const client = billingDeps(false);
-    await expect(client.billing.status()).rejects.toMatchObject({ code: "NOT_FOUND" });
-    await expect(client.billing.checkout()).rejects.toMatchObject({ code: "NOT_FOUND" });
-    await expect(client.billing.selectFunding({ funding: "credits" })).rejects.toMatchObject({
-      code: "NOT_FOUND",
-    });
-    await expect(
-      client.billing.purchaseCredits({ amountCents: 2000, monthly: true }),
-    ).rejects.toMatchObject({ code: "NOT_FOUND" });
-    await expect(client.billing.setMonthlyCredits({ amountCents: 2000 })).rejects.toMatchObject({
-      code: "NOT_FOUND",
-    });
-    await expect(client.me()).resolves.toMatchObject({ billingEnabled: false });
-  });
-
-  it("enables billing on me for admins too", async () => {
-    const billing = { status: vi.fn() } as unknown as RouterDeps["billing"];
-    await expect(billingDeps(false, billing).me()).resolves.toMatchObject({
-      billingEnabled: true,
-    });
-    await expect(billingDeps(true, billing).me()).resolves.toMatchObject({
-      billingEnabled: true,
-    });
-  });
-
-  it("asks hosted users the signup survey until they answer or skip it", async () => {
-    const billing = { status: vi.fn() } as unknown as RouterDeps["billing"];
-    await expect(billingDeps(false).me()).resolves.toMatchObject({ needsSignupSurvey: false });
-    await expect(billingDeps(false, billing).me()).resolves.toMatchObject({
-      needsSignupSurvey: true,
-    });
-    await expect(billingDeps(false, billing, { userId: "user-1" }).me()).resolves.toMatchObject({
-      needsSignupSurvey: false,
-    });
-  });
-
   it("sends only the fixed survey choices to analytics", async () => {
     const capture = vi.fn();
-    const client = billingDeps(false, undefined, null, {
+    const client = surveyDeps({
       capture,
-      setPersonProperties: vi.fn(),
+
       flush: async () => undefined,
     });
     await client.onboarding.signupSurvey({
@@ -793,7 +749,7 @@ describe("billing", () => {
   });
 
   it("records a blank survey as skipped", async () => {
-    await billingDeps(false).onboarding.signupSurvey({});
+    await surveyDeps().onboarding.signupSurvey({});
     expect(upsertSignupSurvey).toHaveBeenLastCalledWith({
       where: { userId: "user-1" },
       create: { userId: "user-1", reason: null, use: null, teamSize: null, source: null },
@@ -802,7 +758,7 @@ describe("billing", () => {
   });
 
   it("keeps team size only for work or both", async () => {
-    const client = billingDeps(false);
+    const client = surveyDeps();
     await client.onboarding.signupSurvey({
       reason: "  Run my inbox  ",
       use: "personal",

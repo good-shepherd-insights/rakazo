@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # A throwaway Rakazo API for developing this app: its own Postgres container, scripted bot
-# replies, no model key, no billing. Ctrl-C stops the API; the container is removed with it.
+# replies, no model key. Ctrl-C stops the API; the container is removed with it.
 #   apps/exact/tools/dev-backend.sh [--connectors] [port] [postgres-port] [container]
 # The defaults are 3140, 54340 and rakazo-exact-dev-postgres; name others to run a second copy.
 # --connectors adds offline app connectors, so Connect apps has a catalog: some apps connect at
@@ -44,7 +44,7 @@ export DATABASE_URL="postgres://postgres:dev@127.0.0.1:$PG_PORT/rakazo_exact_dev
 export DATABASE_MIGRATION_URL="$DATABASE_URL"
 export DATA_DIR
 export AGENT_RUNTIME=scripted SANDBOX_PROVIDER=fake WAKEUP_DRIVER=memory
-export CLOUD_AGENT_PROVIDER=emulator PAYMENT_WALLET_PROVIDER=emulator RAKAZO_LIVE_MODEL_CATALOG=off
+export CLOUD_AGENT_PROVIDER=emulator PAYMENT_WALLET_PROVIDER=emulator
 export SIGNUPS_ENABLED=true SIGNUP_ALLOWLIST=
 export API_HOST=127.0.0.1 API_PORT="$PORT" API_URL="http://127.0.0.1:$PORT" BETTER_AUTH_URL="http://127.0.0.1:$PORT"
 export WEB_ORIGIN=http://127.0.0.1:5173 RAKAZO_EXTRA_AUTH_ORIGINS=http://127.0.0.1:8765

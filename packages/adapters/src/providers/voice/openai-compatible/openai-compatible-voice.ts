@@ -13,16 +13,16 @@ import {
   ConnectionSetupError,
   DEFAULT_COMPATIBLE_STT_MODEL,
   DEFAULT_COMPATIBLE_TTS_MODEL,
+  normalizeOpenAiCompatibleBaseUrl,
   OPENAI_COMPATIBLE_PROVIDER_ID,
 } from "@rakazo/contracts";
 import { deadlineSignal, redactSecrets } from "@rakazo/core";
 import {
   assertAllowedOpenAiCompatibleUrl,
   assertHttpsForKeyedOpenAiCompatibleUrl,
-  normalizeOpenAiCompatibleBaseUrl,
   openAiCompatAllowPublicHosts,
 } from "../../../models/endpoints/openai-compatible-url.js";
-import { createOpenAiCompatibleFetch } from "../../../runtime/pi/models/pi-openai-compatible-provider.js";
+import { createOpenAiCompatibleFetch } from "../../../models/transport/compatible-fetch.js";
 import {
   readVoiceAudio,
   readVoiceJson,
@@ -427,7 +427,7 @@ export class OpenAiCompatibleVoiceProvider implements VoiceProvider {
   private readonly fetch: typeof globalThis.fetch;
 
   constructor(options: { fetch?: typeof globalThis.fetch; allowPrivateEndpoint?: boolean } = {}) {
-    this.fetch = createOpenAiCompatibleFetch(options.fetch, undefined, {
+    this.fetch = createOpenAiCompatibleFetch(options.fetch, {
       allowPrivate: options.allowPrivateEndpoint,
     });
   }

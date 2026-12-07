@@ -1,9 +1,10 @@
 import type { Bot, ModelApiProtocol, ModelCatalogEntry, ModelSettings } from "@rakazo/contracts";
 import {
-  canonicalPiProviderId,
+  canonicalProviderId,
   modelConnectionNames,
   normalizeOpenAiCompatibleBaseUrl,
   OPENAI_COMPATIBLE_PROVIDER_ID,
+  savedCompatibleEndpointMatches,
   selectCompatibleModelCredential,
   withConnectionName,
 } from "@rakazo/contracts";
@@ -28,7 +29,7 @@ export const COMPATIBLE_THINKING_LEVELS = [
 
 /**
  * Effort choices by wire protocol. Anthropic Messages maps every level to a
- * budget, and pi-ai's budgets top out at the "high" level, so the two levels
+ * budget, and the bundled budgets top out at the "high" level, so the two levels
  * above it are not offered for that protocol.
  */
 export function compatibleThinkingLevels(
@@ -112,12 +113,19 @@ export function popularModelProvidersFirst<T>(
  * the exact id. This is only a preselection — the user still confirms the pick.
  */
 export function pickCatalogModelId(
-  catalog: readonly { provider: string; id: string; recommended?: boolean }[],
+  catalog: readonly {
+    provider: string;
+    id: string;
+    recommended?: boolean;
+    placeholder?: boolean;
+  }[],
   provider: string,
   preferredId?: string | null,
 ): string {
+  // A placeholder row stands for a typed id, never one to submit.
   const entries = catalog.filter(
-    (entry) => canonicalPiProviderId(entry.provider) === canonicalPiProviderId(provider),
+    (entry) =>
+      !entry.placeholder && canonicalProviderId(entry.provider) === canonicalProviderId(provider),
   );
   if (preferredId) {
     if (entries.some((entry) => entry.id === preferredId)) return preferredId;
@@ -194,14 +202,14 @@ function canonicalApiModelId(provider: string, modelId: string): string | undefi
 }
 
 export function modelOptionKey(provider: string, modelId: string): string {
-  return `${canonicalPiProviderId(provider)}::${modelId}`;
+  return `${canonicalProviderId(provider)}::${modelId}`;
 }
 
 export function parseModelOptionKey(key: string): { provider: string; modelId: string } | null {
   const separator = key.indexOf("::");
   if (separator <= 0) return null;
   return {
-    provider: canonicalPiProviderId(key.slice(0, separator)),
+    provider: canonicalProviderId(key.slice(0, separator)),
     modelId: key.slice(separator + 2),
   };
 }
@@ -222,8 +230,7 @@ export function resolveSelectableModelId(
   if (canonical) return canonical;
   const entries = catalog.filter(
     (entry) =>
-      canonicalPiProviderId(entry.provider) === canonicalPiProviderId(provider) &&
-      !entry.placeholder,
+      canonicalProviderId(entry.provider) === canonicalProviderId(provider) && !entry.placeholder,
   );
   if (entries.some((entry) => entry.id === trimmed)) return trimmed;
   const token = modelToken(trimmed);
@@ -314,13 +321,11 @@ export function connectionForModelChoice<C extends CredentialModelRef>(
     provider: string;
     modelId: string;
     credentialId?: string | null;
-    creditOfferingId?: string | null;
   },
 ): C | undefined {
-  if (choice.creditOfferingId) return undefined;
   if (choice.credentialId) return credentials.find((entry) => entry.id === choice.credentialId);
   const provider = credentials.filter(
-    (entry) => canonicalPiProviderId(entry.provider) === canonicalPiProviderId(choice.provider),
+    (entry) => canonicalProviderId(entry.provider) === canonicalProviderId(choice.provider),
   );
   const preferred = [...provider].sort(
     (left, right) => (left.preferenceRank ?? Infinity) - (right.preferenceRank ?? Infinity),
@@ -343,13 +348,13 @@ export function connectedModelChoices(
   const modelsByProvider = new Map<string, CatalogModelRef[]>();
   for (const entry of catalog) {
     if (entry.placeholder) continue;
-    const provider = canonicalPiProviderId(entry.provider);
+    const provider = canonicalProviderId(entry.provider);
     const models = modelsByProvider.get(provider) ?? [];
     models.push(entry);
     modelsByProvider.set(provider, models);
   }
   for (const credential of credentials) {
-    const providerModels = modelsByProvider.get(canonicalPiProviderId(credential.provider)) ?? [];
+    const providerModels = modelsByProvider.get(canonicalProviderId(credential.provider)) ?? [];
     const raw = credential.modelId?.trim() ?? "";
     const resolved = raw ? resolveSelectableModelId(providerModels, credential.provider, raw) : "";
     const resolvedInCatalog = providerModels.some(
@@ -381,7 +386,7 @@ export function connectedModelChoices(
     return true;
   };
   const connected = choices.filter(unique).map((choice) => {
-    const models = modelsByProvider.get(canonicalPiProviderId(choice.provider)) ?? [];
+    const models = modelsByProvider.get(canonicalProviderId(choice.provider)) ?? [];
     const exact = models.find((entry) => entry.id === choice.modelId);
     const entry = exact ?? models[0];
     if (!entry?.subscriptionName) return choice;
@@ -659,13 +664,22 @@ export function savedCompatibleModelIds(
   return [...credential.enabledModelIds];
 }
 
-/** One row per model the endpoint may run: saved ids, then local ticks, then probed ids. */
+/** A key can survive an edit only when it still targets the same endpoint. */
+export function sameCompatibleModelEndpoint(previous: string, next: string): boolean {
+  if (previous.trim() === next.trim()) return true;
+  try {
+    return savedCompatibleEndpointMatches(next, normalizeOpenAiCompatibleBaseUrl(previous));
+  } catch {
+    return false;
+  }
+}
+
+/** One row per model the endpoint may run: saved ids, then local ticks. */
 export function compatibleModelRows(
   savedIds: readonly string[],
   enabledIds: readonly string[],
-  probedIds: readonly string[],
 ): string[] {
-  return [...new Set([...savedIds, ...enabledIds, ...probedIds])];
+  return [...new Set([...savedIds, ...enabledIds])];
 }
 
 export function toggleEnabledModelId(

@@ -1,11 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { AgentRunRequest, AgentRuntime, AgentRuntimeEvent } from "@rakazo/adapter-kit";
 import { ModelAccountError, VoiceAccountError } from "@rakazo/adapter-kit";
-import {
-  isRetiredModelCredentialError,
-  NoVoiceConfigured,
-  UnavailableModelForAuthError,
-} from "@rakazo/adapters";
+import { NoVoiceConfigured, UnavailableModelForAuthError } from "@rakazo/adapters";
 import { parseModelJson } from "@rakazo/adapters/model-json";
 import type { Actor } from "@rakazo/contracts";
 import { ClientError, MISSING_MODEL_RUN_ERROR, truncatePlainText } from "@rakazo/core";
@@ -77,7 +73,6 @@ export function createMeetingMedia(
               const { text } = await transcribeVoice(deps, session.actor, {
                 audio,
                 mimeType: "audio/wav",
-                callId: session.sessionId,
                 signal: lease.signal,
               });
               const utterance = text.trim().slice(0, 2_000);
@@ -89,7 +84,6 @@ Participant: ${utterance}`.trimStart();
               const clip = await synthesizeVoice(deps, session.actor, {
                 botId: session.botId,
                 text: answer,
-                callId: session.sessionId,
                 signal: lease.signal,
               });
               return {
@@ -132,7 +126,6 @@ Bot: ${answer}`,
     } catch (error) {
       if (
         error instanceof UnavailableModelForAuthError ||
-        isRetiredModelCredentialError(error) ||
         (error instanceof Error && error.message === MISSING_MODEL_RUN_ERROR)
       ) {
         return null;
@@ -196,7 +189,7 @@ export function meetingVoiceReady(
     try {
       const [speaker, listener] = await Promise.all([
         resolveVoiceTarget(deps, actor, { botId, signal }),
-        loadDefaultVoiceCredential(deps, actor, undefined, signal, "transcribe"),
+        loadDefaultVoiceCredential(deps, actor, undefined, "transcribe"),
       ]);
       if (!listener || !(await voiceProviderFor(deps, listener.cred.provider)).transcribe) {
         return false;

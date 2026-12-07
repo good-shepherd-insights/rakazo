@@ -17,7 +17,7 @@ type WebProviderSelection = {
 };
 
 /**
- * Pi 0.84 exposes no provider-neutral native-search API, so the default is keyless HTTP and core
+ * The runtime exposes no provider-neutral native-search API, so the default is keyless HTTP and core
  * runs with no hosted search vendor.
  */
 export function resolveWebProviderKind(source: NodeJS.ProcessEnv = process.env): string {

@@ -16,7 +16,6 @@ import {
   deleteEmptyOrganization,
   deletePageShareSecrets,
   expireSpaceDeletionClaims,
-  keepOrganizationTrialUse,
   LeaseHeldError,
   leaveInvitedSpaces,
   listStalledOrganizationDeletions,
@@ -32,7 +31,6 @@ import {
   withTransactionRetry,
 } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
-import type { BillingService } from "../billing/billing.js";
 import { DELETABLE_COMPUTER_SELECT, deleteUnusedComputer } from "../computers/computer-deletion.js";
 import { cleanOrganizationConnections } from "../integrations/organization-connection-deletion.js";
 import type { RouterDeps } from "../router.js";
@@ -52,10 +50,7 @@ const DELETION_TIMEOUT_MS = 15 * 60_000;
  * organization deletion and the previous release judge a claim by its age.
  */
 export async function deleteAccountContent(
-  deps: SpaceDeletionDeps & {
-    events: ThreadEvents;
-    billing?: Pick<BillingService, "cancelForDeletedUser">;
-  },
+  deps: SpaceDeletionDeps & { events: ThreadEvents },
   userId: string,
 ): Promise<void> {
   const deadline = requestDeadline(DELETION_TIMEOUT_MS, "Account deletion timed out");
@@ -93,15 +88,6 @@ export async function deleteAccountContent(
     lease.signal.throwIfAborted();
     await disconnectClaimedSpaceCalendars(deps, spaceIds);
     lease.signal.throwIfAborted();
-    // Cancel under the claims, so a checkout opened while another organization's cancellation
-    // waits is refused by the deletion check instead of outliving the account.
-    await deps.billing?.cancelForDeletedUser(userId);
-    // Cut off during billing: billing has settled and nothing was torn down, so the claims go back
-    // now. The caller may already have its error and skipped the hand-back below.
-    if (lease.signal.aborted) {
-      await handBack(claim);
-      lease.signal.throwIfAborted();
-    }
     stage = "teardown";
     const leaving = { OR: [{ userId }, { spaceId: { in: spaceIds } }] };
     // Then leave other people's Spaces, so what this account made there passes to their owners
@@ -195,14 +181,11 @@ export async function deleteAccountContent(
   }
 }
 
-type OrganizationDeletionDeps = SpaceDeletionDeps &
-  Pick<RouterDeps, "connectors"> & {
-    billing?: Pick<BillingService, "cancelOrganizationSubscriptions">;
-  };
+type OrganizationDeletionDeps = SpaceDeletionDeps & Pick<RouterDeps, "connectors">;
 
 /**
- * Claiming hides the organization from the owner's list. Calendar cleanup and subscription
- * cancellation run before content teardown, and a failure there releases a fresh claim.
+ * Claiming hides the organization from the owner's list. Calendar cleanup runs before content
+ * teardown, and a failure there releases a fresh claim.
  * Any later failure leaves the Spaces claimed, and deleting again, or the sweep once the lease
  * lapses, finishes. One attempt at a time holds the organization's lease, and renewing it keeps
  * the Spaces' claim fresh too, since space and account deletion still judge a claim by its age.
@@ -222,7 +205,7 @@ export async function deleteOrganization(
   });
   const deadline = requestDeadline(DELETION_TIMEOUT_MS, "Organization deletion timed out", signal);
   let claim: Awaited<ReturnType<typeof claimOrganizationForDeletion>> | undefined;
-  let billingCancelled = false;
+  let tearingDown = false;
   let leaseSignal: AbortSignal | undefined;
   const keepClaim = async () => {
     if (!claim) return true;
@@ -242,7 +225,7 @@ export async function deleteOrganization(
   /** Lets the next attempt start at once: nothing of this one is left running. */
   const handBack = async (taken: NonNullable<typeof claim>) => {
     const { claimId, fresh } = taken;
-    if (fresh && !billingCancelled)
+    if (fresh && !tearingDown)
       await releaseOrganizationDeletionClaim(deps.prisma, { organizationId, claimId });
     else
       await setOrganizationDeletionLease(deps.prisma, { organizationId, claimId, at: new Date(0) });
@@ -264,11 +247,7 @@ export async function deleteOrganization(
     const stillLeased = () => lease.signal.throwIfAborted();
     await disconnectClaimedSpaceCalendars(deps, spaceIds);
     stillLeased();
-    await keepOrganizationTrialUse(deps.prisma, organizationId);
-    stillLeased();
-    await deps.billing?.cancelOrganizationSubscriptions(organizationId);
-    billingCancelled = true;
-    stillLeased();
+    tearingDown = true;
     await cleanOrganizationConnections(
       deps,
       { organizationId, userId, spaceId: spaceIds[0] ?? organizationId },

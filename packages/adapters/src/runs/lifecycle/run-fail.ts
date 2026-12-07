@@ -1,7 +1,6 @@
 import {
   ModelAccountError,
   ModelOutputError,
-  SandboxAllowanceUsedError,
   SandboxProviderAccountError,
   SandboxRateLimitError,
   TransientModelError,
@@ -119,9 +118,7 @@ export async function failRun(
       ...(computerError instanceof AggregateError ? computerError.errors : []),
     ].find(
       (cause) =>
-        cause instanceof SandboxRateLimitError ||
-        cause instanceof SandboxAllowanceUsedError ||
-        cause instanceof SandboxProviderAccountError,
+        cause instanceof SandboxRateLimitError || cause instanceof SandboxProviderAccountError,
     );
     if (!refusal && !computerNeedsRecovery(computerError))
       throw new RunComputerFailedError(computerError);
@@ -181,13 +178,11 @@ export async function failRun(
     error instanceof TransientModelError ||
     error instanceof ModelAccountError ||
     error instanceof ModelOutputError ||
-    error instanceof SandboxRateLimitError ||
-    error instanceof SandboxAllowanceUsedError
+    error instanceof SandboxRateLimitError
   ) {
-    // Provider outages that outlasted retries, provider accounts, plans and model
-    // choices the user fixes, unusable model output, the computer provider's own rate limit,
-    // a spent computer allowance and a computer awaiting Recover are not server faults; the
-    // run error tells the user.
+    // Provider outages that outlasted retries, provider accounts and model choices the user
+    // fixes, unusable model output, the computer provider's own rate limit and a computer
+    // awaiting Recover are not server faults; the run error tells the user.
     getLogger().warn("run.failed", {
       "run.outcome": "failed",
       "run.failure": error instanceof Error ? error.name : "UnknownFailure",
@@ -228,14 +223,12 @@ export async function failRun(
   // A refusal of the deployment's own key is the operator's problem, not the user's.
   const refusal =
     run.trigger === "routine" && model.ownCredential ? modelAccountRefusal(error) : undefined;
-  // A spent computer allowance or an unusable provider account refuses every run that needs the
-  // computer until someone fixes it.
+  // An unusable provider account refuses every run that needs the computer until someone
+  // fixes it.
   if (
     run.trigger === "routine" &&
     run.routineId &&
-    (refusal ||
-      error instanceof SandboxAllowanceUsedError ||
-      error instanceof SandboxProviderAccountError)
+    (refusal || error instanceof SandboxProviderAccountError)
   ) {
     await backOffRoutineAfterAccountError(
       deps,
@@ -248,17 +241,16 @@ export async function failRun(
   if (run.trigger === "routine" && !failed.continuationRunId && !retrying) {
     await deleteEndedRoutine(deps, run);
   }
-  // The user's own model connection failing, or a spent allowance, is theirs to fix; a retry
-  // still due gets its chance first.
+  // The user's own model connection failing is theirs to fix; a retry still due gets its
+  // chance first.
   if (
     run.trigger === "routine" &&
     run.routineId &&
     !retrying &&
-    ((model.ownCredential &&
-      (error instanceof TransientModelError ||
-        error instanceof ModelAccountError ||
-        error instanceof ModelOutputError)) ||
-      error instanceof SandboxAllowanceUsedError)
+    model.ownCredential &&
+    (error instanceof TransientModelError ||
+      error instanceof ModelAccountError ||
+      error instanceof ModelOutputError)
   ) {
     await pauseRoutineAfterRepeatedFailures(deps, {
       routineId: run.routineId,

@@ -189,7 +189,6 @@ const WEB_ENV = [
   "RAKAZO_CSP_SCRIPT_SRC",
   "RAKAZO_CSP_CONNECT_SRC",
   "RAKAZO_THEME",
-  "CRISP_WEBSITE_ID",
   "LOG_LEVEL",
   "LOG_FORMAT",
 ];
@@ -972,7 +971,7 @@ export class NativeStackController extends StackLifecycle {
       ...(configuredPath === undefined ? {} : { PATH: configuredPath }),
       DATA_DIR: this.dir("data"),
       WAKEUP_DRIVER: "graphile",
-      AGENT_RUNTIME: "pi",
+      AGENT_RUNTIME: "mastra",
       SANDBOX_PROVIDER: "local-vm",
       SANDBOX_HOST_URL: this.deps.hostComputer?.url ?? "",
       SANDBOX_HOST_TOKEN: this.deps.hostComputer?.token ?? "",

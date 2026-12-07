@@ -44,7 +44,7 @@ afterEach(() => {
 
 describe("createVoiceProvider", () => {
   it("exposes the hosted catalog behind one factory", () => {
-    process.env.AGENT_RUNTIME = "pi";
+    process.env.AGENT_RUNTIME = "mastra";
     vi.stubEnv("RAKAZO_OPENAI_COMPAT_ALLOW_PUBLIC", "0");
     expect(listVoiceCatalog({ allowPrivateEndpoint: true }).map((entry) => entry.id)).toEqual([
       "elevenlabs",
@@ -95,7 +95,7 @@ describe("createVoiceProvider", () => {
   });
 
   it("lists macOS first only where the server can run say", () => {
-    process.env.AGENT_RUNTIME = "pi";
+    process.env.AGENT_RUNTIME = "mastra";
     expect(listVoiceCatalog().some((entry) => entry.id === "macos")).toBe(false);
     expect(isVoiceProviderId("macos")).toBe(false);
     expect(() => createVoiceProvider("macos")).toThrow(/unknown voice provider/i);

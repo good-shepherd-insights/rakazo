@@ -29,7 +29,7 @@ type TemplateName = { prefix: string; suffix: string };
 type CaptureNames = { exact: Set<string>; templates: TemplateName[] };
 
 // A checkpoint belongs to this PR only when the PR adds or edits the line naming it, as in
-// captureScreenshot(page, testInfo, "billing-account-menu"). A template name matches by the
+// captureScreenshot(page, testInfo, "models-account-menu"). A template name matches by the
 // literal text before its first and after its last placeholder.
 function captureNamesFromPatch(patch: string): CaptureNames {
   const exact = new Set<string>();

@@ -13,7 +13,6 @@ const pickerOption = (option: MediaModelOption): RoleModelOption => ({
   providerName: option.connectionLabel,
   id: option.modelId,
   label: option.label,
-  billing: "api_key",
   credentialId: option.credentialId,
 });
 

@@ -30,19 +30,6 @@ export function decisionModelCatalog(): ModelCatalogEntry[] {
   );
 }
 
-/** Only a single explicitly designated, configured default can supply included checks. */
-export function includedDecisionModel(env: NodeJS.ProcessEnv = process.env) {
-  const defaults = models.filter((model) => model.includedByDefault && model.deploymentApiKey(env));
-  return defaults.length === 1 ? defaults[0] : undefined;
-}
-
-export function decisionInputCost(
-  pricing: Pick<DecisionModelDescriptor, "inputUsdPerMillion">,
-  tokens: number,
-) {
-  return (tokens * pricing.inputUsdPerMillion) / 1_000_000;
-}
-
 /** Each scale's confidence for a chosen answer of probability p; a new scale must add its own. */
 const confidenceAt: Record<DecisionCalibration["confidenceScale"], (p: number) => number> = {
   linear: (p) => 2 * p - 1,

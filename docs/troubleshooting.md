@@ -119,8 +119,6 @@ docker compose --env-file .env -f docker-compose.images.yml logs --since 24h wor
 
 - Raise the key's limit with the provider, or connect a key on a higher tier.
 - Spread scheduled routines over different times so they do not all start together.
-- For a local or OpenAI-compatible server with a fixed token quota, set
-  `RAKAZO_LOCAL_TOKENS_PER_MINUTE` so Rakazo paces calls under it. See [models](./self-host-models.md).
 
 ## What to send when asking for help
 

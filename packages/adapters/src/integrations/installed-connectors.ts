@@ -24,7 +24,6 @@ import {
   RemoteMcpSessionCache,
   readRemoteMcpResource,
 } from "../mcp/remote-mcp.js";
-import { localSchemaReference } from "../models/endpoints/openai-tool-parameters.js";
 import {
   CATALOG_EXECUTE,
   catalogEntries,
@@ -1204,4 +1203,23 @@ function joinApiUrl(baseUrl: string, path: string): URL {
   base.search = "";
   base.hash = "";
   return base;
+}
+
+/** Resolve only same-document JSON pointers; never fetch external schemas. */
+function localSchemaReference(root: Record<string, unknown>, ref: string): unknown {
+  if (ref === "#") return root;
+  if (!ref.startsWith("#/")) return undefined;
+  let pointer: string;
+  try {
+    pointer = decodeURIComponent(ref.slice(2));
+  } catch {
+    return undefined;
+  }
+  let value: unknown = root;
+  for (const token of pointer.split("/")) {
+    const key = token.replace(/~1/g, "/").replace(/~0/g, "~");
+    if (!value || typeof value !== "object" || !Object.hasOwn(value, key)) return undefined;
+    value = (value as Record<string, unknown>)[key];
+  }
+  return value;
 }

@@ -44,7 +44,7 @@ export function ConnectionControls({
   setZeroDataRetention,
   submitOAuthCode,
   subscriptionSignIn,
-  updateApiKey,
+  setApiKey,
   zeroDataRetention,
 }: Pick<
   ModelSettingsState,
@@ -85,10 +85,12 @@ export function ConnectionControls({
   | "setZeroDataRetention"
   | "submitOAuthCode"
   | "subscriptionSignIn"
-  | "updateApiKey"
+  | "setApiKey"
   | "zeroDataRetention"
 >) {
   const { t } = useLingui();
+  // A provider's listed models; a typed id is entered in the field "Other model…" opens.
+  const listedModels = modelsForProvider.filter((entry) => !entry.placeholder);
   // Signed in with a subscription, a key is an alternative, so it stays folded until asked for.
   const [keyShownFor, setKeyShownFor] = useState<string | null>(null);
   const keyFolded =
@@ -194,7 +196,7 @@ export function ConnectionControls({
               <Input
                 id="model-api-key"
                 value={apiKey}
-                onChange={(event) => updateApiKey(event.target.value)}
+                onChange={(event) => setApiKey(event.target.value)}
                 placeholder={credential?.hasKey ? t`Paste a replacement key` : "sk-…"}
                 type="password"
                 autoComplete="new-password"
@@ -209,23 +211,42 @@ export function ConnectionControls({
               htmlFor="connection-model"
             >
               <Trans>Model</Trans>
-              <OptionSelect
-                id="connection-model"
-                aria-label={t`Model`}
-                options={modelsForProvider.map((entry) => ({
-                  value: entry.id,
-                  label: entry.label,
-                }))}
-                value={modelId}
-                onValueChange={(value) => {
-                  selectionRevisionRef.current += 1;
-                  setModelId(value);
-                  setThinkingLevel(null);
-                }}
-                disabled={busy}
-                size="lg"
-                className="mt-2 text-foreground"
-              />
+              {listedModels.some((entry) => entry.id === modelId) ? (
+                <OptionSelect
+                  id="connection-model"
+                  aria-label={t`Model`}
+                  options={[
+                    ...listedModels.map((entry) => ({ value: entry.id, label: entry.label })),
+                    { value: "", label: t`Other model…` },
+                  ]}
+                  value={modelId}
+                  onValueChange={(value) => {
+                    selectionRevisionRef.current += 1;
+                    setModelId(value);
+                    setThinkingLevel(null);
+                  }}
+                  disabled={busy}
+                  size="lg"
+                  className="mt-2 text-foreground"
+                />
+              ) : (
+                <Input
+                  id="connection-model"
+                  aria-label={t`Model id`}
+                  value={modelId}
+                  onChange={(event) => {
+                    selectionRevisionRef.current += 1;
+                    setModelId(event.target.value.trim());
+                    setThinkingLevel(null);
+                  }}
+                  placeholder="exact-model-id"
+                  autoComplete="off"
+                  spellCheck={false}
+                  disabled={busy}
+                  size="lg"
+                  className="mt-2 text-foreground"
+                />
+              )}
             </label>
           ) : null}
           {selected?.dataRetentionControl ? (
@@ -277,8 +298,8 @@ export function CompatibleKeyInput({
   apiKey,
   credential,
   compatibleKeyRequired,
-  updateApiKey,
-}: Pick<ModelSettingsState, "apiKey" | "credential" | "compatibleKeyRequired" | "updateApiKey">) {
+  setApiKey,
+}: Pick<ModelSettingsState, "apiKey" | "credential" | "compatibleKeyRequired" | "setApiKey">) {
   const { t } = useLingui();
   return (
     <div className="mt-5">
@@ -289,7 +310,7 @@ export function CompatibleKeyInput({
         <Input
           aria-label={t`API key`}
           value={apiKey}
-          onChange={(event) => updateApiKey(event.target.value)}
+          onChange={(event) => setApiKey(event.target.value)}
           required={compatibleKeyRequired}
           placeholder={
             credential?.hasKey

@@ -1,4 +1,4 @@
-import type { VoiceProvider, VoiceUsage } from "@rakazo/adapter-kit";
+import type { VoiceProvider } from "@rakazo/adapter-kit";
 import type { VoiceCatalogEntry } from "@rakazo/contracts";
 
 export interface VoiceProviderOptions {
@@ -32,7 +32,5 @@ export interface VoiceProviderDefinition {
   synthesisModel?: string;
   /** A fixed recognition model when the deployment supports one model. */
   transcriptionModel?: string;
-  /** The unit this transcription model reliably reports and a deployment policy can price. */
-  transcriptionUsageUnit?(model: string): VoiceUsage["unit"] | undefined;
   create(options: VoiceProviderOptions): VoiceProvider;
 }

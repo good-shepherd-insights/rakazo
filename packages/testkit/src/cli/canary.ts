@@ -32,7 +32,7 @@ async function main() {
       ...disposableDatabaseEnv(postgres?.getConnectionUri() ?? ""),
       VERIFY_PROVIDERS: "1",
       WAKEUP_DRIVER: "memory",
-      AGENT_RUNTIME: "pi",
+      AGENT_RUNTIME: "mastra",
       SANDBOX_PROVIDER: "fake",
       CLOUD_AGENT_PROVIDER: "emulator",
       COMPOSIO_API_KEY: "",

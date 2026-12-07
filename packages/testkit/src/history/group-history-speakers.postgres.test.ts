@@ -89,7 +89,7 @@ describe.skipIf(!databaseAvailable)("group history keeps roles and speakers", ()
         webOrigin: fixtureOrigin,
         dataDir,
         sandboxProvider: "fake",
-        agentRuntime: "pi",
+        agentRuntime: "mastra",
         wakeupDriver: "memory",
         signupsEnabled: "true",
         composio: new ComposioConnector({ client: new FakeComposioClient() }),

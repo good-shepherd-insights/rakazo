@@ -79,7 +79,7 @@ export function useModelSettings(onClose: () => void, scope: SettingsScope) {
   const credential = credentialId
     ? credentials.find((entry) => entry.id === credentialId)
     : undefined;
-  const form = useModelConnectionForm({ rpc, catalog, credential });
+  const form = useModelConnectionForm({ catalog, credential });
   const {
     accountId,
     apiKey,
@@ -97,12 +97,9 @@ export function useModelSettings(onClose: () => void, scope: SettingsScope) {
     needsRouting,
     isOpenAiCompatible,
     modelId,
-    modelProbe,
     modelsForProvider,
     openConnection,
-    probeModels,
     provider,
-    resetOpenAiCompatibleProbe,
     selected,
     setApiKey,
     setError,
@@ -212,7 +209,6 @@ export function useModelSettings(onClose: () => void, scope: SettingsScope) {
       current: savedModelId ?? modelId,
     });
     if (selectionRevision === selectionRevisionRef.current) {
-      resetOpenAiCompatibleProbe();
       setProvider(nextProvider);
       setModelId(nextModel);
       setHeaderRows(null);
@@ -240,7 +236,6 @@ export function useModelSettings(onClose: () => void, scope: SettingsScope) {
       .finally(() => setLoading(false));
     return () => {
       refreshRevisionRef.current += 1;
-      modelProbe.invalidate();
     };
   }, []);
 
@@ -315,7 +310,6 @@ export function useModelSettings(onClose: () => void, scope: SettingsScope) {
   const compatibleRows = compatibleModelRows(
     savedCompatibleModelIds(credential, baseUrl),
     enabledModelIds,
-    probeModels,
   );
   // Saved-connection settings edited without a new key (gateway ids, data retention).
   const settingsDirty =

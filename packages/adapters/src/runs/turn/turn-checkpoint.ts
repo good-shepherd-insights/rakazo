@@ -1,9 +1,10 @@
-import type { AgentMessage } from "@earendil-works/pi-agent-core";
-import type { Message, ToolCall } from "@earendil-works/pi-ai";
 import type { AgentRunModel } from "@rakazo/adapter-kit";
-import { TRANSCRIPT_RESULT_OMITTED } from "../../meetings/meeting-chat.prompt.js";
-import { READ_MEETING_TRANSCRIPT } from "../../meetings/meeting-chat.tool-definition.js";
-import { withoutThinkingFrom } from "../../runtime/thinking-signatures.js";
+
+/** A stored checkpoint this release cannot read. */
+export const UNSUPPORTED_TURN_CHECKPOINT = "Unsupported turn checkpoint";
+
+/** Calls a resumed turn answers with the person's reply instead of running them again. */
+export const ANSWERED_ON_RESUME = new Set(["ask_user", "request_takeover"]);
 
 export interface ComputerModeSelection {
   provider: string;
@@ -20,7 +21,7 @@ export interface ComputerModeCheckpoint {
   computer: ComputerModeSelection;
 }
 
-/** Internal, versioned transcript; never a client event payload. */
+/** Internal, versioned saved turn; never a client event payload. */
 export interface TurnCheckpoint {
   version: 1;
   /** Credential-free role state; absent on legacy checkpoints. */
@@ -29,10 +30,7 @@ export interface TurnCheckpoint {
   model: string;
   systemPrompt: string;
   pendingToolCallId: string;
-  messages: Message[];
   historyMessageIds?: string[];
-  /** Connector tool IDs shown by find_tool and the connector that owns each one. */
-  foundConnectorTools?: [id: string, connectorId: string][];
   /** The instructions the saved system prompt was built from; own writes resume guarding on it. */
   ownInstructionsBaseline?: string;
   /** The origins each call's results came from (see RunState.resultOrigins). */
@@ -45,84 +43,39 @@ export interface TurnCheckpoint {
   toolCallCount?: number;
   /** The reply so far, saved only when the turn was handed back between steps. */
   reply?: unknown;
-  /** Only explicit sequential checkpoints guarantee an unstarted tail. */
-  executionMode?: "parallel" | "sequential";
 }
 
-export function serializeTurnCheckpoint(checkpoint: TurnCheckpoint): string {
-  return JSON.stringify({
-    ...checkpoint,
-    messages: checkpoint.messages.map(withoutSavedMeetingResult),
-  });
-}
-
-/** Keep the wire result paired with its call while leaving the transcript in its authorized store. */
-export function withoutSavedMeetingResult<T extends AgentMessage>(message: T): T {
-  if (message.role !== "toolResult" || message.toolName !== READ_MEETING_TRANSCRIPT) return message;
-  return {
-    ...message,
-    content: [{ type: "text", text: TRANSCRIPT_RESULT_OMITTED }],
-    details: undefined,
-  };
-}
-
-export function restoreTurnCheckpoint(
-  blob: string,
-  model: Pick<AgentRunModel, "provider" | "id">,
-): TurnCheckpoint {
+/** The saved turn; throws UNSUPPORTED_TURN_CHECKPOINT when this release cannot read it. */
+export function restoreTurnCheckpoint(blob: string): TurnCheckpoint {
   const checkpoint = JSON.parse(blob) as TurnCheckpoint;
   if (
     checkpoint.version !== 1 ||
     typeof checkpoint.systemPrompt !== "string" ||
     typeof checkpoint.provider !== "string" ||
     typeof checkpoint.model !== "string" ||
-    typeof checkpoint.pendingToolCallId !== "string" ||
-    !Array.isArray(checkpoint.messages) ||
-    (checkpoint.foundConnectorTools !== undefined &&
-      (!Array.isArray(checkpoint.foundConnectorTools) ||
-        !checkpoint.foundConnectorTools.every(
-          (entry) =>
-            Array.isArray(entry) &&
-            entry.length === 2 &&
-            typeof entry[0] === "string" &&
-            typeof entry[1] === "string",
-        )))
+    typeof checkpoint.pendingToolCallId !== "string"
   ) {
-    throw new Error("Unsupported turn checkpoint");
+    throw new Error(UNSUPPORTED_TURN_CHECKPOINT);
   }
-  const messages = checkpoint.messages.map(withoutSavedMeetingResult);
-  while (messages.at(-1)?.role === "assistant") {
-    const tail = messages.at(-1)!;
-    if (tail.role !== "assistant" || (tail.stopReason !== "aborted" && tail.stopReason !== "error"))
-      break;
-    messages.pop();
-  }
+  return checkpoint;
+}
+
+/** The turn as it stands when a tool call paused it; a resumed turn starts from it. */
+export function buildTurnCheckpoint(input: {
+  pendingToolCallId: string;
+  toolCallCount: number;
+  provider: string;
+  modelId: string;
+  systemPrompt: string;
+  representedHistoryIds: ReadonlySet<string>;
+}): TurnCheckpoint {
   return {
-    ...checkpoint,
-    messages:
-      checkpoint.provider === model.provider && checkpoint.model === model.id
-        ? messages
-        : withoutThinkingFrom(messages, 0),
+    version: 1 as const,
+    provider: input.provider,
+    model: input.modelId,
+    systemPrompt: input.systemPrompt,
+    pendingToolCallId: input.pendingToolCallId,
+    ...(input.toolCallCount > 0 && { toolCallCount: input.toolCallCount }),
+    historyMessageIds: [...input.representedHistoryIds],
   };
-}
-
-/** The calls a saved turn runs when it resumes: the pending one, or every unresolved one in turn. */
-export function resumingTurnCheckpointCalls(checkpoint: TurnCheckpoint): ToolCall[] {
-  const unresolved = unresolvedTurnCheckpointCalls(checkpoint.messages);
-  return checkpoint.executionMode === "sequential"
-    ? unresolved
-    : unresolved.filter((call) => call.id === checkpoint.pendingToolCallId);
-}
-
-/** Match results in transcript order: wire IDs may repeat in later responses. */
-export function unresolvedTurnCheckpointCalls(messages: Message[]): ToolCall[] {
-  const pending = new Map<string, ToolCall>();
-  for (const message of messages) {
-    if (message.role === "assistant") {
-      for (const call of message.content) if (call.type === "toolCall") pending.set(call.id, call);
-    } else if (message.role === "toolResult") {
-      pending.delete(message.toolCallId);
-    }
-  }
-  return [...pending.values()];
 }

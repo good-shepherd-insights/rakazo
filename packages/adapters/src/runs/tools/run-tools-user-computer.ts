@@ -3,7 +3,7 @@ import type { AgentToolExecutionResult, ProcessEvent } from "@rakazo/adapter-kit
 import type { ApprovalMode } from "@rakazo/core";
 import { redactSecrets } from "@rakazo/core";
 import { sandboxCommandTimeoutMs } from "@rakazo/core/node/sandbox-command";
-import { bestEffort, getLogger } from "@rakazo/logging";
+import { getLogger } from "@rakazo/logging";
 import { z } from "zod";
 import type { HostComputerEnvironment } from "../../computers/host/host-computer-protocol.js";
 import { nativeShellCommandArgv } from "../../computers/host/native-shell.js";
@@ -16,7 +16,7 @@ import {
   USER_COMPUTER_TOOLS,
   userComputerAppName,
 } from "../../computers/host/user-computer-tools.js";
-import type { UserDevice, UserDeviceGateway } from "../../computers/host/user-device-protocol.js";
+import type { UserDevice } from "../../computers/host/user-device-protocol.js";
 import {
   isRunningShellCommand,
   observeShellCommand,
@@ -28,7 +28,6 @@ import type {
   HostScreenObservation,
 } from "../../computers/screens/host-screen.js";
 import { HOST_SCREEN_MAX_ACTIONS, hostScreenAction } from "../../computers/screens/host-screen.js";
-import { USE_TOOL } from "../../tools/builtin.tool-definition.js";
 import type { RunContext } from "../assembly/run-context.js";
 import { isRunTaintedBeyondOwnComputer } from "../assembly/run-context.js";
 import type { ToolCall } from "./run-tool-gate.js";
@@ -212,48 +211,6 @@ function requestedComputer(args: Record<string, unknown>): { computerId?: string
   if (typeof args.computerId !== "string" || !args.computerId.trim() || args.computerId.length > 64)
     return { error: "computerId must be a non-empty computer id from user_computer_list." };
   return { computerId: args.computerId };
-}
-
-/**
- * A paused turn's calls whose paired computer is offline now, so restoring it waits as it would
- * for a tool not offered. An id that is not paired, or a failed lookup, is left to the call.
- */
-export async function offlineUserComputerCalls(
-  devices: UserDeviceGateway,
-  owner: string,
-  calls: readonly { id: string; name: string; arguments: Record<string, unknown> }[],
-): Promise<Set<string>> {
-  const offline = new Set<string>();
-  // Screen tools are deferred, so the model reaches them through use_tool.
-  const unwrapped = calls.map((call) =>
-    call.name === USE_TOOL &&
-    call.arguments.arguments &&
-    typeof call.arguments.arguments === "object"
-      ? {
-          id: call.id,
-          name: String(call.arguments.name),
-          arguments: call.arguments.arguments as Record<string, unknown>,
-        }
-      : call,
-  );
-  if (!unwrapped.some((call) => USER_COMPUTER_TOOLS.has(call.name))) return offline;
-  const computers = await bestEffort("list the paused call's computers", devices.list(owner));
-  if (!computers?.length) return offline;
-  for (const call of unwrapped) {
-    if (!USER_COMPUTER_TOOLS.has(call.name)) continue;
-    const target = requestedComputer(call.arguments);
-    if (target.error) continue;
-    if (target.computerId) {
-      const named = computers.filter((computer) => computer.deviceId === target.computerId);
-      if (named.length && !named.some((computer) => computer.connected)) offline.add(call.id);
-      continue;
-    }
-    // Without an id it waits while a paired computer could run it but none of those is connected.
-    // Otherwise it resumes, and a refusal tells the bot which computerId to pass.
-    const able = computers.filter((computer) => !userComputerMismatch(call.name, computer));
-    if (able.length && !able.some((computer) => computer.connected)) offline.add(call.id);
-  }
-  return offline;
 }
 
 export async function userComputerList(ctx: RunContext, call: ToolCall) {

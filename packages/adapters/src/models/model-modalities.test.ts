@@ -1,35 +1,50 @@
-import { builtinModels } from "@earendil-works/pi-ai/providers/all";
 import { OPENAI_COMPATIBLE_PROVIDER_ID } from "@rakazo/contracts";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { LOCAL_VISION_MODELS_ENV, localProvider } from "../runtime/pi/models/pi-local-provider.js";
-import {
-  OPENAI_COMPATIBLE_CATALOG_MODEL_ID,
-  OPENAI_COMPATIBLE_VISION_MODELS_ENV,
-  openAiCompatibleCatalogProvider,
-  registerOpenAiCompatibleRuntime,
-} from "../runtime/pi/models/pi-openai-compatible-provider.js";
-import { declaredVisionModelIds } from "./model-modalities.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { COMPATIBLE_PLACEHOLDER_ID, listModelCatalog } from "./catalog/catalog-listing.js";
+import { LOCAL_VISION_MODELS_ENV, localModelCard } from "./local-provider.js";
+import { declaredVisionModelIds, OPENAI_COMPATIBLE_VISION_MODELS_ENV } from "./model-modalities.js";
+import { compatibleModelCard } from "./model-resolver.js";
 import type * as ModelVision from "./model-vision.js";
+import { filterImageReturningComputerTools, modelAcceptsImageInput } from "./model-vision.js";
 
 const DECLARED = "custom, gpt4o-vision ,another-vision,gpt4o-vision";
 
-/** The vision gate memoizes its catalog on first use, so each env gets its own module instance. */
-async function visionGate(declared: string | undefined): Promise<typeof ModelVision> {
-  vi.stubEnv(OPENAI_COMPATIBLE_VISION_MODELS_ENV, declared);
-  const specifier = `./model-vision.js?${declared ? "declared" : "none"}`;
-  const gate: typeof ModelVision = await import(/* @vite-ignore */ specifier);
-  gate.modelAcceptsImageInput(OPENAI_COMPATIBLE_PROVIDER_ID, "warm-catalog");
-  vi.unstubAllEnvs();
-  return gate;
+/** The connected compatible model the runtime builds for a server at this address. */
+function compatibleCard(modelId: string, acceptsImages?: boolean) {
+  return compatibleModelCard(
+    {
+      provider: OPENAI_COMPATIBLE_PROVIDER_ID,
+      id: modelId,
+      baseUrl: "http://127.0.0.1:4000/v1",
+      ...(acceptsImages === undefined ? {} : { acceptsImages }),
+    },
+    modelId,
+  );
 }
 
-let undeclared: typeof ModelVision;
-let declared: typeof ModelVision;
+/** The compatible provider's catalog entries as the picker lists them. */
+function compatibleListing() {
+  return listModelCatalog().filter((entry) => entry.provider === OPENAI_COMPATIBLE_PROVIDER_ID);
+}
 
-beforeAll(async () => {
-  undeclared = await visionGate(undefined);
-  declared = await visionGate(DECLARED);
-});
+type Gate = Pick<
+  typeof ModelVision,
+  "modelAcceptsImageInput" | "filterImageReturningComputerTools"
+>;
+
+/** The vision gate as the host's declared vision ids leave it; it reads them on every check. */
+function visionGate(declared: string | undefined): Gate {
+  return {
+    modelAcceptsImageInput: (...args) => {
+      vi.stubEnv(OPENAI_COMPATIBLE_VISION_MODELS_ENV, declared);
+      return modelAcceptsImageInput(...args);
+    },
+    filterImageReturningComputerTools,
+  };
+}
+
+const undeclared = visionGate(undefined);
+const declared = visionGate(DECLARED);
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -65,17 +80,12 @@ describe("operator-declared vision modalities", () => {
       declared.modelAcceptsImageInput(OPENAI_COMPATIBLE_PROVIDER_ID, "gpt4o-vision", false),
     ).toBe(false);
     vi.stubEnv(OPENAI_COMPATIBLE_VISION_MODELS_ENV, "gpt4o-vision");
-    const models = registerOpenAiCompatibleRuntime(builtinModels(), {
-      modelId: "gpt4o-vision",
-      baseUrl: "http://127.0.0.1:4000/v1",
-      acceptsImages: false,
-    });
-    expect(models.getModel(OPENAI_COMPATIBLE_PROVIDER_ID, "gpt4o-vision")?.input).toEqual(["text"]);
+    expect(compatibleCard("gpt4o-vision", false).input).toEqual(["text"]);
   });
 
   it("keeps screenshot-returning computer tools only for a declared model", () => {
     const tools = [{ name: "computer_observe" }, { name: "computer_act" }, { name: "bash" }];
-    const names = (gate: typeof ModelVision) =>
+    const names = (gate: Gate) =>
       gate
         .filterImageReturningComputerTools(
           tools,
@@ -88,21 +98,14 @@ describe("operator-declared vision modalities", () => {
 
   it("declares image input on the runtime-registered model", () => {
     vi.stubEnv(OPENAI_COMPATIBLE_VISION_MODELS_ENV, "gpt4o-vision");
-    const models = registerOpenAiCompatibleRuntime(builtinModels(), {
-      modelId: "gpt4o-vision",
-      baseUrl: "http://127.0.0.1:4000/v1",
-    });
-    expect(models.getModel(OPENAI_COMPATIBLE_PROVIDER_ID, "gpt4o-vision")?.input).toContain(
-      "image",
-    );
+    expect(compatibleCard("gpt4o-vision").input).toContain("image");
   });
 
   it("applies the same declaration to the local provider", () => {
     vi.stubEnv("RAKAZO_LOCAL_MODELS", "qwen3-vl,qwen3-text");
     vi.stubEnv(LOCAL_VISION_MODELS_ENV, "qwen3-vl");
-    const models = localProvider()?.getModels() ?? [];
-    expect(models.find((m) => m.id === "qwen3-vl")?.input).toContain("image");
-    expect(models.find((m) => m.id === "qwen3-text")?.input).not.toContain("image");
+    expect(localModelCard("qwen3-vl").input).toContain("image");
+    expect(localModelCard("qwen3-text").input).not.toContain("image");
   });
 
   it("dedupes a repeated id in the comma-separated vision env", () => {
@@ -112,8 +115,7 @@ describe("operator-declared vision modalities", () => {
       "gpt4o-vision",
       "another-vision",
     ]);
-    const catalogIds = openAiCompatibleCatalogProvider()
-      .getModels()
+    const catalogIds = compatibleListing()
       .map((m) => m.id)
       .filter((id) => id === "gpt4o-vision");
     expect(catalogIds).toEqual(["gpt4o-vision"]);
@@ -121,30 +123,18 @@ describe("operator-declared vision modalities", () => {
 
   it("keeps the custom placeholder text-only when nothing is declared", () => {
     vi.stubEnv(OPENAI_COMPATIBLE_VISION_MODELS_ENV, undefined);
-    const custom = openAiCompatibleCatalogProvider()
-      .getModels()
-      .find((m) => m.id === OPENAI_COMPATIBLE_CATALOG_MODEL_ID);
-    expect(custom?.input).not.toContain("image");
+    expect(compatibleListing().some((m) => m.id === COMPATIBLE_PLACEHOLDER_ID)).toBe(true);
     expect(
-      undeclared.modelAcceptsImageInput(
-        OPENAI_COMPATIBLE_PROVIDER_ID,
-        OPENAI_COMPATIBLE_CATALOG_MODEL_ID,
-      ),
+      undeclared.modelAcceptsImageInput(OPENAI_COMPATIBLE_PROVIDER_ID, COMPATIBLE_PLACEHOLDER_ID),
     ).toBe(false);
   });
 
   it("upgrades the custom placeholder when it is declared vision-capable", () => {
     vi.stubEnv(OPENAI_COMPATIBLE_VISION_MODELS_ENV, DECLARED);
-    const customEntries = openAiCompatibleCatalogProvider()
-      .getModels()
-      .filter((m) => m.id === OPENAI_COMPATIBLE_CATALOG_MODEL_ID);
+    const customEntries = compatibleListing().filter((m) => m.id === COMPATIBLE_PLACEHOLDER_ID);
     expect(customEntries).toHaveLength(1);
-    expect(customEntries[0]?.input).toContain("image");
     expect(
-      declared.modelAcceptsImageInput(
-        OPENAI_COMPATIBLE_PROVIDER_ID,
-        OPENAI_COMPATIBLE_CATALOG_MODEL_ID,
-      ),
+      declared.modelAcceptsImageInput(OPENAI_COMPATIBLE_PROVIDER_ID, COMPATIBLE_PLACEHOLDER_ID),
     ).toBe(true);
   });
 });

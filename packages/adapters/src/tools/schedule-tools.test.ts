@@ -5,6 +5,7 @@ import {
   ROUTINE_CHAT_TRIGGER_NOTE,
   ROUTINE_WEBHOOK_SETUP_NOTE,
 } from "../routines/routine-triggers.prompt.js";
+import { SCHEDULE_TOOL_NAMES } from "./builtin-work.tool-definition.js";
 import {
   cancelScheduleFromTool,
   changeUserTimezone,
@@ -16,7 +17,6 @@ import {
   listSchedulesFromTool,
   MAX_ACTIVE_ROUTINES_PER_BOT,
   resolveScheduleTiming,
-  SCHEDULE_TOOL_NAMES,
   scheduleCreateError,
   scheduleCreateFields,
   updateScheduleFromTool,

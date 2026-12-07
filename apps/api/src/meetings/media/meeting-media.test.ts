@@ -32,7 +32,6 @@ vi.mock("../../voice/deployment-consent.js", () => ({ hasDeploymentVoiceConsent:
 vi.mock("@rakazo/adapters", () => ({
   NoVoiceConfigured: class extends Error {},
   UnavailableModelForAuthError: class extends Error {},
-  isRetiredModelCredentialError: () => false,
 }));
 vi.mock("@rakazo/db", () => ({
   LeaseHeldError: class extends Error {},
@@ -53,9 +52,10 @@ const actor = {
   isDeploymentOwner: false,
 };
 
-const voiceDeps = {
+const voiceDeps: VoiceDeps = {
   prisma: {} as PrismaClient,
   secrets: {} as VoiceDeps["secrets"],
+  env: { agentRuntime: "mastra" },
 };
 
 function fixture(modelText: string) {
@@ -139,7 +139,7 @@ describe("live meeting voice", () => {
     expect(transcribeVoice).toHaveBeenCalledWith(
       expect.anything(),
       actor,
-      expect.objectContaining({ mimeType: "audio/wav", callId: "joined-session" }),
+      expect.objectContaining({ mimeType: "audio/wav" }),
     );
     const [request, context] = run.mock.calls[0]!;
     expect(context).toMatchObject(actorForRun());
@@ -257,7 +257,7 @@ describe("meeting microphone readiness", () => {
     deployment: false,
   };
   const deploymentVoice = {} as DeploymentVoice;
-  const deployed = { ...voiceDeps, env: { deploymentVoice } };
+  const deployed = { ...voiceDeps, env: { ...voiceDeps.env, deploymentVoice } };
 
   beforeEach(() => {
     vi.resetAllMocks();

@@ -85,7 +85,7 @@ describe("eval web", () => {
       { url: "https://rakazo.com/docs/account.md" },
       {} as AdapterContext,
     );
-    expect(page.text).toContain("Settings → Billing");
+    expect(page.text).toContain("Settings → General");
     const home = await web.fetch({ url: "https://rakazo.com/docs.md" }, {} as AdapterContext);
     expect(home.text).not.toBe(web.fetchResult.text);
     const other = await web.fetch({ url: "https://example.test/x" }, {} as AdapterContext);

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import type { ContentBlock } from "@agentclientprotocol/sdk";
 import type { AgentInputImage, AgentRunRequest } from "@rakazo/adapter-kit";
 import type { AgentSession } from "./acp-sessions.js";
 import {
@@ -10,8 +11,6 @@ import {
   OWN_SPEAKER,
   PERSON_SPEAKER,
 } from "./acp-turn.prompt.js";
-
-type Block = Record<string, unknown>;
 
 /** How much of the chat a new session is given, newest first, in characters. */
 const SEED_CHARS = 32_000;
@@ -59,7 +58,7 @@ export function turnText(
   fresh: boolean,
   includeOwn: boolean,
   withImages: boolean,
-): { blocks: Block[]; leftOut: number } {
+): { blocks: ContentBlock[]; leftOut: number } {
   const lines: Array<{ line: string; images: readonly AgentInputImage[]; id?: string }> = [];
   const late: Array<{ line: string; images: readonly AgentInputImage[] }> = [];
   for (const item of request.history) {
@@ -136,11 +135,11 @@ export function turnText(
     ? historyLine(request.promptSpeaker, request.prompt)
     : request.prompt;
   // Each image right after the message it came with, so the model can tell them apart.
-  const blocks: Block[] = [];
+  const blocks: ContentBlock[] = [];
   let leftOut = 0;
   const text = (value: string) => {
     const last = blocks.at(-1);
-    if (last?.type === "text") last.text = `${String(last.text)}\n\n${value}`;
+    if (last?.type === "text") last.text = `${last.text}\n\n${value}`;
     else blocks.push({ type: "text", text: value });
   };
   const sources: string[] = [];

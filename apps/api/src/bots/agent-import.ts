@@ -109,7 +109,6 @@ export type AgentImportServices<PreparedKey = unknown> = {
     actor: Actor,
     prepared: PreparedKey,
   ) => Promise<{ id: string; secretId: string; provider: string } | null>;
-  afterModelKey: (provider: string) => void;
   prepareMcpServer: (actor: Actor, input: McpServerConfigInput) => Promise<Stored>;
   insertMcpServer: (
     tx: Prisma.TransactionClient,
@@ -591,7 +590,6 @@ export async function writeImportedBot<PreparedKey>(
   }
 
   const record: ImportRecord = { mcpServers: [] };
-  const credentials: { provider: string }[] = [];
   const routineRows: Routine[] = [];
   const setup: AgentImportSetupItem[] = [];
   const added: { threadId: string; seq: number }[] = [];
@@ -613,14 +611,11 @@ export async function writeImportedBot<PreparedKey>(
   };
   const write = async (tx: Prisma.TransactionClient, botId: string) => {
     // A serialization conflict runs this again: start each attempt clean.
-    for (const list of [record.mcpServers, credentials, routineRows, setup, added]) {
+    for (const list of [record.mcpServers, routineRows, setup, added]) {
       list.length = 0;
     }
     await input.beforeWrite?.(tx);
-    for (const prepared of preparedKeys) {
-      const credential = await services.writeModelKey(tx, actor, prepared);
-      if (credential) credentials.push(credential);
-    }
+    for (const prepared of preparedKeys) await services.writeModelKey(tx, actor, prepared);
     // The preview may be stale: names are resolved again under the creation lock.
     const taken = await takenNames(tx, actor);
     const resolved = resolveAgentImportNames(plan, taken);
@@ -827,13 +822,6 @@ export async function writeImportedBot<PreparedKey>(
   };
   // Nothing may fail the import after its commit: failures are logged and left to the
   // existing recovery. MCP servers are not probed before the user approves them.
-  for (const credential of credentials) {
-    try {
-      services.afterModelKey(credential.provider);
-    } catch (error) {
-      settle("imported key catalog refresh")(error);
-    }
-  }
   for (const event of added) {
     await services.notifyThread(event.threadId, event.seq).catch(settle("imported card notice"));
   }

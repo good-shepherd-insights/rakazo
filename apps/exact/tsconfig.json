@@ -31,7 +31,6 @@
       "@rakazo/core/model-connection-error": ["./shared/model-connection-error"],
       "@rakazo/core/model-connection-form": ["./shared/model-connection-form"],
       "@rakazo/core/model-oauth": ["./shared/model-oauth"],
-      "@rakazo/core/model-probe": ["./shared/model-probe"],
       "@rakazo/core/model-role-settings": ["./shared/model-role-settings"],
       "@rakazo/core/model-settings-form": ["./shared/model-settings-form"],
       "@rakazo/core/organizations": ["./shared/organizations"],

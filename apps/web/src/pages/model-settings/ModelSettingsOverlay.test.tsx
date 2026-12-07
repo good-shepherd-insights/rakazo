@@ -30,7 +30,6 @@ const models = vi.hoisted(() => ({
   rename: vi.fn(),
   saveModelSettings: vi.fn(),
   setDefault: vi.fn(),
-  probeOpenAiCompatible: vi.fn(),
   beginOAuth: vi.fn(),
   cancelOAuth: vi.fn(),
   completeOAuth: vi.fn(),
@@ -137,7 +136,6 @@ const deepseekEntry = {
   providerName: "DeepSeek",
   id: "deepseek-chat",
   label: "DeepSeek Chat",
-  billing: "API key",
   auth: "api-key" as const,
   authHint: "API key",
 };
@@ -146,7 +144,6 @@ const openrouterEntry = {
   providerName: "OpenRouter",
   id: "fixture/router-model",
   label: "Router model",
-  billing: "API key",
   auth: "api-key" as const,
   authHint: "API key",
 };
@@ -155,7 +152,6 @@ const compatibleEntry = {
   providerName: "OpenAI-compatible",
   id: "custom",
   label: "Custom model",
-  billing: "Your server",
   auth: "api-key" as const,
   authHint: "Custom server",
   placeholder: true,
@@ -188,7 +184,6 @@ function account(provider: string, modelId: string) {
     sandboxProvider: "docker",
     mcpStdioEnabled: false,
     avatarStyle: "organic" as const,
-    billingEnabled: false,
     labs: [],
     ticketBoardEnabled: false,
     labsAvailable: [],
@@ -863,7 +858,6 @@ it("shows Cloudflare account and gateway fields for a new and a saved connection
     providerName: "Cloudflare AI Gateway",
     id: "workers-ai/@cf/meta/llama-3.1-8b-instruct",
     label: "Llama",
-    billing: "API key",
     auth: "api-key" as const,
     authHint: "API key",
     routingFields: ["accountId" as const, "gatewayId" as const],
@@ -919,7 +913,6 @@ it("offers zero data retention only where the provider supports it and saves it 
     providerName: "Example Gateway",
     id: "example/model",
     label: "Example",
-    billing: "API key",
     auth: "api-key" as const,
     authHint: "API key",
     dataRetentionControl: true as const,
@@ -1089,36 +1082,11 @@ async function renderCompatible(credential: object = compatibleCredential) {
   return view;
 }
 
-async function renderCompatibleWithProbe(probed: string[]) {
-  models.probeOpenAiCompatible.mockResolvedValue({ models: probed });
-  const view = await renderCompatible();
-  await act(async () => vi.waitFor(() => expect(models.probeOpenAiCompatible).toHaveBeenCalled()));
-  return view;
-}
-
-it("sends the ticked models other than the default when an OpenAI-compatible endpoint saves", async () => {
-  const view = await renderCompatibleWithProbe(["model-a", "model-b", "model-c"]);
-  try {
-    expect(modelCheckbox(view.container, "model-b").checked).toBe(false);
-    await act(async () => {
-      modelCheckbox(view.container, "model-b").click();
-    });
-    expect(modelCheckbox(view.container, "model-b").checked).toBe(true);
-    await click(buttons(view.container, "Save")[0]);
-    expect(models.connect).toHaveBeenCalledWith(
-      expect.objectContaining({
-        provider: "openai-compatible",
-        modelId: "model-a",
-        enabledModelIds: ["model-b"],
-      }),
-    );
-  } finally {
-    await view.unmount();
-  }
-});
-
 it("keeps the default model checked and disabled", async () => {
-  const view = await renderCompatibleWithProbe(["model-a", "model-b"]);
+  const view = await renderCompatible({
+    ...compatibleCredential,
+    enabledModelIds: ["model-a", "model-b"],
+  });
   try {
     const defaultBox = modelCheckbox(view.container, "model-a");
     expect(defaultBox.checked).toBe(true);
@@ -1133,32 +1101,7 @@ it("keeps the default model checked and disabled", async () => {
   }
 });
 
-it("filters the models a probe found and keeps a hidden tick", async () => {
-  const probed = Array.from({ length: 12 }, (_, index) => `model-${index + 1}`);
-  const view = await renderCompatibleWithProbe(probed);
-  try {
-    const rowNames = () =>
-      [
-        ...(view.container
-          .querySelector('[data-testid="compatible-model-rows"]')
-          ?.querySelectorAll("[role='checkbox']") ?? []),
-      ].map(accessibleName);
-    const search = view.container.querySelector("input[aria-label='Search models']");
-    if (!(search instanceof HTMLInputElement)) throw new Error("Missing model search");
-    expect(rowNames()).toHaveLength(13);
-    await act(async () => {
-      modelCheckbox(view.container, "model-7").click();
-    });
-    await typeInto(search, "model-1");
-    expect(rowNames()).toEqual(["model-1", "model-10", "model-11", "model-12"]);
-    await typeInto(search, "");
-    expect(modelCheckbox(view.container, "model-7").checked).toBe(true);
-  } finally {
-    await view.unmount();
-  }
-});
-
-it("lists saved models as checked rows before the server is probed", async () => {
+it("lists saved models as checked rows", async () => {
   const view = await renderCompatible({
     ...compatibleCredential,
     enabledModelIds: ["model-a", "model-b"],
@@ -1201,7 +1144,10 @@ it("offers a saved compatible model in the main picker and uses it", async () =>
 });
 
 it("names each model checkbox by its id alone", async () => {
-  const view = await renderCompatibleWithProbe(["model-a", "model-b"]);
+  const view = await renderCompatible({
+    ...compatibleCredential,
+    enabledModelIds: ["model-a", "model-b"],
+  });
   try {
     const names = [...view.container.querySelectorAll("[role='checkbox']")].map(accessibleName);
     expect(names).toEqual(["model-a", "model-b"]);
@@ -1289,21 +1235,6 @@ it("drops the saved ticks and rows when the server URL changes, and restores the
   }
 });
 
-it("probes with the editing credential id without sending saved header values", async () => {
-  const view = await renderCompatibleWithProbe(["model-a"]);
-  try {
-    expect(models.probeOpenAiCompatible).toHaveBeenCalledWith({
-      baseUrl: compatibleCredential.baseUrl,
-      apiKey: undefined,
-      headers: undefined,
-      apiProtocol: "chat-completions",
-      credentialId: compatibleCredential.id,
-    });
-  } finally {
-    await view.unmount();
-  }
-});
-
 function protocolField(container: HTMLElement) {
   const trigger = container.querySelector<HTMLElement>('[role="combobox"][aria-label="Protocol"]');
   if (!trigger) throw new Error("Missing protocol select");
@@ -1341,8 +1272,7 @@ it("offers the three wire protocols only on a custom endpoint, keeping the saved
   }
 });
 
-it("keeps the chosen protocol when the endpoint changes and probes with it", async () => {
-  models.probeOpenAiCompatible.mockResolvedValue({ models: ["model-a"] });
+it("keeps the chosen protocol when the endpoint changes", async () => {
   const view = await renderCompatible({
     ...compatibleCredential,
     apiProtocol: "anthropic-messages",
@@ -1350,12 +1280,6 @@ it("keeps the chosen protocol when the endpoint changes and probes with it", asy
   try {
     await typeInto(baseUrlField(view.container), "http://127.0.0.1:9000/v1");
     expect(protocolField(view.container).textContent).toBe("Anthropic Messages");
-    await act(async () =>
-      vi.waitFor(() => expect(models.probeOpenAiCompatible).toHaveBeenCalled()),
-    );
-    expect(models.probeOpenAiCompatible).toHaveBeenLastCalledWith(
-      expect.objectContaining({ apiProtocol: "anthropic-messages" }),
-    );
   } finally {
     await view.unmount();
   }
@@ -1440,7 +1364,7 @@ it("does not inherit saved header rows or placeholders at another origin", async
 });
 
 it("disables Save for invalid custom header names", async () => {
-  const view = await renderCompatibleWithProbe(["model-a"]);
+  const view = await renderCompatible();
   try {
     await click(buttons(view.container, "Add header")[0]);
     const name = view.container.querySelector(
@@ -1463,7 +1387,6 @@ it("opens the Ollama preset with a required key and saves a compatible connectio
   HTMLElement.prototype.scrollTo = vi.fn();
   models.list.mockResolvedValue([compatibleEntry]);
   models.credentials.mockResolvedValue([]);
-  models.probeOpenAiCompatible.mockResolvedValue({ models: ["fixture-model"] });
   const view = await renderSettings(false);
   try {
     await pick("Change Main model", "Ollama Cloud");
@@ -1482,11 +1405,9 @@ it("opens the Ollama preset with a required key and saves a compatible connectio
     const key = view.container.querySelector('input[aria-label="API key"]') as HTMLInputElement;
     expect(key.required).toBe(true);
     await typeInto(key, "fake-fixture-key");
-    await act(async () =>
-      vi.waitFor(() => expect(models.probeOpenAiCompatible).toHaveBeenCalled()),
-    );
-    expect(models.probeOpenAiCompatible).toHaveBeenCalledWith(
-      expect.objectContaining({ baseUrl: "https://ollama.com/v1", apiKey: "fake-fixture-key" }),
+    await typeInto(
+      view.container.querySelector<HTMLInputElement>('input[aria-label="Model id"]')!,
+      "fixture-model",
     );
     await click(buttons(view.container, "Save")[0]);
     expect(models.connect).toHaveBeenCalledWith(
@@ -1627,7 +1548,6 @@ it.each([
         providerName: "ChatGPT",
         id: "fixture-model",
         label: "Fixture model",
-        billing: "Subscription",
         auth: "oauth",
         signIn: "device-code",
         oauthLabel: "Sign in with ChatGPT",
@@ -1670,7 +1590,6 @@ it("folds the key form behind Or paste an API key once a subscription is signed 
       providerName: "Anthropic",
       id: "claude-fixture",
       label: "Claude fixture",
-      billing: "",
       signIn: "auth-url",
     },
   ]);
@@ -1785,7 +1704,6 @@ it("opens a connection's page with its models, then a model's page, and goes bac
 
 it("saves a connection opened from Providers without making it the main model", async () => {
   vi.mocked(rpc.me).mockResolvedValue(account("deepseek", "deepseek-chat"));
-  models.probeOpenAiCompatible.mockResolvedValue({ models: ["model-a", "model-b"] });
   models.list.mockResolvedValue([deepseekEntry, compatibleEntry]);
   models.credentials.mockResolvedValue([
     deepseekCredential,
@@ -1797,18 +1715,11 @@ it("saves a connection opened from Providers without making it the main model", 
       .map((entry) => entry.textContent)
       .find((name) => name?.includes("Local"));
     await openProvider(row ?? "");
-    await act(async () =>
-      vi.waitFor(() => expect(models.probeOpenAiCompatible).toHaveBeenCalled()),
-    );
-    await act(async () => {
-      modelCheckbox(view.container, "model-b").click();
-    });
     await click(buttons(view.container, "Save")[0]);
     expect(models.connect).toHaveBeenCalledWith(
       expect.objectContaining({
         provider: "openai-compatible",
         credentialId: "cred-compatible",
-        enabledModelIds: ["model-b"],
         makeDefault: false,
       }),
     );

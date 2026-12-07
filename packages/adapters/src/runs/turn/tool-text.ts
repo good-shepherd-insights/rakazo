@@ -13,3 +13,8 @@ export function settleMsArg(value: unknown): number {
   const settleMs = value == null || value === "" ? Number.NaN : Number(value);
   return Number.isFinite(settleMs) ? settleMs : 350;
 }
+
+/** An optional argument the model must send as a positive integer; anything else is ignored. */
+export function positiveIntegerArg(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isInteger(value) && value >= 1 ? value : undefined;
+}

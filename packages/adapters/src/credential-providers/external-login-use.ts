@@ -23,7 +23,7 @@ import type { ToolRequest } from "../runs/tools/run-tool-request.js";
 import type { BotSecretScope } from "../secrets/bot-secrets.js";
 import { findBotSecret, findRunLogin, VaultItemRefusedError } from "../secrets/bot-secrets.js";
 import { openVaultValue } from "../secrets/vault/vault-values.js";
-import { FIND_TOOL } from "../tools/builtin.tool-definition.js";
+import { FIND_TOOL } from "../tools/tool-bridge.tool-definition.js";
 import { shownToolSearchHit } from "../tools/tool-search/tool-search.js";
 import type { ProviderStoreDeps } from "./credential-provider-store.js";
 import { connectionKey, loadAttestation, loadConnection } from "./credential-provider-store.js";

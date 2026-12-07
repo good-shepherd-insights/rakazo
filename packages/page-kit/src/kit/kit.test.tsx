@@ -144,14 +144,14 @@ describe("page kit", () => {
     const rows = html(
       <Rows
         rows={[
-          { title: "Replace Pi", detail: "Keep it", status: { label: "Skip", tone: "warning" } },
+          { title: "Replace it", detail: "Keep it", status: { label: "Skip", tone: "warning" } },
           { title: "Bare" },
         ]}
       />,
     );
-    // The status follows the title in its tone's ink, as in "Replace Pi · Skip".
+    // The status follows the title in its tone's ink, as in "Replace it · Skip".
     expect(rows).toContain(
-      '<div class="rk-row-title">Replace Pi<span class="rk-row-status rk-tone-warning"> · Skip</span></div><div class="rk-row-detail">Keep it</div>',
+      '<div class="rk-row-title">Replace it<span class="rk-row-status rk-tone-warning"> · Skip</span></div><div class="rk-row-detail">Keep it</div>',
     );
     expect(rows).toContain('<div class="rk-row-title">Bare</div></div></li>');
     expect(rows).not.toContain("rk-row-lead");
@@ -373,28 +373,28 @@ describe("page kit", () => {
   });
 
   it("lays a diagram out in layers along its edges, setting cycle edges aside", () => {
-    const nodes = ["mic", "stt", "pi", "tts", "spk", "side"].map((id) => ({ id, label: id }));
+    const nodes = ["mic", "stt", "llm", "tts", "spk", "side"].map((id) => ({ id, label: id }));
     const edges = [
       { from: "mic", to: "stt" },
-      { from: "stt", to: "pi" },
-      { from: "pi", to: "tts" },
+      { from: "stt", to: "llm" },
+      { from: "llm", to: "tts" },
       { from: "tts", to: "spk" },
       { from: "mic", to: "side" },
-      { from: "side", to: "pi" },
-      { from: "pi", to: "side" },
-      { from: "ghost", to: "pi" },
+      { from: "side", to: "llm" },
+      { from: "llm", to: "side" },
+      { from: "ghost", to: "llm" },
     ];
     const layout = layoutDiagram(nodes, edges, true, false);
     const layer = Object.fromEntries(layout.nodes.map((node) => [node.id, node.layer]));
-    expect(layer).toEqual({ mic: 0, stt: 1, side: 1, pi: 2, tts: 3, spk: 4 });
+    expect(layer).toEqual({ mic: 0, stt: 1, side: 1, llm: 2, tts: 3, spk: 4 });
     expect(
       layout.edges.filter((edge) => edge.backward).map(({ edge }) => `${edge.from}>${edge.to}`),
-    ).toEqual(["pi>side"]);
+    ).toEqual(["llm>side"]);
     // Horizontal: a later layer always starts to the right of where the earlier one ends.
     const at = (id: string) => layout.nodes.find((node) => node.id === id)!;
-    expect(at("pi").x).toBeGreaterThan(at("stt").x + at("stt").width);
+    expect(at("llm").x).toBeGreaterThan(at("stt").x + at("stt").width);
     expect(
-      layoutDiagram(nodes, edges, false, false).nodes.find((n) => n.id === "pi")!.y,
+      layoutDiagram(nodes, edges, false, false).nodes.find((n) => n.id === "llm")!.y,
     ).toBeGreaterThan(at("stt").y);
     const markup = html(
       <Diagram

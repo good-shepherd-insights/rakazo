@@ -1,30 +1,14 @@
-import type { Models } from "@earendil-works/pi-ai";
-import { builtinModels } from "@earendil-works/pi-ai/providers/all";
-import { canonicalPiProviderId } from "@rakazo/contracts";
+import { canonicalProviderId, OPENAI_COMPATIBLE_PROVIDER_ID } from "@rakazo/contracts";
 import { agentCli, agentCliModel } from "../cli-models/agent-clis.js";
-import {
-  CLAUDE_CODE_PROVIDER_ID,
-  claudeCodeModel,
-} from "../providers/cli-model/claude-code/provider.js";
 import type { AcpAgentDescriptor } from "../runtime/acp/acp-agent.js";
-import { liveModelSibling, withLiveImageInput } from "../runtime/pi/models/pi-live-model.js";
-import { registerLocalProvider } from "../runtime/pi/models/pi-local-provider.js";
-import { applyPiModelCompatibility } from "../runtime/pi/models/pi-model-compat.js";
-import { CHATGPT_OAUTH_PROVIDER } from "../runtime/pi/models/pi-oauth.js";
-import {
-  OPENAI_COMPATIBLE_PROVIDER_ID,
-  registerOpenAiCompatibleCatalog,
-} from "../runtime/pi/models/pi-openai-compatible-provider.js";
-import { resolveRuntimeModel } from "../runtime/pi/pi-runtime-models.js";
+import type { RuntimeModel } from "../runtime/runtime-model.js";
+import { IMAGE_RETURNING_COMPUTER_TOOLS } from "../runtime/tools/computer-mode.js";
+import { catalogModel, typedCatalogModel } from "./catalog/model-catalog.js";
+import { defaultModelId } from "./default-model-env.js";
 import { DEFAULT_OPENROUTER_MODEL_ID } from "./deployment-model.js";
-
-/** Computer tools whose results include screenshots for the model. */
-export const IMAGE_RETURNING_COMPUTER_TOOLS = new Set([
-  "computer_observe",
-  "computer_act",
-  "open_path",
-  "launch_app",
-]);
+import { withLiveImageInput } from "./live-model.js";
+import { openAiCompatibleVisionModelIds } from "./model-modalities.js";
+import { CHATGPT_OAUTH_PROVIDER } from "./sign-in/sign-in-session.js";
 
 export function modelIdSupportsImages(
   modelIds: readonly string[] | undefined,
@@ -71,50 +55,33 @@ export function updateModelImageCapabilities(
   return [...next];
 }
 
-let catalogModelsCache: Models | undefined;
-
-function catalogModels(): Models {
-  // Same catalog the runtime calls, including configured compatible providers.
-  catalogModelsCache ??= registerOpenAiCompatibleCatalog(
-    registerLocalProvider(applyPiModelCompatibility(builtinModels())),
-  );
-  return catalogModelsCache;
-}
-
-function visionModel(provider: string, id: string) {
-  const models = catalogModels();
-  if (provider === CLAUDE_CODE_PROVIDER_ID) return claudeCodeModel(id, models);
+function visionModel(provider: string, id: string): RuntimeModel | undefined {
   const cli = agentCli(provider);
-  return cli ? agentCliVisionModel(cli, id, models) : models.getModel(provider, id);
+  return cli ? agentCliVisionModel(cli, id) : catalogModel(provider, id);
 }
 
-function agentCliVisionModel(cli: AcpAgentDescriptor, id: string, models: Models) {
+function agentCliVisionModel(cli: AcpAgentDescriptor, id: string): RuntimeModel {
   // A CLI that names models `provider/model` runs ones the catalog may know, which then decides.
   const slash = id.indexOf("/");
-  const known = slash > 0 ? models.getModel(id.slice(0, slash), id.slice(slash + 1)) : undefined;
+  const known = slash > 0 ? catalogModel(id.slice(0, slash), id.slice(slash + 1)) : undefined;
   const model = agentCliModel(cli, id);
   return known && cli.acceptsImages ? { ...model, input: known.input } : model;
 }
 
-/** Whether the model an agent CLI runs sees images, through that CLI. */
-export function agentCliModelSeesImages(cli: AcpAgentDescriptor, id: string): boolean {
-  return agentCliVisionModel(cli, id, catalogModels()).input.includes("image");
-}
-
 /**
- * Mirror Pi's scripted placeholder resolution so vision checks use the same
- * model the runtime will actually call.
+ * The scripted placeholder resolves as a run resolves it, so vision checks use the same model
+ * the runtime will actually call.
  */
 export function resolveModelRefForVisionCheck(
   provider: string,
   modelId: string,
 ): { provider: string; id: string } {
-  const normalizedProvider = canonicalPiProviderId(provider.trim());
+  const normalizedProvider = canonicalProviderId(provider.trim());
   const normalizedId = modelId.trim();
   if (normalizedProvider === "scripted" || normalizedId === "scripted") {
     return {
       provider: "openrouter",
-      id: process.env.PI_DEFAULT_MODEL?.trim() || DEFAULT_OPENROUTER_MODEL_ID,
+      id: defaultModelId() || DEFAULT_OPENROUTER_MODEL_ID,
     };
   }
   return { provider: normalizedProvider, id: normalizedId };
@@ -129,9 +96,9 @@ export function catalogKnowsModel(provider: string, modelId: string): boolean {
 }
 
 /**
- * The catalog decides for models it knows; for Codex, `acceptsImages` is the account catalog's
- * answer and replaces it. Elsewhere `acceptsImages` is the model's setting, and models without
- * one are judged by a same-family sibling or treated as text-only.
+ * The catalog decides for models it lists; for Codex, `acceptsImages` is the account catalog's
+ * answer and replaces it. Elsewhere `acceptsImages` is the model's setting, and a typed model
+ * without one reads images when Mastra's data says so (OpenRouter's for a vendor's id).
  */
 export function modelAcceptsImageInput(
   provider: string,
@@ -140,13 +107,9 @@ export function modelAcceptsImageInput(
 ): boolean {
   const resolved = resolveModelRefForVisionCheck(provider, modelId);
   if (!resolved.provider || !resolved.id) return false;
-  const models = catalogModels();
-  // A model's own setting wins; operator-declared vision models are registered in the catalog.
+  // A model's own setting wins, then the ids the operator declared it sees images for.
   if (resolved.provider === OPENAI_COMPATIBLE_PROVIDER_ID)
-    return (
-      acceptsImages ??
-      Boolean(models.getModel(resolved.provider, resolved.id)?.input.includes("image"))
-    );
+    return acceptsImages ?? openAiCompatibleVisionModelIds().has(resolved.id);
   const known = visionModel(resolved.provider, resolved.id);
   if (known)
     return (
@@ -156,8 +119,8 @@ export function modelAcceptsImageInput(
     ).input.includes("image");
   if (acceptsImages !== undefined) return acceptsImages;
   const model =
-    (resolved.provider !== "openrouter" ? models.getModel("openrouter", resolved.id) : undefined) ??
-    liveModelSibling(models, resolved.provider, resolved.id);
+    (resolved.provider !== "openrouter" ? catalogModel("openrouter", resolved.id) : undefined) ??
+    typedCatalogModel(resolved.provider, resolved.id);
   return Boolean(model?.input.includes("image"));
 }
 
@@ -175,8 +138,4 @@ export function knownModelImageInput(provider: string, modelId: string): boolean
   if (resolved.provider === OPENAI_COMPATIBLE_PROVIDER_ID) return undefined;
   const model = visionModel(resolved.provider, resolved.id);
   return model ? model.input.includes("image") : undefined;
-}
-
-export function runtimeModelAcceptsImages(provider: string, modelId: string): boolean {
-  return Boolean(resolveRuntimeModel({ provider, id: modelId }).model?.input.includes("image"));
 }

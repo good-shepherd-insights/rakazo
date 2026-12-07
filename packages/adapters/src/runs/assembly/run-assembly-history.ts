@@ -1,10 +1,9 @@
-import { botMessageAllowsSilence, userTurnMessageForRun } from "@rakazo/core";
+import { botMessageAllowsSilence, isQuestionAskBlock, userTurnMessageForRun } from "@rakazo/core";
 import {
   isPartialReplyClientNonce,
   loadCurrentRunImageMessages,
   storedMessageBlocks,
 } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
 import { loadAgentMemoryContext } from "../../memory/memory-context.js";
 import { latestEndedDate } from "../../memory/memory-expiry.js";
 import { reportRecallFailure } from "../../memory/memory-failures.js";
@@ -24,15 +23,10 @@ import {
   neutralizeSpeakerLabels,
 } from "../../runtime/context/history-speakers.js";
 import { loadAgentScratchpadContext } from "../../runtime/context/scratchpad-context.js";
-import { mapTurnTranscript } from "../../runtime/pi/pi-runtime-transcript.js";
 import { loadAgentTicketContext } from "../../tasks/ticket-context.js";
 import type { RunHold } from "../lifecycle/run-attempt.js";
 import { loadCurrentTurnImages } from "../turn/run-turn-images.js";
-import {
-  messageToAgentHistorySegments,
-  messageToAgentHistoryText,
-  messageTranscript,
-} from "./reply-context.js";
+import { messageToAgentHistorySegments, messageToAgentHistoryText } from "./reply-context.js";
 import type { ConnectedRun, RunRecords } from "./run-assembly-records.js";
 import { threadContextForRun } from "./run-instructions.prompt.js";
 import { DELEGATED_EMPTY_NOTICE, runAllowsSilentEmpty } from "./run-replies.prompt.js";
@@ -55,6 +49,15 @@ export async function readThreadHistory(hold: RunHold, parts: { records: RunReco
     { spaceId: run.spaceId, bot },
     messages,
     people,
+  );
+  const answers = new Set(
+    messages.flatMap((m) =>
+      storedMessageBlocks(m).flatMap((block) =>
+        block.kind === "ask" && isQuestionAskBlock(block) && block.answerMessageId
+          ? [block.answerMessageId]
+          : [],
+      ),
+    ),
   );
   const threadContext = threadContextForRun(
     run.trigger,
@@ -86,18 +89,6 @@ export async function readThreadHistory(hold: RunHold, parts: { records: RunReco
                       })),
                     },
               );
-        // The turn exactly as this bot's model was sent it, so the next request extends it. In a
-        // group, what tools returned and the bot wrote may not pose as a speaker either.
-        const stored =
-          m.role === "bot" && !speaker && replaysToolHistory && !partial
-            ? messageTranscript(m)
-            : undefined;
-        const transcript =
-          stored && speakers
-            ? mapTurnTranscript(stored, (value, kind) =>
-                kind === "result" || kind === "reply" ? neutral(value) : value,
-              )
-            : stored;
         return {
           id: m.id,
           createdAt: m.createdAt?.toISOString(),
@@ -107,12 +98,13 @@ export async function readThreadHistory(hold: RunHold, parts: { records: RunReco
             | "assistant"
             | "system",
           ...(speaker ? { speaker } : {}),
+          ...(m.role === "bot" && m.runId ? { runId: m.runId } : {}),
+          ...(answers.has(m.id) ? { answersQuestion: true as const } : {}),
           waiting: m.steeringMessages.length > 0,
           content: partial ? `${text}\n\n${PARTIAL_REPLY_NOTE}` : text,
           ...(segments
             ? { segments: partial ? [...segments, { text: PARTIAL_REPLY_NOTE }] : segments }
             : {}),
-          ...(transcript ? { transcript } : {}),
         };
       }),
       summary: thread.historyCompactionSummary,
@@ -153,15 +145,31 @@ export async function loadTurnContext(
   const savedContextHidden = nonOwnerChatRun || ownerComputerRoutine;
   const { context, discoveredPromise, memoryScope, semanticMemory } = parts.connected;
   const { compactedHistory, threadContext } = parts.thread;
+  // A runtime that keeps the chat itself reads back what each of the bot's own replies' runs
+  // stored from when that run started.
+  const ownRuns = parts.records.readsWholeChat
+    ? compactedHistory.history.flatMap((m) => (m.runId && !m.speaker ? [m.runId] : []))
+    : [];
+  const runStarts = new Map(
+    (ownRuns.length
+      ? await deps.prisma.run.findMany({
+          where: { id: { in: [...new Set(ownRuns)] } },
+          select: { id: true, createdAt: true },
+        })
+      : []
+    ).map((row) => [row.id, row.createdAt.toISOString()]),
+  );
   let history = compactedHistory.history.map(
-    ({ id, role, content, createdAt, speaker, segments, transcript }) => ({
+    ({ id, role, content, createdAt, speaker, segments, runId, answersQuestion }) => ({
       id,
       createdAt,
       role,
       content,
       ...(speaker ? { speaker } : {}),
+      ...(runId ? { runId } : {}),
+      ...(runId && runStarts.has(runId) ? { runStartedAt: runStarts.get(runId) } : {}),
+      ...(answersQuestion ? { answersQuestion } : {}),
       ...(segments ? { segments } : {}),
-      ...(transcript ? { transcript } : {}),
     }),
   );
   const historyMessages = messages

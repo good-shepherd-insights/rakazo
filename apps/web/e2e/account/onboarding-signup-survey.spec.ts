@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { captureScreenshot, chooseOption, signup } from "../helpers/helpers";
 
 test("new users answer the signup survey before their first chat", async ({ page }, testInfo) => {
-  // Local and CI servers do not bill, so stand in for a billing deployment's flag.
+  // Stand in for the server's flag to ask new users the survey.
   await page.route("**/rpc/me", async (route) => {
     const response = await route.fetch();
     const body = (await response.json()) as { json: Record<string, unknown> };

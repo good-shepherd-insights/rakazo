@@ -78,10 +78,7 @@ export function UsageSettingsPanel({ panelRef }: { panelRef?: RefObject<HTMLDivE
         : t`Loading model name…`;
 
   const count = new Intl.NumberFormat(i18n.locale);
-  const usd = new Intl.NumberFormat(i18n.locale, { style: "currency", currency: "USD" });
   const number = (value: number | null | undefined) => (value == null ? "—" : count.format(value));
-  const cost = (value: number | null | undefined) =>
-    value == null ? "—" : value > 0 && value < 0.01 ? `<${usd.format(0.01)}` : usd.format(value);
 
   const ranges: { id: UsageDateRange; label: string }[] = [
     { id: "today", label: t`Today` },
@@ -210,14 +207,13 @@ export function UsageSettingsPanel({ panelRef }: { panelRef?: RefObject<HTMLDivE
         </Field>
       </div>
 
-      <dl className="grid grid-cols-3 gap-3">
+      <dl className="grid grid-cols-2 gap-3">
         {[
           { label: t`Runs`, value: number(totals?.runs) },
           {
             label: t`Tokens`,
             value: `${number(totals?.totalTokens)}${totals?.tokensPartial ? "+" : ""}`,
           },
-          { label: t`Cost`, value: cost(totals?.costUsd) },
         ].map((stat) => (
           <div key={stat.label} className="rounded-xl border border-border px-4 py-3">
             <dt className="text-body-sm text-muted-foreground">{stat.label}</dt>
@@ -242,7 +238,7 @@ export function UsageSettingsPanel({ panelRef }: { panelRef?: RefObject<HTMLDivE
                 : value === 0
                   ? 0
                   : Math.max(4, Math.round((value / maxTokens) * 100));
-              const label = t`${dayLabel(point.date)}: ${number(point.totalTokens)} tokens, ${cost(point.costUsd)}`;
+              const label = t`${dayLabel(point.date)}: ${number(point.totalTokens)} tokens`;
               return (
                 <Tooltip key={point.date}>
                   <TooltipTrigger
@@ -300,9 +296,6 @@ export function UsageSettingsPanel({ panelRef }: { panelRef?: RefObject<HTMLDivE
                 <TableHead className="text-right text-muted-foreground">
                   <Trans>Output</Trans>
                 </TableHead>
-                <TableHead className="text-right text-muted-foreground">
-                  <Trans>Cost</Trans>
-                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -331,7 +324,6 @@ export function UsageSettingsPanel({ panelRef }: { panelRef?: RefObject<HTMLDivE
                     <TableCell className="text-right tabular-nums">
                       {number(row.outputTokens)}
                     </TableCell>
-                    <TableCell className="text-right tabular-nums">{cost(row.costUsd)}</TableCell>
                   </TableRow>
                 );
               })}
@@ -366,9 +358,6 @@ export function UsageSettingsPanel({ panelRef }: { panelRef?: RefObject<HTMLDivE
                 <TableHead className="text-right text-muted-foreground">
                   <Trans>Tokens</Trans>
                 </TableHead>
-                <TableHead className="text-right text-muted-foreground">
-                  <Trans>Cost</Trans>
-                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -386,7 +375,6 @@ export function UsageSettingsPanel({ panelRef }: { panelRef?: RefObject<HTMLDivE
                   <TableCell className="text-right tabular-nums">
                     {number(row.totalTokens)}
                   </TableCell>
-                  <TableCell className="text-right tabular-nums">{cost(row.costUsd)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

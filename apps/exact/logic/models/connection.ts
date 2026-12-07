@@ -26,7 +26,6 @@ import {
   modelConnectRequest,
 } from "@rakazo/core/model-connection-form";
 import { waitForModelOAuthCompletion } from "@rakazo/core/model-oauth";
-import { compatibleModelDiscovery } from "@rakazo/core/model-probe";
 import { clampCatalogThinkingLevel, savedCompatibleModelIds } from "@rakazo/core/model-providers";
 import { isFirstModelConnection } from "@rakazo/core/model-role-settings";
 import { connectionModels } from "@rakazo/core/model-settings-form";
@@ -183,7 +182,6 @@ async function cancelSignIn(store: Store, loginId: string, reason: "cancelled" |
 export const connectionSources: Pick<
   Sources,
   | "modelConnection"
-  | "probeModels"
   | "connectModel"
   | "beginModelSignIn"
   | "finishModelSignIn"
@@ -265,50 +263,6 @@ export const connectionSources: Pick<
           }))
         : [],
     };
-  },
-
-  // The models an OpenAI-compatible server lists, once its address (and key, where it needs one)
-  // says enough to ask.
-  probeModels: async ([key, credentialId, baseUrl, apiKey], store) => {
-    const asked = `${baseUrl}\n${apiKey}`;
-    try {
-      const read = await setup(store, key, credentialId);
-      const { fields } = formState(read);
-      const { preset, apiProtocol } = compatibleEndpoint(read, fields.apiProtocol, baseUrl);
-      const input = compatibleModelDiscovery({
-        baseUrl,
-        apiKey,
-        apiProtocol,
-        headerRows: null,
-        preset,
-        credential: read.credential
-          ? {
-              id: read.credential.id,
-              hasKey: read.credential.hasKey,
-              baseUrl: read.credential.baseUrl,
-            }
-          : undefined,
-      });
-      if (!input) return { asked, models: [], error: "" };
-      const { models } = await rpc(store, "models/probeOpenAiCompatible", input, {
-        timeout: CONNECT_TIMEOUT_MS,
-      });
-      return { asked, models, error: "" };
-    } catch (error) {
-      rethrowBake(error);
-      const message =
-        error instanceof ApiError || error instanceof Refusal
-          ? error.message
-          : "Could not reach this model server";
-      return {
-        asked,
-        models: [],
-        error: sanitizeModelConnectionError(
-          message,
-          modelConnectionFormSecrets({ apiKey, headerRows: null }),
-        ),
-      };
-    }
   },
 
   connectModel: async (

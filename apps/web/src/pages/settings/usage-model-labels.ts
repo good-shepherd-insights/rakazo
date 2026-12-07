@@ -1,5 +1,5 @@
 import type { ModelCatalogEntry, UsageBreakdown } from "@rakazo/contracts";
-import { canonicalPiProviderId } from "@rakazo/contracts";
+import { canonicalProviderId } from "@rakazo/contracts";
 
 type ModelIdentity = UsageBreakdown["modelOptions"][number];
 type CatalogName = Pick<ModelCatalogEntry, "provider" | "id" | "label" | "providerName">;
@@ -15,7 +15,7 @@ export function usageModelLabels(
   const catalogModels = new Map<string, CatalogName>();
   const providerNames = new Map<string, string>();
   for (const entry of catalog) {
-    const provider = canonicalPiProviderId(entry.provider);
+    const provider = canonicalProviderId(entry.provider);
     const key = usageModelKey({ provider, model: entry.id });
     if (!catalogModels.has(key)) catalogModels.set(key, entry);
     if (entry.providerName && !providerNames.has(provider)) {
@@ -23,7 +23,7 @@ export function usageModelLabels(
     }
   }
   const labelsFor = ({ provider, model }: ModelIdentity) => {
-    const canonical = canonicalPiProviderId(provider);
+    const canonical = canonicalProviderId(provider);
     const entry = catalogModels.get(usageModelKey({ provider: canonical, model }));
     return {
       modelLabel: entry?.label ?? fallbackLabel,

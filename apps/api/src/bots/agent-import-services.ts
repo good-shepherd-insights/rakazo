@@ -1,7 +1,6 @@
-import type { CodexLiveCatalog } from "@rakazo/adapters";
-import { mcpStdioRefusal, providerCatalogCache, validateBotModelChange } from "@rakazo/adapters";
+import { mcpStdioRefusal, validateBotModelChange } from "@rakazo/adapters";
 import type { Actor } from "@rakazo/contracts";
-import { canonicalPiProviderId, ModelConnectInputSchema } from "@rakazo/contracts";
+import { canonicalProviderId, ModelConnectInputSchema } from "@rakazo/contracts";
 import type { createRepos } from "@rakazo/db";
 import { findModelCredential, Prisma, serverSecretIn, withTransactionRetry } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
@@ -21,7 +20,6 @@ import type { AgentImportServices } from "./agent-import.js";
 export function createAgentImportServices({
   deps,
   repos,
-  codexCatalog,
   verifyModelConnection,
   botModelValidation,
   prepareMcpServer,
@@ -30,7 +28,6 @@ export function createAgentImportServices({
 }: {
   deps: RouterDeps;
   repos: ReturnType<typeof createRepos>;
-  codexCatalog: CodexLiveCatalog;
   verifyModelConnection: ReturnType<typeof createModelConnector>["verifyModelConnection"];
   botModelValidation: (actor: Actor) => Parameters<typeof validateBotModelChange>[0];
   prepareMcpServer: ReturnType<typeof createMcpServers>["prepareMcpServer"];
@@ -75,8 +72,8 @@ export function createAgentImportServices({
         where: { userId: actor.userId },
         select: { provider: true },
       });
-      const have = new Set(rows.map((row) => canonicalPiProviderId(row.provider)));
-      return new Set(providers.filter((provider) => have.has(canonicalPiProviderId(provider))));
+      const have = new Set(rows.map((row) => canonicalProviderId(row.provider)));
+      return new Set(providers.filter((provider) => have.has(canonicalProviderId(provider))));
     },
     validateBotModel: async (actor, provider, modelId) => {
       const result = await validateBotModelChange(botModelValidation(actor), {
@@ -106,15 +103,13 @@ export function createAgentImportServices({
       };
       return {
         credential,
-        prepared: await prepareModelCredential(deps, actor, credential, codexCatalog),
+        prepared: await prepareModelCredential(deps, actor, credential),
       };
     },
     writeModelKey: async (tx, actor, key) => {
       const row = await createImportedModelCredential(tx, actor, key.credential, key.prepared);
       return row && { id: row.id, secretId: row.secretId, provider: row.provider };
     },
-    afterModelKey: (provider) =>
-      (deps.providerCatalog ?? providerCatalogCache).invalidate(canonicalPiProviderId(provider)),
     prepareMcpServer,
     insertMcpServer,
     findBot: async (actor, botId) =>

@@ -1,9 +1,9 @@
+import { normalizeOpenAiCompatibleBaseUrl } from "@rakazo/contracts";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   assertAllowedOpenAiCompatibleRequestUrl,
   assertAllowedOpenAiCompatibleUrl,
   assertHttpsForKeyedOpenAiCompatibleUrl,
-  normalizeOpenAiCompatibleBaseUrl,
   openAiCompatAllowPublicHosts,
   PRIVATE_MODEL_ENDPOINT_MESSAGE,
 } from "./openai-compatible-url.js";
@@ -248,39 +248,4 @@ it("keeps API-key-only HTTPS copy separate from header-aware copy", () => {
   expect(() => assertHttpsForKeyedOpenAiCompatibleUrl(url, undefined, true)).toThrow(
     "OpenAI-compatible endpoints that send an API key or custom headers must use HTTPS.",
   );
-});
-
-describe("model provider allowlist and built-in public hosts", () => {
-  const savedAllowPublic = process.env.RAKAZO_OPENAI_COMPAT_ALLOW_PUBLIC;
-  const savedProviderAllowlist = process.env.RAKAZO_MODEL_PROVIDER_ALLOWLIST;
-
-  afterEach(() => {
-    if (savedAllowPublic === undefined) delete process.env.RAKAZO_OPENAI_COMPAT_ALLOW_PUBLIC;
-    else process.env.RAKAZO_OPENAI_COMPAT_ALLOW_PUBLIC = savedAllowPublic;
-    if (savedProviderAllowlist === undefined) delete process.env.RAKAZO_MODEL_PROVIDER_ALLOWLIST;
-    else process.env.RAKAZO_MODEL_PROVIDER_ALLOWLIST = savedProviderAllowlist;
-  });
-
-  it("keeps the built-in public host when the allowlist is unset or names its preset", () => {
-    process.env.RAKAZO_OPENAI_COMPAT_ALLOW_PUBLIC = "0";
-    delete process.env.RAKAZO_MODEL_PROVIDER_ALLOWLIST;
-    expect(assertAllowedOpenAiCompatibleUrl("https://ollama.com/v1", OWNER).href).toBe(
-      "https://ollama.com/v1",
-    );
-    process.env.RAKAZO_MODEL_PROVIDER_ALLOWLIST = "ollama-cloud";
-    expect(assertAllowedOpenAiCompatibleUrl("https://ollama.com/v1", OWNER).href).toBe(
-      "https://ollama.com/v1",
-    );
-  });
-
-  it("drops the built-in public host when the allowlist leaves its preset out", () => {
-    process.env.RAKAZO_OPENAI_COMPAT_ALLOW_PUBLIC = "0";
-    process.env.RAKAZO_MODEL_PROVIDER_ALLOWLIST = "openai-compatible";
-    expect(() => assertAllowedOpenAiCompatibleUrl("https://ollama.com/v1", OWNER)).toThrow(
-      /Public model endpoints are disabled/,
-    );
-    expect(assertAllowedOpenAiCompatibleUrl("http://127.0.0.1:8000/v1", OWNER).href).toBe(
-      "http://127.0.0.1:8000/v1",
-    );
-  });
 });

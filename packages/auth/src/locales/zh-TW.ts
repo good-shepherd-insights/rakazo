@@ -22,7 +22,6 @@ export const ZH_TW_MESSAGES: Record<string, string> = {
   "Your Rakazo confirmation code": "你的 Rakazo 確認碼",
   "Enter this code in Rakazo to confirm it's you:": "在 Rakazo 中輸入此驗證碼以確認是你本人：",
   Unsubscribe: "取消訂閱",
-  "Open Rakazo": "開啟 Rakazo",
   "We received your Rakazo plugin": "我們已收到你的 Rakazo 外掛",
   "Thanks for submitting a plugin to the Rakazo marketplace.": "感謝你向 Rakazo 外掛市集提交外掛。",
   "We review every submission and will email you when it's done.":
@@ -42,11 +41,6 @@ export const ZH_TW_MESSAGES: Record<string, string> = {
   "Your Rakazo page claim: {name}": "你在 Rakazo 的頁面認領：{name}",
   "Your changes to the {name} page are approved.": "你對 {name} 頁面的修改已獲核准。",
   "We couldn't approve your changes to the {name} page.": "我們無法核准你對 {name} 頁面的修改。",
-  "Your saved computer files will be deleted": "你儲存的電腦檔案將被刪除",
-  "Your saved computer files will be deleted on {date} unless you resubscribe.":
-    "除非你重新訂閱，否則你儲存的電腦檔案將於 {date} 被刪除。",
-  "Your saved computer files will be deleted on {date} unless you choose a plan.":
-    "除非你選擇一個方案，否則你儲存的電腦檔案將於 {date} 被刪除。",
   "{inviter} invited you to {organization} on Rakazo":
     "{inviter} 邀請你加入 Rakazo 上的 {organization}",
   "{inviter} invited you to join {organization} on Rakazo.":

@@ -66,7 +66,7 @@ interface HistoryRow {
 /** Bounds the scan when blind-index collisions keep producing false candidates. */
 const MAX_SEARCH_SCANS = 20;
 const MAX_SEARCH_OFFSET = 10_000;
-// Bound complete JSON pages, including cursors. Current retains Pi's legacy 12k
+// Bound complete JSON pages, including cursors. Current retains the legacy 12k
 // result clipping; newer strategies preserve structured results within their context budget.
 const MAX_RESPONSE_BYTES = 10_000;
 const ATTACHMENT_REFERENCES_BEFORE_TEXT_TRIMMING = 4;

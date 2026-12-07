@@ -25,6 +25,17 @@ skill playbooks and recordings, and bot instruction history. Names and other
 metadata stay plaintext: bot, group, file and thread names, routine prompts,
 memory paths, timestamps, ids, block kinds and statuses.
 
+Conversation memory of the Mastra agent runtime (`AGENT_RUNTIME=mastra`), the
+tables in the `mastra` schema, is not encrypted by Rakazo: it holds the
+conversation as later turns read it, each tool call cleaned and bounded as a
+kept turn is. It relies on the database's or disk's own encryption at rest,
+and on row policies that limit each request to its Space's rows. The saved
+state of a paused Mastra run (`mastra_workflow_snapshot`), which holds the
+whole prompt and raw tool results, is sealed as a run's saved turn is: under
+the Space's content key, bound to its row, with only its status, time and
+thread readable beside it. Deleting a thread or message deletes its copies
+there.
+
 ## Turning it off
 
 `CONTENT_ENCRYPTION=off` stores new content and files in plaintext; `on` (the

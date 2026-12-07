@@ -1,9 +1,9 @@
 import { SecretStoreUnavailableError } from "@rakazo/adapter-kit";
 import * as adapters from "@rakazo/adapters";
-import { listPiCatalog, serializeModelSecret } from "@rakazo/adapters";
+import { listModelCatalog, serializeModelSecret } from "@rakazo/adapters";
 import type { Actor } from "@rakazo/contracts";
 import { getLogger } from "@rakazo/logging";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import {
   availableModel,
@@ -12,7 +12,7 @@ import {
 } from "./model-settings.test-support.js";
 
 describe("model catalog offered to pickers", () => {
-  it("leaves out models agents cannot run but keeps one the account saved", async () => {
+  it("leaves out models agents cannot run, even one the account saved", async () => {
     const { call, prisma } = setup();
     const saved = "openai/gpt-5.5-pro:batch";
     vi.mocked(prisma.bot.findMany).mockResolvedValue([
@@ -28,29 +28,12 @@ describe("model catalog offered to pickers", () => {
     const openrouter = json.filter((entry) => entry.provider === "openrouter");
     expect(
       openrouter.filter((entry) => entry.id.endsWith(":batch")).map((entry) => entry.id),
-    ).toEqual([saved]);
+    ).toEqual([]);
     expect(openrouter.some((entry) => entry.id === "anthropic/claude-haiku-5.5")).toBe(true);
   });
 });
 
 describe("model backup settings API", () => {
-  it("reads and saves a personal model when default-model billing is unavailable", async () => {
-    const { call, deps, roles } = setup();
-    const primary = { provider: availableModel.provider, modelId: availableModel.id };
-    deps.env.deploymentModelConfigured = true;
-    deps.billing = {
-      status: vi.fn().mockRejectedValue(new Error("Fixture billing read failed")),
-    } as unknown as NonNullable<typeof deps.billing>;
-
-    const save = await call("models/setRole", { role: "main", primary });
-    expect(save.response.status).toBe(200);
-    expect((await save.response.json()).json).toMatchObject({ primary, deploymentPrimary: null });
-    expect(roles()).toEqual([expect.objectContaining({ ...primary, position: 0 })]);
-    const read = await call("models/role", { role: "main" });
-    expect(read.response.status).toBe(200);
-    expect((await read.response.json()).json).toMatchObject({ primary, deploymentPrimary: null });
-  });
-
   it("replaces a Space's organization model only when a main model is chosen", async () => {
     const { call, prisma } = setup();
     const primary = { provider: availableModel.provider, modelId: availableModel.id };
@@ -212,7 +195,7 @@ describe("model backup settings API", () => {
   });
 
   it("rejects a known catalog model when its provider is disconnected without replacing saved backups", async () => {
-    const disconnectedModel = listPiCatalog().find(
+    const disconnectedModel = listModelCatalog().find(
       (entry) => entry.provider === "anthropic" && !entry.placeholder,
     )!;
     const existing = {
@@ -316,10 +299,10 @@ describe("Space model overrides", () => {
   });
 });
 
-const visionModel = listPiCatalog().find(
+const visionModel = listModelCatalog().find(
   (entry) => entry.provider === "openrouter" && !entry.placeholder && entry.images,
 )!;
-const textOnlyModel = listPiCatalog().find(
+const textOnlyModel = listModelCatalog().find(
   (entry) => entry.provider === "openrouter" && !entry.placeholder && entry.images === false,
 )!;
 
@@ -335,9 +318,9 @@ describe("role-based model settings API", () => {
         "RAKAZO_AUTO_REVIEW_PROVIDER",
         "RAKAZO_AUTO_REVIEW_MODEL",
         "RAKAZO_LOCAL_MODELS",
-        "PI_DEFAULT_PROVIDER",
-        "PI_DEFAULT_MODEL",
-        "PI_DEFAULT_CREDENTIALS",
+        "DEFAULT_MODEL_PROVIDER",
+        "DEFAULT_MODEL",
+        "DEFAULT_MODEL_CREDENTIALS",
         "OPENROUTER_API_KEY",
       ])
         vi.stubEnv(key, undefined);
@@ -385,36 +368,6 @@ describe("role-based model settings API", () => {
         });
       },
     );
-
-    it.each([true, false])(
-      "says whether the deployment pays for its approval default with credits on: %s",
-      async (credits) => {
-        clearApprovalEnvironment();
-        vi.stubEnv("OPENROUTER_API_KEY", "fake-key");
-        const { call } = setup({ credits });
-        for (const procedure of ["models/role", "models/setRole"]) {
-          const { response } = await call(procedure, { role: "approval" });
-          expect(response.status).toBe(200);
-          const view = (await response.json()).json;
-          expect(view.deploymentPrimary).toMatchObject({ provider: "openrouter" });
-          expect(view.deploymentIncluded).toBe(credits ? true : undefined);
-        }
-        const main = await call("models/role", { role: "main" });
-        expect((await main.response.json()).json.deploymentIncluded).toBeUndefined();
-      },
-    );
-
-    it("marks a verifier the deployment pays for as included", async () => {
-      clearApprovalEnvironment();
-      vi.stubEnv("RAKAZO_AUTO_REVIEW_PROVIDER", "jev");
-      vi.stubEnv("TYPESAFE_API_KEY", "fake-key");
-      const { call } = setup({ credits: true });
-      const { response } = await call("models/role", { role: "approval" });
-      expect((await response.json()).json).toMatchObject({
-        deploymentPrimary: { provider: "jev" },
-        deploymentIncluded: true,
-      });
-    });
 
     it("preserves a saved approval model when its connection is unavailable", async () => {
       clearApprovalEnvironment();
@@ -550,41 +503,32 @@ describe("role-based model settings API", () => {
       }
     });
 
-    it.each([true, false])(
-      "checks subscription access to an approval model against the live catalog: %s",
-      async (listed) => {
-        clearApprovalEnvironment();
-        vi.stubEnv("RAKAZO_AUTO_REVIEW_PROVIDER", "openai-codex");
-        vi.stubEnv("RAKAZO_AUTO_REVIEW_MODEL", "gpt-5.3-codex-spark");
-        const { call, deps } = setup({
-          credentialProvider: "openai-codex",
-          codexCatalog: {
-            read: vi.fn(async () =>
-              listed
-                ? [{ slug: "gpt-5.3-codex-spark", reasoningEfforts: [], supportsFastTier: false }]
-                : [],
-            ),
+    it("drops an approval model a ChatGPT sign-in cannot call", async () => {
+      clearApprovalEnvironment();
+      vi.stubEnv("RAKAZO_AUTO_REVIEW_PROVIDER", "openai-codex");
+      vi.stubEnv("RAKAZO_AUTO_REVIEW_MODEL", "gpt-5.3-codex-spark");
+      // The account's own model list does not answer, so the sign-in's default applies.
+      vi.stubGlobal("fetch", async () => new Response("", { status: 503 }));
+      onTestFinished(() => {
+        vi.unstubAllGlobals();
+      });
+      const { call, deps } = setup({ credentialProvider: "openai-codex" });
+      vi.mocked(deps.secrets.load).mockResolvedValue(
+        serializeModelSecret({
+          kind: "oauth",
+          credential: {
+            type: "oauth",
+            access: "fake-access",
+            refresh: "fake-refresh",
+            expires: Date.now() + 60_000,
+            accountId: "fixture-account",
           },
-        });
-        vi.mocked(deps.secrets.load).mockResolvedValue(
-          serializeModelSecret({
-            kind: "oauth",
-            credential: {
-              type: "oauth",
-              access: "fake-access",
-              refresh: "fake-refresh",
-              expires: Date.now() + 60_000,
-              accountId: "fixture-account",
-            },
-          }),
-        );
-        const { response } = await call("models/role", { role: "approval" });
-        expect(response.status).toBe(200);
-        expect((await response.json()).json.deploymentPrimary).toEqual(
-          listed ? { provider: "openai-codex", modelId: "gpt-5.3-codex-spark" } : null,
-        );
-      },
-    );
+        }),
+      );
+      const { response } = await call("models/role", { role: "approval" });
+      expect(response.status).toBe(200);
+      expect((await response.json()).json.deploymentPrimary).toBeNull();
+    });
 
     it("keeps reads and committed saves successful during a secret-store outage", async () => {
       clearApprovalEnvironment();
@@ -755,97 +699,7 @@ describe("role-based model settings API", () => {
     });
     expect(gone.response.status).toBe(400);
   });
-  it.each([false, true])(
-    "offers and accepts only serving personal connections alongside credits (credits=%s)",
-    async (credits) => {
-      const { call, prisma, deps } = setup();
-      if (credits) {
-        deps.billing = { modelCreditsEnabled: true } as never;
-        vi.stubEnv(
-          "MODEL_CREDIT_OFFERINGS",
-          JSON.stringify({
-            defaultOfferingId: "approved",
-            offerings: [
-              {
-                id: "approved",
-                connectionId: "operator",
-                provider: availableModel.provider,
-                modelId: availableModel.id,
-                price: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 },
-              },
-            ],
-          }),
-        );
-        Object.assign(prisma.userModelCredential, {
-          findUnique: vi.fn(async () => ({
-            id: "operator",
-            userId: "operator-owner",
-            provider: availableModel.provider,
-            secretId: "operator-secret",
-          })),
-        });
-      }
-      const connection = (id: string) => ({
-        id,
-        userId: owner.userId,
-        provider: "openrouter",
-        label: id,
-        secretId: `${id}-secret`,
-        createdAt: new Date(0),
-        updatedAt: new Date(0),
-        userPreferences: [],
-      });
-      Object.assign(prisma.userModelCredential, {
-        findMany: vi.fn(async () => [
-          connection("credential-personal"),
-          connection("credential-work"),
-        ]),
-        findFirst: vi.fn(async ({ where }: { where: { id: string } }) => connection(where.id)),
-      });
-      const serves = vi
-        .spyOn(adapters, "connectionServesModel")
-        .mockImplementation(
-          async (_deps, _userId, credential, _provider, modelId) =>
-            modelId !== availableModel.id || credential.secretId === "credential-personal-secret",
-        );
-      try {
-        for (const [procedure, input] of [
-          ["models/forRole", { role: "main" }],
-          ["models/list", null],
-        ] as const) {
-          const catalog = (await (await call(procedure, input)).response.json()).json as Array<{
-            id: string;
-            credentialIds?: string[];
-          }>;
-          expect(catalog.find((entry) => entry.id === availableModel.id)?.credentialIds).toEqual([
-            "credential-personal",
-          ]);
-        }
-        const model = { provider: availableModel.provider, modelId: availableModel.id };
-        const wrong = await call("models/setRole", {
-          role: "main",
-          primary: { ...model, credentialId: "credential-work" },
-        });
-        expect(wrong.response.status).toBe(400);
-        const right = await call("models/setRole", {
-          role: "main",
-          primary: { ...model, credentialId: "credential-personal" },
-        });
-        expect(right.response.status).toBe(200);
-        if (credits) {
-          const funded = await call("models/setRole", {
-            role: "main",
-            primary: { ...model, creditOfferingId: "approved" },
-          });
-          expect(funded.response.status).toBe(200);
-        }
-      } finally {
-        vi.unstubAllEnvs();
-        serves.mockRestore();
-      }
-    },
-  );
-  it("reads each connection's key and the saved choices once for the whole catalog", async () => {
+  it("offers and accepts only serving personal connections", async () => {
     const { call, prisma } = setup();
     const connection = (id: string) => ({
       id,
@@ -864,46 +718,44 @@ describe("role-based model settings API", () => {
       ]),
       findFirst: vi.fn(async ({ where }: { where: { id: string } }) => connection(where.id)),
     });
-    const secretRow = ({ where }: { where: { id: string } }) => ({
-      id: where.id,
-      ciphertext: `ciphertext-${where.id}`,
-    });
-    const findSecret = vi.fn(async (args: { where: { id: string } }) => secretRow(args));
-    Object.assign(prisma.secret, {
-      findFirst: findSecret,
-      findMany: vi.fn(async ({ where }: { where: { id: { in: string[] } } }) =>
-        where.id.in.map((id) => secretRow({ where: { id } })),
-      ),
-    });
-    // The work account's live list adds models the personal one does not list.
-    const bundled = listPiCatalog()
-      .filter((entry) => entry.provider === "openrouter" && !entry.placeholder)
-      .map((entry) => entry.id);
-    const liveOnly = bundled.slice(0, 20).map((id) => `${id}-preview`);
-    const lists = vi
-      .spyOn(adapters.ProviderCatalogCache.prototype, "read")
-      .mockImplementation(async ({ secretId }) =>
-        secretId === "credential-personal-secret" ? bundled : [...bundled, ...liveOnly],
+    const serves = vi
+      .spyOn(adapters, "connectionServesModel")
+      .mockImplementation(
+        async (_deps, _userId, credential, _provider, modelId) =>
+          modelId !== availableModel.id || credential.secretId === "credential-personal-secret",
       );
-    vi.stubEnv("RAKAZO_LIVE_MODEL_CATALOG", "on");
     try {
-      const catalog = (await (await call("models/forRole", { role: "main" })).response.json())
-        .json as Array<{ id: string; credentialIds?: string[] }>;
-      expect(catalog.filter((entry) => liveOnly.includes(entry.id))).toHaveLength(20);
-      expect(catalog.find((entry) => entry.id === liveOnly[0])?.credentialIds).toEqual([
-        "credential-work",
-      ]);
-      expect(findSecret).toHaveBeenCalledTimes(2);
-      // Once for the catalog itself and once for the connections that may serve it.
-      expect(prisma.bot.findMany).toHaveBeenCalledTimes(2);
+      for (const [procedure, input] of [
+        ["models/forRole", { role: "main" }],
+        ["models/list", null],
+      ] as const) {
+        const catalog = (await (await call(procedure, input)).response.json()).json as Array<{
+          id: string;
+          credentialIds?: string[];
+        }>;
+        expect(catalog.find((entry) => entry.id === availableModel.id)?.credentialIds).toEqual([
+          "credential-personal",
+        ]);
+      }
+      const model = { provider: availableModel.provider, modelId: availableModel.id };
+      const wrong = await call("models/setRole", {
+        role: "main",
+        primary: { ...model, credentialId: "credential-work" },
+      });
+      expect(wrong.response.status).toBe(400);
+      const right = await call("models/setRole", {
+        role: "main",
+        primary: { ...model, credentialId: "credential-personal" },
+      });
+      expect(right.response.status).toBe(200);
     } finally {
       vi.unstubAllEnvs();
-      lists.mockRestore();
+      serves.mockRestore();
     }
   });
   it("keeps the main model's effort when a list save repeats its primary", async () => {
     const { call, prisma, roles } = setup();
-    const [thinking, other] = listPiCatalog().filter(
+    const [thinking, other] = listModelCatalog().filter(
       (entry) =>
         entry.provider === "openrouter" &&
         !entry.placeholder &&
@@ -989,30 +841,4 @@ describe("role-based model settings API", () => {
     const legacy = await call("models/backups", {});
     expect((await legacy.response.json()).json).toEqual(backups);
   });
-});
-
-it("lets a deployment-managed model lead the main model like any other purpose", async () => {
-  vi.stubEnv("PI_DEFAULT_PROVIDER", "openrouter");
-  vi.stubEnv("OPENROUTER_API_KEY", "fake-hosted-key");
-  try {
-    const { call, prisma, roles } = setup({ credits: true });
-    const primary = { provider: availableModel.provider, modelId: availableModel.id };
-    const catalog = await call("models/forRole", { role: "main" });
-    expect((await catalog.response.json()).json).toContainEqual(
-      expect.objectContaining({ id: primary.modelId, managed: true }),
-    );
-    const main = await call("models/setRole", { role: "main", primary });
-    expect(main.response.status).toBe(200);
-    expect(roles()).toEqual([expect.objectContaining({ role: "main", position: 0 })]);
-    const preferences = prisma.userModelPreference as unknown as {
-      upsert: ReturnType<typeof vi.fn>;
-      updateMany: ReturnType<typeof vi.fn>;
-    };
-    expect(preferences.upsert).not.toHaveBeenCalled();
-    expect(preferences.updateMany).not.toHaveBeenCalled();
-    const approval = await call("models/setRole", { role: "approval", primary });
-    expect(approval.response.status).toBe(200);
-  } finally {
-    vi.unstubAllEnvs();
-  }
 });

@@ -3,16 +3,12 @@ import { VoiceAccountError } from "@rakazo/adapter-kit";
 import type { PrismaClient } from "@rakazo/db";
 import { findModelCredential, findModelCredentialById } from "@rakazo/db";
 import {
-  resolveStoredModelAuth,
-  withModelCredentialLock,
-} from "../models/model-credential-refresh.js";
-import {
   MODEL_PROVIDER_NOT_ALLOWED_ERROR,
   modelProviderAllowed,
   modelProviderAllowlist,
 } from "../models/model-provider-allowlist.js";
-import { isRetiredModelCredentialError } from "../runtime/pi/models/pi-oauth.js";
-import type { SecretCleanupDeps } from "../secrets/secret-cleanup.js";
+import { UnavailableModelForAuthError } from "../models/model-selection.js";
+import { storedModelKey } from "../models/sign-in/sign-in-refresh.js";
 import { voiceCatalogEntry } from "./voice-factory.js";
 
 /**
@@ -55,9 +51,11 @@ export function isModelConnectionVoiceSecret(plaintext: string): boolean {
 }
 
 export type VoiceKeyDeps = {
-  prisma: Pick<PrismaClient, "$transaction" | "userModelCredential" | "userModelPreference"> &
-    SecretCleanupDeps["prisma"];
-  secretStore: Pick<SecretStore, "load" | "put" | "delete" | "isRemote">;
+  prisma: Pick<
+    PrismaClient,
+    "$transaction" | "secret" | "userModelCredential" | "userModelPreference"
+  >;
+  secretStore: Pick<SecretStore, "load" | "put">;
 };
 
 /**
@@ -69,7 +67,6 @@ export async function resolveVoiceKey(
   scope: { userId: string; spaceId: string },
   provider: string,
   plaintext: string,
-  signal?: AbortSignal,
 ): Promise<string> {
   // Only a provider the catalog lets use the model connection may; elsewhere it is a pasted key.
   const link = parseModelConnectionVoiceSecret(plaintext);
@@ -88,34 +85,27 @@ export async function resolveVoiceKey(
     ? await findModelCredentialById(deps.prisma, owner, link.credentialId, provider)
     : await findModelCredential(deps.prisma, owner, provider);
   if (!credential) throw missing();
-  return withModelCredentialLock(credential.secretId, async () => {
-    const row = await deps.prisma.secret.findFirst({
-      where: { id: credential.secretId, userId: scope.userId, spaceId: null },
-    });
-    if (!row) throw missing();
-    const stored = await deps.secretStore.load(row.ciphertext, row.id);
-    try {
-      const { secret, apiKey } = await resolveStoredModelAuth(
-        deps.prisma,
-        deps.secretStore,
-        scope,
-        credential,
-        stored,
-        provider,
-        { signal },
-      );
-      if (!apiKey) throw missing();
-      // Audio requests carry no retention routing, so a protected connection is never borrowed.
-      if (secret.kind === "api_key" && secret.zeroDataRetention) {
-        throw new VoiceAccountError(
-          undefined,
-          "This model connection keeps zero data retention, which voice can't enforce. Add a separate key.",
-        );
-      }
-      return apiKey;
-    } catch (error) {
-      if (isRetiredModelCredentialError(error)) throw missing();
-      throw error;
-    }
+  const row = await deps.prisma.secret.findFirst({
+    where: { id: credential.secretId, userId: scope.userId, spaceId: null },
   });
+  if (!row) throw missing();
+  const stored = await deps.secretStore.load(row.ciphertext, row.id);
+  const { secret, apiKey } = await storedModelKey(
+    deps.prisma,
+    deps.secretStore,
+    scope,
+    credential,
+    stored,
+  ).catch((error: unknown) => {
+    throw error instanceof UnavailableModelForAuthError ? missing() : error;
+  });
+  if (!apiKey) throw missing();
+  // Audio requests carry no retention routing, so a protected connection is never borrowed.
+  if (secret.kind === "api_key" && secret.zeroDataRetention) {
+    throw new VoiceAccountError(
+      undefined,
+      "This model connection keeps zero data retention, which voice can't enforce. Add a separate key.",
+    );
+  }
+  return apiKey;
 }

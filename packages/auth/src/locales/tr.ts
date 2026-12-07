@@ -24,7 +24,6 @@ export const TR_MESSAGES: Record<string, string> = {
   "Enter this code in Rakazo to confirm it's you:":
     "Siz olduğunuzu onaylamak için bu kodu Rakazo’ya girin:",
   Unsubscribe: "Abonelikten çık",
-  "Open Rakazo": "Rakazo’yu açın",
   "We received your Rakazo plugin": "Rakazo eklentinizi aldık",
   "Thanks for submitting a plugin to the Rakazo marketplace.":
     "Rakazo pazaryerine eklenti gönderdiğiniz için teşekkürler.",
@@ -49,11 +48,6 @@ export const TR_MESSAGES: Record<string, string> = {
     "{name} sayfasındaki değişiklikleriniz onaylandı.",
   "We couldn't approve your changes to the {name} page.":
     "{name} sayfasındaki değişikliklerinizi onaylayamadık.",
-  "Your saved computer files will be deleted": "Kayıtlı bilgisayar dosyaların silinecek",
-  "Your saved computer files will be deleted on {date} unless you resubscribe.":
-    "Yeniden abone olmazsan kayıtlı bilgisayar dosyaların {date} tarihinde silinecek.",
-  "Your saved computer files will be deleted on {date} unless you choose a plan.":
-    "Bir plan seçmezsen kayıtlı bilgisayar dosyaların {date} tarihinde silinecek.",
   "{inviter} invited you to {organization} on Rakazo":
     "{inviter} sizi Rakazo'da {organization} kuruluşuna davet etti",
   "{inviter} invited you to join {organization} on Rakazo.":

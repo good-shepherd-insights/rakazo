@@ -2,6 +2,7 @@ import { execSync } from "node:child_process";
 import { globSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { agentRuntimeKind } from "@rakazo/adapters/agent-runtime-kind";
 import type { createApp } from "@rakazo/api/app";
 import { loadRootEnv } from "@rakazo/core/node/load-root-env";
 import type { runAsSystem as RunAsSystem } from "@rakazo/db";
@@ -26,7 +27,7 @@ const sandboxProvider = sandboxArg?.slice("--sandbox=".length) ?? "fake";
 const e2eSpec = specArg?.slice("--spec=".length);
 const e2eGrep = grepArg?.slice("--grep=".length);
 const shard = shardArg?.slice("--shard=".length);
-const agentRuntime = runtimeArg?.slice("--runtime=".length) ?? "scripted";
+const agentRuntime = agentRuntimeKind(runtimeArg?.slice("--runtime=".length) ?? "scripted");
 
 if (Number(integration) + Number(e2e) !== 1) {
   throw new Error("Pass exactly one of --integration or --e2e");
@@ -38,9 +39,6 @@ if (!["fake", "e2b", "novita", "daytona", "boat", "boxd", "instabox"].includes(s
 }
 if (integration && sandboxProvider !== "fake") {
   throw new Error("Integration tests only support the fake sandbox");
-}
-if (agentRuntime !== "pi" && agentRuntime !== "scripted") {
-  throw new Error('Runtime must be "pi" or "scripted"');
 }
 if (sandboxProvider === "e2b" && !process.env.E2B_API_KEY) {
   throw new Error("E2B_API_KEY is required when --sandbox=e2b");
@@ -87,7 +85,6 @@ async function main() {
     process.env.WAKEUP_DRIVER = "memory";
     process.env.SANDBOX_PROVIDER = sandboxProvider;
     process.env.AGENT_RUNTIME = agentRuntime;
-    process.env.RAKAZO_LIVE_MODEL_CATALOG = "off";
     if (!integration) {
       process.env.PHONE_CALLS_ENABLED = "true";
       process.env.INBOUND_EMAIL_DOMAIN = "bots.rakazo.test";
@@ -174,7 +171,7 @@ async function main() {
       {
         ComposioConnector,
         FakeComposioClient,
-        listPiCatalog,
+        listModelCatalog,
         DestinationEmulator,
         EmailEmulator,
         PipedreamConnector,
@@ -206,7 +203,7 @@ async function main() {
     const userDevices = agentRuntime === "scripted" ? new UserDeviceEmulator() : undefined;
     const handles = await createApp({
       databaseUrl,
-      modelConnectionFetch: createModelConnectionFixtureFetch(listPiCatalog()),
+      modelConnectionFetch: createModelConnectionFixtureFetch(listModelCatalog()),
       prisma: undefined,
       composio: new ComposioConnector({ client: new FakeComposioClient() }),
       connectors: [new DestinationEmulator()],

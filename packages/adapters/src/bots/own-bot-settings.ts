@@ -197,7 +197,6 @@ export async function listDefaultVoices(
     { userId: scope.userId, spaceId: scope.spaceId },
     credential.provider,
     plaintext,
-    context.signal,
   );
   return provider.listVoices(apiKey, context, { model: credential.speechModel || undefined });
 }

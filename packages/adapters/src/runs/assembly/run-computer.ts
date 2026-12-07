@@ -6,7 +6,6 @@ import {
   COMPUTER_RECOVERY_REQUIRED_ERROR,
   COMPUTER_START_FAILED_ERROR,
   COMPUTER_UNRESPONSIVE_ERROR,
-  isComputerAllowanceUsed,
 } from "@rakazo/contracts";
 import { ComputerRecoveryRequiredError } from "../../computers/computer-lifecycle.js";
 import { isSandboxDamagedError } from "../../computers/sandbox/sandbox-errors.js";
@@ -29,9 +28,7 @@ export function computerRunError(error: unknown): string {
   if (error instanceof ComputerRecoveryRequiredError) return COMPUTER_RECOVERY_REQUIRED_ERROR;
   if (computerNeedsRecovery(error)) return COMPUTER_DAMAGED_ERROR;
   const message = error instanceof Error ? error.message : "";
-  return COMPUTER_RUN_ERRORS.has(message) || isComputerAllowanceUsed(message)
-    ? message
-    : COMPUTER_START_FAILED_ERROR;
+  return COMPUTER_RUN_ERRORS.has(message) ? message : COMPUTER_START_FAILED_ERROR;
 }
 
 /** The run's computer failed to start; setup tries again, under the computer's own message. */

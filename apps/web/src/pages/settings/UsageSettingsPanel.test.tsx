@@ -97,19 +97,18 @@ type Input = {
   range: UsageDateRange;
 };
 
-const point = (modelCalls: number, totalTokens: number, costUsd: number | null) => ({
+const point = (modelCalls: number, totalTokens: number) => ({
   modelCalls,
   inputTokens: totalTokens - 1,
   outputTokens: 1,
   totalTokens,
-  costUsd,
 });
 
 const usageFor = (input: Input): UsageBreakdown => ({
   range: input.range,
   bots: [
-    { id: "bot-a", name: "Alpha", deleted: false, runs: 2, ...point(3, 400, 0.04) },
-    { id: "bot-b", name: "Old bot", deleted: true, runs: 1, ...point(1, 67, 0.003) },
+    { id: "bot-a", name: "Alpha", deleted: false, runs: 2, ...point(3, 400) },
+    { id: "bot-b", name: "Old bot", deleted: true, runs: 1, ...point(1, 67) },
   ],
   modelOptions: [
     { provider: "p:1", model: "m1" },
@@ -117,19 +116,19 @@ const usageFor = (input: Input): UsageBreakdown => ({
   ],
   totals: {
     runs: input.botId ? 2 : 3,
-    ...point(input.botId ? 3 : 4, input.botId ? 400 : 467, 0.04),
+    ...point(input.botId ? 3 : 4, input.botId ? 400 : 467),
   },
   models: [
     {
       provider: input.provider ?? "p:1",
       model: input.model ?? "m1",
-      ...point(3, 400, 0.04),
+      ...point(3, 400),
       cachedTokens: 250,
     },
   ],
   routines: [],
   overTimeUnit: "day",
-  overTime: [{ date: "2026-11-10", ...point(3, 400, 0.04) }],
+  overTime: [{ date: "2026-11-10", ...point(3, 400) }],
 });
 
 const settle = () => act(flush);
@@ -205,13 +204,13 @@ afterEach(() => {
 });
 
 it("shows the routine split only when the selection includes routine usage", async () => {
-  const other = { id: null, name: null, botName: null, runs: 1, ...point(2, 167, 0.01) };
+  const other = { id: null, name: null, botName: null, runs: 1, ...point(2, 167) };
   const routine = {
     id: "routine-a",
     name: "Morning brief",
     botName: "Alpha",
     runs: 2,
-    ...point(2, 300, 0.03),
+    ...point(2, 300),
   };
   const panel = await renderPanel([], [], (input) => ({
     ...usageFor(input),
@@ -226,8 +225,8 @@ it("shows the routine split only when the selection includes routine usage", asy
         [...row.querySelectorAll("td")].map((cell) => cell.textContent),
       ),
     ).toEqual([
-      ["Morning briefAlpha", "2", "300", "$0.03"],
-      ["Chats and other work", "1", "167", "$0.01"],
+      ["Morning briefAlpha", "2", "300"],
+      ["Chats and other work", "1", "167"],
     ]);
     await panel.choose("Bot", "Alpha");
     expect(table!.isConnected).toBe(false);
@@ -240,17 +239,17 @@ it("shows every bot's usage first, then narrows it by bot, model and date range"
   const panel = await renderPanel();
   try {
     expect(breakdown.fetch).toHaveBeenLastCalledWith({ range: "30d" });
-    expect(panel.totals()).toEqual(["3", "467", "$0.04"]);
+    expect(panel.totals()).toEqual(["3", "467"]);
     expect(await panel.options("Bot")).toEqual(["All bots", "Alpha", "Old bot (deleted)"]);
     expect(
       [...panel.container.querySelectorAll("tbody tr")].map((row) =>
         [...row.querySelectorAll("td")].map((cell) => cell.textContent),
       ),
-    ).toEqual([["2. Unlisted model", "3", "399", "250", "1", "$0.04"]]);
+    ).toEqual([["2. Unlisted model", "3", "399", "250", "1"]]);
 
     await panel.choose("Bot", "Alpha");
     expect(breakdown.fetch).toHaveBeenLastCalledWith({ range: "30d", botId: "bot-a" });
-    expect(panel.totals()).toEqual(["2", "400", "$0.04"]);
+    expect(panel.totals()).toEqual(["2", "400"]);
 
     // The model list keeps every model, and a provider id with a colon survives the round trip.
     await panel.choose("Model", "2. Unlisted model");
@@ -307,7 +306,7 @@ it("goes back to all bots when the chosen bot has no usage in the new range", as
     expect(panel.chosen("Bot")).toBe("Old bot (deleted)");
     breakdown.fetch.mockImplementation(async (input: Input) => ({
       ...usageFor(input),
-      bots: [{ id: "bot-a", name: "Alpha", deleted: false, runs: 2, ...point(3, 400, 0.04) }],
+      bots: [{ id: "bot-a", name: "Alpha", deleted: false, runs: 2, ...point(3, 400) }],
     }));
     await panel.pick("Today");
     expect(panel.chosen("Bot")).toBe("All bots");
@@ -320,17 +319,17 @@ it("goes back to all bots when the chosen bot has no usage in the new range", as
 it("does not show the previous selection's numbers while the next one loads", async () => {
   const panel = await renderPanel();
   try {
-    expect(panel.totals()).toEqual(["3", "467", "$0.04"]);
+    expect(panel.totals()).toEqual(["3", "467"]);
     const pending = deferred<unknown>();
     breakdown.fetch.mockImplementation(() => pending.promise);
     await panel.pick("Today");
-    expect(panel.totals()).toEqual(["—", "—", "—"]);
+    expect(panel.totals()).toEqual(["—", "—"]);
     expect(panel.container.textContent).toContain("Loading usage…");
     // The filters stay usable from the last result.
     expect(await panel.options("Bot")).toEqual(["All bots", "Alpha", "Old bot (deleted)"]);
     await act(async () => pending.resolve(usageFor({ range: "today" })));
     await settle();
-    expect(panel.totals()).toEqual(["3", "467", "$0.04"]);
+    expect(panel.totals()).toEqual(["3", "467"]);
   } finally {
     await panel.unmount();
   }
@@ -344,13 +343,13 @@ it("marks a token total that leaves out calls with no count", async () => {
       return { ...usage, totals: { ...usage.totals, tokensPartial: true } };
     });
     await panel.pick("Today");
-    expect(panel.totals()).toEqual(["3", "467+", "$0.04"]);
+    expect(panel.totals()).toEqual(["3", "467+"]);
   } finally {
     await panel.unmount();
   }
 });
 
-it("says the request failed instead of showing zero spend", async () => {
+it("says the request failed instead of showing zero usage", async () => {
   const panel = await renderPanel();
   try {
     await panel.choose("Bot", "Alpha");
@@ -359,7 +358,7 @@ it("says the request failed instead of showing zero spend", async () => {
     await panel.pick("Today");
     expect(panel.chosen("Bot")).toBe("Alpha");
     expect(panel.chosen("Model")).toBe("2. Unlisted model");
-    expect(panel.totals()).toEqual(["—", "—", "—"]);
+    expect(panel.totals()).toEqual(["—", "—"]);
     expect(panel.container.textContent).toContain("Could not load usage.");
     expect(panel.container.textContent).not.toContain("No usage for this selection.");
   } finally {
@@ -395,7 +394,7 @@ it("draws every bar on one baseline and puts the dates in a separate row", async
   try {
     const days = Array.from({ length: 30 }, (_, i) => ({
       date: `2026-10-${String(i + 1).padStart(2, "0")}`,
-      ...point(1, i === 29 ? 900 : 100, 0.01),
+      ...point(1, i === 29 ? 900 : 100),
     }));
     breakdown.fetch.mockImplementation(async (input: Input) => ({
       ...usageFor(input),
@@ -441,8 +440,8 @@ it("names models and providers by their labels, and hides identifiers when none 
         { provider: "custom", model: "my-model" },
       ],
       models: [
-        { provider: "openai-codex", model: "gpt-6-luna", ...point(3, 400, 0.04) },
-        { provider: "custom", model: "my-model", ...point(1, 10, 0.001) },
+        { provider: "openai-codex", model: "gpt-6-luna", ...point(3, 400) },
+        { provider: "custom", model: "my-model", ...point(1, 10) },
       ],
     }));
     await panel.pick("7 days");
@@ -469,7 +468,7 @@ it("distinguishes a failed catalog read from an unlisted model", async () => {
   try {
     expect(panel.container.textContent).toContain("Model name unavailable");
     expect(panel.container.textContent).not.toContain("Unlisted model");
-    expect(panel.totals()).toEqual(["3", "467", "$0.04"]);
+    expect(panel.totals()).toEqual(["3", "467"]);
   } finally {
     await panel.unmount();
   }
@@ -487,7 +486,7 @@ it("uses stable matching references for table rows and colliding final filter la
     breakdown.fetch.mockImplementation(async (input: Input) => ({
       ...usageFor(input),
       modelOptions: options,
-      models: options.map((option) => ({ ...option, ...point(1, 10, 0.001) })),
+      models: options.map((option) => ({ ...option, ...point(1, 10) })),
     }));
     await panel.pick("7 days");
     const labels = ["1. Foo (Bar)", "2. Foo (Bar)", "3. Foo (Baz)"];
@@ -521,7 +520,7 @@ it("keeps a known provider name when the recorded model is no longer listed", as
     breakdown.fetch.mockImplementation(async (input: Input) => ({
       ...usageFor(input),
       modelOptions: [{ provider: "alpha", model: "retired-opaque-id" }],
-      models: [{ provider: "alpha", model: "retired-opaque-id", ...point(1, 10, 0.001) }],
+      models: [{ provider: "alpha", model: "retired-opaque-id", ...point(1, 10) }],
     }));
     await panel.pick("7 days");
     expect(panel.container.querySelector("tbody tr td")?.textContent).toBe(
@@ -540,7 +539,7 @@ it("names an image model from the member's media models", async () => {
     breakdown.fetch.mockImplementation(async (input: Input) => ({
       ...usageFor(input),
       modelOptions: [{ provider: "alpha", model: "draw-2" }],
-      models: [{ provider: "alpha", model: "draw-2", ...point(1, 0, 0.04) }],
+      models: [{ provider: "alpha", model: "draw-2", ...point(1, 0) }],
     }));
     await panel.pick("7 days");
     expect(await panel.options("Model")).toEqual(["All models", "Draw 2"]);
@@ -557,8 +556,8 @@ it("keeps cached catalog names and unlisted labels after a failed refresh", asyn
     breakdown.fetch.mockImplementation(async (input: Input) => ({
       ...usageFor(input),
       models: [
-        { provider: "p:1", model: "m1", ...point(1, 10, 0.001) },
-        { provider: "p", model: "m2", ...point(1, 10, 0.001) },
+        { provider: "p:1", model: "m1", ...point(1, 10) },
+        { provider: "p", model: "m2", ...point(1, 10) },
       ],
     }));
     await panel.pick("7 days");

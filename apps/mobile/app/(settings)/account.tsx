@@ -1,7 +1,7 @@
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import type { BillingStatus, PlanLimits, UsageSummary } from "@rakazo/contracts";
-import { hasLab, modelCreditsUsd } from "@rakazo/contracts";
+import type { PlanLimits, UsageSummary } from "@rakazo/contracts";
+import { hasLab } from "@rakazo/contracts";
 import { accountDisplay, formatTimeUntil } from "@rakazo/core";
 import type { Href } from "expo-router";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
@@ -28,7 +28,6 @@ import type { MobileMe } from "../../lib/api/mobile-types";
 import { errorText } from "../../lib/api/user-error";
 import { signOut } from "../../lib/auth/api-auth";
 import { replaceWithSignIn } from "../../lib/auth/auth-routing";
-import { selfHosted, showSelfHostedSupport } from "../../lib/billing/self-hosted-support";
 import { endCallBeforeSessionEnd } from "../../lib/calls/call-session";
 import { appUsageSupported } from "../../lib/devices/app-usage";
 import { dateLocaleForUi, useUiLocale } from "../../lib/i18n/i18n";
@@ -64,10 +63,8 @@ export default function Account() {
   const signOutStarted = useRef(false);
   const [signOutError, setSignOutError] = useState<string | null>(null);
   const [usage, setUsage] = useState<UsageSummary | null>(null);
-  // Subscription allowances and a credit balance show only for members who have them.
+  // Subscription allowances show only for members who have them.
   const [plans, setPlans] = useState<PlanLimits[]>([]);
-  const [creditsUsd, setCreditsUsd] = useState<number | null>(null);
-  const [media, setMedia] = useState<BillingStatus["media"]>();
   // Messaging appears only on servers that have a chat app connected, as on web.
   const [messagingEnabled, setMessagingEnabled] = useState(false);
   const stacked = useStackedSettings();
@@ -125,12 +122,6 @@ export default function Account() {
     void rpc("usage/limits")
       .then(setPlans)
       .catch(() => undefined);
-    void rpc("billing/status")
-      .then((status) => {
-        setCreditsUsd(modelCreditsUsd(status));
-        setMedia(status.media);
-      })
-      .catch(() => undefined);
   }, []);
 
   // Checked on every visit, so a failed check never hides Messaging for good.
@@ -149,18 +140,8 @@ export default function Account() {
   );
 
   const count = new Intl.NumberFormat(dateLocaleForUi(locale));
-  const usd = new Intl.NumberFormat(dateLocaleForUi(locale), {
-    style: "currency",
-    currency: "USD",
-  });
   const tokenCount = (value: number | null | undefined) =>
     value == null ? "—" : count.format(value);
-  const cost = (value: number | null | undefined) =>
-    value == null
-      ? undefined
-      : value > 0 && value < 0.01
-        ? `<${usd.format(0.01)}`
-        : usd.format(value);
   const usageBlock = (
     <SettingsRow
       key="usage"
@@ -171,26 +152,8 @@ export default function Account() {
           ? t`${ph({ runs: count.format(usage.runs) })} runs, ${ph({ tokens: tokenCount(usage.totalTokens) })} tokens`
           : undefined
       }
-      value={cost(usage?.costUsd)}
     />
   );
-  const creditsRow =
-    creditsUsd !== null ? (
-      <SettingsRow
-        key="credits"
-        accessible
-        title={t`Credits`}
-        value={t`${ph({ amount: usd.format(creditsUsd) })} left`}
-      />
-    ) : null;
-  const mediaRow = media ? (
-    <SettingsRow
-      key="media"
-      accessible
-      title={t`Images and video`}
-      value={t`${ph({ left: usd.format(media.leftCents / 100) })} of ${ph({ limit: usd.format(media.limitCents / 100) })} left`}
-    />
-  ) : null;
   const period = { session: t`Session`, week: t`Weekly`, month: t`Monthly` };
   const planGroups = plans.map((plan) => (
     <SettingsGroup
@@ -219,7 +182,6 @@ export default function Account() {
           accessible
           title={row.model}
           detail={`${row.provider}, ${t`${ph({ calls: count.format(row.modelCalls) })} calls, ${ph({ tokens: tokenCount(row.totalTokens) })} tokens`}`}
-          value={cost(row.costUsd)}
         />
       ))}
     </SettingsGroup>
@@ -287,11 +249,7 @@ export default function Account() {
       >
         {focus === "usage" ? (
           <>
-            <SettingsGroup>
-              {usageBlock}
-              {creditsRow}
-              {mediaRow}
-            </SettingsGroup>
+            <SettingsGroup>{usageBlock}</SettingsGroup>
             {planGroups}
             {usageModels}
           </>
@@ -308,7 +266,6 @@ export default function Account() {
             onPress={() => router.push("/profile")}
           />
           {focus !== "usage" ? usageBlock : null}
-          {focus !== "usage" ? creditsRow : null}
         </SettingsGroup>
         {focus !== "usage" ? planGroups : null}
 
@@ -431,33 +388,16 @@ export default function Account() {
             href: "/spaces",
             icon: { ios: "square.stack", android: "layers-outline" },
           })}
-          {me?.billingEnabled
-            ? settingsLink({
-                title: t`Billing`,
-                href: "/billing",
-                icon: { ios: "creditcard", android: "card-outline" },
-              })
-            : null}
         </SettingsGroup>
 
-        {writeReviewUrl() || selfHosted() ? (
+        {writeReviewUrl() ? (
           <SettingsGroup>
-            {selfHosted() ? (
-              <SettingsRow
-                accessibilityRole="button"
-                leading={icon({ ios: "heart", android: "heart-outline" })}
-                title={t`Support Rakazo`}
-                onPress={showSelfHostedSupport}
-              />
-            ) : null}
-            {writeReviewUrl() ? (
-              <SettingsRow
-                accessibilityRole="button"
-                leading={icon({ ios: "star", android: "star-outline" })}
-                title={t`Rate Rakazo`}
-                onPress={openWriteReview}
-              />
-            ) : null}
+            <SettingsRow
+              accessibilityRole="button"
+              leading={icon({ ios: "star", android: "star-outline" })}
+              title={t`Rate Rakazo`}
+              onPress={openWriteReview}
+            />
           </SettingsGroup>
         ) : null}
 

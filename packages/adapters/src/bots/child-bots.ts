@@ -48,7 +48,6 @@ import type { MeetingService } from "../meetings/meeting-service.js";
 import { purgeClearedConversationMemory } from "../memory/conversation-memory-cleanup.js";
 import type { MemoryProviderResolver } from "../memory/memory-provider-factory.js";
 import { wakeRun } from "../runs/wakeups/wake-run.js";
-import { removePiBotSessions } from "../runtime/pi/pi-session.js";
 import { forgetPageShareSecrets } from "../secrets/vault/page-share-secrets.js";
 import { removeAgentHome, removeAgentHomeFolders } from "../storage/home.js";
 
@@ -443,8 +442,6 @@ export async function destroyBot(
     const destroyed = deps.sandbox.destroy(toComputerRef(dedicated), context);
     await (options.strictTeardown ? destroyed : destroyed.catch(() => undefined));
   }
-  // Keep the bot deletion transaction from committing if raw transcript cleanup fails.
-  await removePiBotSessions(deps.dataDir, bot.userId, bot.id);
   // Deleting the bot deletes its thread, so this waits out snapshot reads holding that row.
   const deletion = await withTransactionRetry(() =>
     deps.prisma.$transaction(async (tx) => {

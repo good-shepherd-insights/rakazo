@@ -15,22 +15,19 @@ import { redactSecrets } from "@rakazo/core";
 import { sitesInText } from "@rakazo/core/egress";
 import { z } from "zod";
 import { resolveDeploymentModel } from "../models/deployment-model.js";
+import { LOCAL_PROVIDER_ID, localModelIds } from "../models/local-provider-id.js";
 import { parseModelJson } from "../models/model-json.js";
 import { secretValuesToRedact } from "../models/model-secret.js";
-import { LOCAL_PROVIDER_ID } from "../runtime/pi/models/pi-local-provider.js";
-import { localModelIds } from "../runtime/pi/models/pi-local-provider-id.js";
 import {
   autoReviewInstructions,
   buildAutoReviewPrompt,
   truncateReviewText,
 } from "./auto-review.prompt.js";
-import { decisionModel, includedDecisionModel } from "./decision-models.js";
+import { decisionModel } from "./decision-models.js";
 
 const DEFAULT_TIMEOUT_MS = 10_000;
 const MAX_ARGS_CHARS = 8_000;
 const MAX_REASON_CHARS = 160;
-const SENSITIVE_REVIEW_ARG_KEY =
-  /password|secret|token|api[_-]?key|authorization|cookie|credential/i;
 
 export type AutoReviewChecker = {
   provider: string;
@@ -39,9 +36,6 @@ export type AutoReviewChecker = {
   thinkingLevel?: AgentRunModel["thinkingLevel"];
   /** The connection the approval choice is pinned to. */
   credentialId?: string;
-  creditOfferingId?: string;
-  /** The deployment's operator-funded reviewer, added last so a member's unusable choice still gets a decision. */
-  included?: true;
 };
 
 export type AutoReviewJudgeResult = AutoReviewResult;
@@ -99,12 +93,11 @@ export function resolveAutoReviewProviderKind(
 }
 
 /**
- * Prefer explicit env overrides, then local models, then PI_DEFAULT_*.
+ * Prefer explicit env overrides, then local models, then the deployment default model (DEFAULT_MODEL_*).
  * Returns null only when there is no model id to try.
  */
 export function resolveAutoReviewChecker(
   env: NodeJS.ProcessEnv = process.env,
-  included = false,
 ): AutoReviewChecker | null {
   const kind = resolveAutoReviewProviderKind(env);
   if (kind === "jev") {
@@ -123,11 +116,6 @@ export function resolveAutoReviewChecker(
     return { provider: overrideProvider, model: overrideModel };
   }
 
-  if (included && !overrideProvider && !overrideModel) {
-    const model = includedDecisionModel(env);
-    if (model) return { provider: model.provider, model: model.id };
-  }
-
   const localIds = localModelIds(env);
   if (localIds[0]) {
     return { provider: LOCAL_PROVIDER_ID, model: localIds[0]! };
@@ -136,43 +124,6 @@ export function resolveAutoReviewChecker(
   const deployment = resolveDeploymentModel(env);
   if (!deployment.model) return null;
   return { provider: deployment.provider, model: deployment.model };
-}
-
-/**
- * The deployment's operator-funded reviewer, when hosted credits include one. It is what a
- * member who chose no approval model runs, and needs no connection or credits of theirs.
- */
-export function includedReviewChecker(
-  creditsEnabled: boolean,
-  env: NodeJS.ProcessEnv = process.env,
-): AutoReviewChecker | null {
-  if (!creditsEnabled) return null;
-  const checker = resolveAutoReviewChecker(env, true);
-  if (
-    !checker ||
-    !decisionModel(checker.provider, checker.model) ||
-    !isAutoReviewCheckerConfigured({ env, checker })
-  )
-    return null;
-  return { ...checker, included: true };
-}
-
-/**
- * Whether the deployment pays for its default reviewer, as runs fund it for a member who chose
- * no approval model: with hosted credits on, a configured decision model or verifier.
- */
-export function deploymentPaysForReview(
-  checker: AutoReviewChecker,
-  creditsEnabled: boolean,
-  env: NodeJS.ProcessEnv = process.env,
-): boolean {
-  return (
-    creditsEnabled &&
-    (Boolean(decisionModel(checker.provider, checker.model)) ||
-      checker.provider === JEV_AUTO_REVIEW_PROVIDER ||
-      checker.provider === SCRIPTED_AUTO_REVIEW_PROVIDER) &&
-    isAutoReviewCheckerConfigured({ env, checker })
-  );
 }
 
 /**
@@ -198,54 +149,6 @@ export function isAutoReviewCheckerConfigured(input: {
   if (env.OPENROUTER_API_KEY?.trim() && checker.provider === "openrouter") return true;
   if (env.ANTHROPIC_API_KEY?.trim() && checker.provider === "anthropic") return true;
   return Boolean(input.hasUserCredentialForProvider?.(checker.provider));
-}
-
-export function redactToolArgsForReview(
-  args: Record<string, unknown>,
-  secrets: string[],
-): Record<string, unknown> {
-  const redacted: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(args)) {
-    const redactedKey = redactSecrets(key, secrets);
-    if (SENSITIVE_REVIEW_ARG_KEY.test(key)) {
-      redacted[redactedKey] = "[redacted]";
-      continue;
-    }
-    if (typeof value === "string") {
-      redacted[redactedKey] = redactSecrets(value, secrets);
-      continue;
-    }
-    if (value == null || typeof value === "number" || typeof value === "boolean") {
-      redacted[redactedKey] = value;
-      continue;
-    }
-    try {
-      const serialized = JSON.stringify(value);
-      redacted[redactedKey] =
-        serialized === undefined
-          ? "[unserializable]"
-          : redactNestedReviewValue(JSON.parse(serialized), secrets);
-    } catch {
-      redacted[redactedKey] = "[unserializable]";
-    }
-  }
-  return redacted;
-}
-
-function redactNestedReviewValue(value: unknown, secrets: string[]): unknown {
-  if (typeof value === "string") return redactSecrets(value, secrets);
-  if (Array.isArray(value)) {
-    return value.map((item) => redactNestedReviewValue(item, secrets));
-  }
-  if (value == null || typeof value !== "object") return value;
-  return Object.fromEntries(
-    Object.entries(value).map(([key, nestedValue]) => [
-      redactSecrets(key, secrets),
-      SENSITIVE_REVIEW_ARG_KEY.test(key)
-        ? "[redacted]"
-        : redactNestedReviewValue(nestedValue, secrets),
-    ]),
-  );
 }
 
 /**
@@ -510,8 +413,6 @@ export async function runAutoReviewJudge(
             reasoning: input.reasoning,
             thinkingLevel: input.checker.thinkingLevel ?? null,
             oauth: input.oauth,
-            callObserver: input.callObserver,
-            billing: input.billing,
           },
         },
         {
@@ -599,8 +500,6 @@ export type LlmAutoReviewOptions = {
   maxTokens?: number;
   reasoning?: boolean;
   oauth?: AgentRunModel["oauth"];
-  callObserver?: AgentRunModel["callObserver"];
-  billing?: AgentRunModel["billing"];
   runId: string;
   spaceId: string;
   userId: string;

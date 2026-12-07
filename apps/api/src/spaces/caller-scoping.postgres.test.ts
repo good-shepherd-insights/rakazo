@@ -101,10 +101,10 @@ describePostgres("caller and tenant scoping (PostgreSQL)", () => {
       runAsTenant(actorA, () =>
         assertThreadImageInput(prismaFor(), actorA, botId, image, undefined, configuration),
       );
+    // The bot's model has no connection here, so the deployment's text-only model answers.
     const hosted = () => ({
       secrets: { load: vi.fn(async () => "unused") },
-      deployment: null,
-      hostedProvider: TEXT_ONLY.modelProvider,
+      deployment: { provider: TEXT_ONLY.modelProvider, model: TEXT_ONLY.modelId },
     });
 
     it("reads the space's bots, whoever created them, and none elsewhere", async () => {
@@ -113,69 +113,68 @@ describePostgres("caller and tenant scoping (PostgreSQL)", () => {
       const elsewhere = await bot(other, userA, TEXT_ONLY);
 
       await expect(admit(own.id, hosted())).rejects.toMatchObject({ code: "CONFLICT" });
-      // Everyone in a space shares its bots, and a run uses the bot's own model.
+      // Everyone in a space shares its bots.
       await expect(admit(neighbors.id, hosted())).rejects.toMatchObject({ code: "CONFLICT" });
       await expect(admit(elsewhere.id, hosted())).resolves.toBeUndefined();
     });
 
-    it.each([
-      ["openai-compatible", CUSTOM_MODEL],
-      ["openai-codex", "gpt-5.5"],
-    ])("decrypts only the caller's account secret for %s", async (provider, modelId) => {
-      const target = await bot(shared, userA, { modelProvider: provider, modelId });
-      const credential = await system.userModelCredential.create({
-        data: {
-          userId: userA,
-          provider,
-          label: "Scoped",
-          secretId: (await secret(userA, null)).id,
-        },
-      });
-      const configured = () => {
-        const load = vi.fn(async (_ciphertext: string, _ref?: string) =>
-          JSON.stringify({
-            kind: "openai_compatible",
-            baseUrl: "http://127.0.0.1:9/v1",
-            visionModelIds: [CUSTOM_MODEL],
-          }),
-        );
-        return {
-          load,
-          configuration: {
-            secrets: { load } as Pick<SecretStore, "load">,
-            deployment: null,
-            codexCatalog: { read: vi.fn(async () => undefined) },
+    it.each([["openai-compatible", CUSTOM_MODEL]])(
+      "decrypts only the caller's account secret for %s",
+      async (provider, modelId) => {
+        const target = await bot(shared, userA, { modelProvider: provider, modelId });
+        const credential = await system.userModelCredential.create({
+          data: {
+            userId: userA,
+            provider,
+            label: "Scoped",
+            secretId: (await secret(userA, null)).id,
           },
-        };
-      };
-      const decryptedWith = async (secretId: string) => {
-        await system.userModelCredential.update({
-          where: { id: credential.id },
-          data: { secretId },
         });
-        const { load, configuration } = configured();
-        const outcome = await admit(target.id, configuration).then(
-          () => "admitted",
-          () => "refused",
-        );
-        return { outcome, refs: load.mock.calls.map((call) => call[1]) };
-      };
+        const configured = () => {
+          const load = vi.fn(async (_ciphertext: string, _ref?: string) =>
+            JSON.stringify({
+              kind: "openai_compatible",
+              baseUrl: "http://127.0.0.1:9/v1",
+              visionModelIds: [CUSTOM_MODEL],
+            }),
+          );
+          return {
+            load,
+            configuration: {
+              secrets: { load } as Pick<SecretStore, "load">,
+              deployment: null,
+            },
+          };
+        };
+        const decryptedWith = async (secretId: string) => {
+          await system.userModelCredential.update({
+            where: { id: credential.id },
+            data: { secretId },
+          });
+          const { load, configuration } = configured();
+          const outcome = await admit(target.id, configuration).then(
+            () => "admitted",
+            () => "refused",
+          );
+          return { outcome, refs: load.mock.calls.map((call) => call[1]) };
+        };
 
-      const ownSecret = credential.secretId;
-      const own = await decryptedWith(ownSecret);
-      expect(own.refs).toContain(ownSecret);
-      if (provider === "openai-compatible") expect(own.outcome).toBe("admitted");
+        const ownSecret = credential.secretId;
+        const own = await decryptedWith(ownSecret);
+        expect(own.refs).toContain(ownSecret);
+        if (provider === "openai-compatible") expect(own.outcome).toBe("admitted");
 
-      for (const foreign of [
-        await secret(userB, null),
-        await secret(userB, shared),
-        await secret(userA, shared),
-      ]) {
-        const read = await decryptedWith(foreign.id);
-        expect(read.refs).not.toContain(foreign.id);
-        if (provider === "openai-compatible") expect(read.outcome).toBe("refused");
-      }
-    });
+        for (const foreign of [
+          await secret(userB, null),
+          await secret(userB, shared),
+          await secret(userA, shared),
+        ]) {
+          const read = await decryptedWith(foreign.id);
+          expect(read.refs).not.toContain(foreign.id);
+          if (provider === "openai-compatible") expect(read.outcome).toBe("refused");
+        }
+      },
+    );
   });
 
   it("starts only the target bot's webhook routines in its own space", async () => {

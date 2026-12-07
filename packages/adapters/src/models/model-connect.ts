@@ -1,4 +1,3 @@
-import { getSupportedThinkingLevels } from "@earendil-works/pi-ai";
 import type {
   ModelConnectInput,
   ModelCredential,
@@ -7,32 +6,26 @@ import type {
 } from "@rakazo/contracts";
 import {
   assertHeaderSafeApiKey,
-  OPENAI_COMPATIBLE_PROVIDER_ID as CONTRACT_OPENAI_COMPAT,
-  canonicalPiProviderId,
+  canonicalProviderId,
   MAX_ENABLED_MODEL_IDS,
   modelOutputLeavesInputRoom,
-} from "@rakazo/contracts";
-import { modelCredentialAuthKind } from "../runtime/pi/models/pi-catalog-availability.js";
-import { CHATGPT_OAUTH_PROVIDER } from "../runtime/pi/models/pi-oauth.js";
-import {
   OPENAI_COMPATIBLE_PROVIDER_ID,
-  openAiCompatibleModel,
-  openAiCompatibleVisionModelIds,
-  prepareOpenAiCompatibleConnect,
-} from "../runtime/pi/models/pi-openai-compatible-provider.js";
+} from "@rakazo/contracts";
+import { supportedThinkingLevels } from "../runtime/thinking-levels.js";
+import { modelCredentialAuthKind } from "./catalog/catalog-availability.js";
+import { compatibleEndpointPreset } from "./compatible-endpoint-presets.js";
 import {
   cloudflareModelConfigMessage,
   cloudflareModelRouting,
   isCloudflareModelProvider,
 } from "./endpoints/cloudflare-ai-gateway.js";
-import { dataRetentionForConnect } from "./endpoints/data-retention.js";
-import { vertexRoutingForConnect } from "./endpoints/google-vertex-routing.js";
-import type { ListedModelDetails } from "./endpoints/listed-model-details.js";
 import {
-  compatibleEndpointPreset,
-  normalizeOpenAiCompatibleBaseUrl,
+  assertAllowedOpenAiCompatibleUrl,
+  assertHttpsForKeyedOpenAiCompatibleUrl,
 } from "./endpoints/openai-compatible-url.js";
+import { openAiCompatibleVisionModelIds } from "./model-modalities.js";
 import { modelProviderDefinition } from "./model-provider-registry.js";
+import { compatibleModelCard } from "./model-resolver.js";
 import type { StoredModelSecret } from "./model-secret.js";
 import { parseModelSecret, serializeModelSecret } from "./model-secret.js";
 import { enabledOpenAiCompatibleModelIds } from "./model-selection.js";
@@ -42,43 +35,45 @@ import {
   modelIdSupportsImages,
   updateModelImageCapabilities,
 } from "./model-vision.js";
+import { isRetiredProvider } from "./retired-providers.js";
+import { CHATGPT_OAUTH_PROVIDER } from "./sign-in/sign-in-session.js";
 
+// hand-rolled: HR-95 UNAPPROVED (awaiting owner approval)
+function prepareOpenAiCompatibleConnect(
+  input: {
+    baseUrl?: string;
+    modelId?: string;
+    apiKey?: string;
+    headers?: Record<string, string>;
+  },
+  policy?: { allowPrivate?: boolean },
+): {
+  baseUrl: string;
+  modelId: string;
+  apiKey?: string;
+} {
+  const baseUrl = input.baseUrl?.trim();
+  const modelId = input.modelId?.trim();
+  if (!baseUrl) throw new Error("Base URL is required for OpenAI-compatible models");
+  if (!modelId) throw new Error("Model id is required for OpenAI-compatible models");
+  const allowed = assertAllowedOpenAiCompatibleUrl(baseUrl, policy);
+  const apiKey = input.apiKey?.trim();
+  assertHttpsForKeyedOpenAiCompatibleUrl(
+    allowed,
+    apiKey,
+    Object.keys(input.headers ?? {}).length > 0,
+  );
+  const normalized = allowed.href;
+  return apiKey ? { baseUrl: normalized, modelId, apiKey } : { baseUrl: normalized, modelId };
+}
+
+// primitive: none (the HR-95 region ends here; what follows is the app's own connection settings)
 export type BuildModelConnectOptions = {
   /** Skip writing visionModelIds when prior plaintext was unavailable during key replacement. */
   omitVisionModelIds?: boolean;
   /** Private and loopback endpoints require explicit operator configuration. */
   allowPrivateEndpoint?: boolean;
-  /** What the server's model list says now; left out to keep what it said before. */
-  listedModels?: Record<string, ListedModelDetails>;
 };
-
-/** Reuse saved probe headers only for the endpoint they were saved for. */
-export function storedOpenAiCompatibleProbeHeaders(
-  baseUrl: string,
-  storedPlaintext?: string,
-): Record<string, string> | undefined {
-  const previous = tryParseModelSecret(storedPlaintext);
-  return previous?.kind === "openai_compatible" &&
-    previous.baseUrl === normalizeOpenAiCompatibleBaseUrl(baseUrl)
-    ? previous.headers
-    : undefined;
-}
-
-/** Reuse a saved probe key only for the endpoint it was saved for. */
-export function storedOpenAiCompatibleProbeKey(
-  baseUrl: string,
-  storedPlaintext?: string,
-): string | undefined {
-  const previous = tryParseModelSecret(storedPlaintext);
-  if (
-    previous?.kind !== "openai_compatible" ||
-    !previous.apiKey?.trim() ||
-    previous.baseUrl !== normalizeOpenAiCompatibleBaseUrl(baseUrl)
-  ) {
-    return undefined;
-  }
-  return previous.apiKey;
-}
 
 export function buildModelConnectPlaintext(
   input: ModelConnectInput,
@@ -93,8 +88,12 @@ export function buildModelConnectPlaintext(
     ...(cacheCapabilities !== undefined ? { cacheCapabilities } : {}),
     ...(contextWindow !== undefined ? { contextWindow } : {}),
   };
-  const retention = dataRetentionForConnect(input, inherited?.zeroDataRetention);
-  const zdr = retention ? { zeroDataRetention: retention } : {};
+  // Only a provider with the control keeps the flag; its run sends it as a provider option.
+  const zdr =
+    (input.zeroDataRetention ?? inherited?.zeroDataRetention) === true &&
+    modelProviderDefinition(input.provider)?.dataRetentionControl
+      ? { zeroDataRetention: true as const }
+      : {};
   if (input.provider === OPENAI_COMPATIBLE_PROVIDER_ID) {
     const policy = { allowPrivate: options?.allowPrivateEndpoint };
     const prepared = prepareOpenAiCompatibleConnect(input, policy);
@@ -174,10 +173,6 @@ export function buildModelConnectPlaintext(
           ? enabledModelIds.filter((id) => id !== prepared.modelId)
           : enabledModelIds,
       ...(maxImagesPerPrompt !== undefined ? { maxImagesPerPrompt } : {}),
-      ...listedEnabledModels(
-        options?.listedModels ?? compatiblePrevious?.listedModels,
-        enabledModelIds,
-      ),
       // Settings follow the models the connection still serves.
       ...keptCompatibleModels(
         previous?.kind === "openai_compatible" ? previous.models : undefined,
@@ -198,8 +193,7 @@ export function buildModelConnectPlaintext(
   if (!modelOutputLeavesInputRoom(maxTokens, contextWindow)) {
     throw new Error("Maximum output tokens must leave room for input");
   }
-  const routing =
-    vertexRoutingForConnect(input, inherited) ?? cloudflareRoutingForConnect(input, previous);
+  const routing = cloudflareRoutingForConnect(input, previous);
   const models = previous?.models ? { models: previous.models } : {};
   if (apiKey) {
     if (apiKey.length < 8) throw new Error("API key must contain at least 8 characters");
@@ -315,14 +309,6 @@ function connectMaxTokens(
   return previous;
 }
 
-function listedEnabledModels(
-  listed: Record<string, ListedModelDetails> | undefined,
-  enabledModelIds: readonly string[],
-): { listedModels?: Record<string, ListedModelDetails> } {
-  const kept = enabledModelIds.flatMap((id) => (listed?.[id] ? [[id, listed[id]] as const] : []));
-  return kept.length > 0 ? { listedModels: Object.fromEntries(kept) } : {};
-}
-
 /** What each compatible model runs with, for the apps to show where its own settings are empty. */
 function compatibleModelDefaultsDto(
   secret: Extract<StoredModelSecret, { kind: "openai_compatible" }>,
@@ -346,17 +332,19 @@ export function compatibleModelThinkingLevels(
   modelId: string,
   row?: { supportsImages?: boolean; defaultModel?: string | null },
 ): ThinkingLevel[] {
-  return getSupportedThinkingLevels(
-    openAiCompatibleModel(
+  return supportedThinkingLevels(
+    compatibleModelCard(
+      {
+        provider: OPENAI_COMPATIBLE_PROVIDER_ID,
+        id: modelId,
+        baseUrl: secret.baseUrl,
+        apiProtocol: secret.apiProtocol,
+        reasoning: connectionModelSettings(secret, OPENAI_COMPATIBLE_PROVIDER_ID, modelId, row)
+          .reasoning,
+      },
       modelId,
-      secret.baseUrl,
-      connectionModelSettings(secret, CONTRACT_OPENAI_COMPAT, modelId, row).reasoning,
-      false,
-      undefined,
-      undefined,
-      secret.apiProtocol,
     ),
-  ) as ThinkingLevel[];
+  );
 }
 
 export function modelCredentialDto(
@@ -374,7 +362,7 @@ export function modelCredentialDto(
 ): ModelCredential {
   const credential: ModelCredential = {
     id: row.id,
-    provider: canonicalPiProviderId(row.provider),
+    provider: canonicalProviderId(row.provider),
     label: row.label,
     ...(modelProviderDefinition(row.provider)?.preserveModelOrder
       ? { preserveModelOrder: true }
@@ -386,13 +374,15 @@ export function modelCredentialDto(
     // openai-compatible secret may still contribute below when unset.
     ...(row.thinkingLevel ? { thinkingLevel: row.thinkingLevel as ThinkingLevel } : {}),
   };
-  if (row.provider !== CONTRACT_OPENAI_COMPAT) {
+  if (row.provider !== OPENAI_COMPATIBLE_PROVIDER_ID) {
     if (!plaintext) return credential;
     const parsed = parseModelSecret(plaintext);
     return {
       ...credential,
       authKind: modelCredentialAuthKind(parsed),
-      ...(parsed.kind === "oauth" && parsed.reconnectRequired ? { reconnectRequired: true } : {}),
+      ...((parsed.kind === "oauth" && parsed.reconnectRequired) || isRetiredProvider(row.provider)
+        ? { reconnectRequired: true }
+        : {}),
       ...(parsed.maxTokens !== undefined ? { maxTokens: parsed.maxTokens } : {}),
       ...(parsed.kind !== "oauth"
         ? {

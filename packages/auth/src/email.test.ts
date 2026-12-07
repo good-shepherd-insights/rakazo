@@ -1,7 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { INVITED_TRIAL_WEEKS } from "@rakazo/contracts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { agentImportEmail } from "./agent-import-email.js";
 import {
@@ -14,8 +13,7 @@ import {
   verificationEmail,
 } from "./email.js";
 import { writeEmailCopyDir } from "./email-copy/email-copy.test-support.js";
-import { homeDeletionEmail } from "./home-deletion-email.js";
-import { modelConnectionEmail, modelCreditEmail } from "./model-connection-email.js";
+import { modelConnectionEmail } from "./model-connection-email.js";
 import {
   organizationInvitationEmail,
   spaceInvitationEmail,
@@ -26,14 +24,11 @@ import {
   pluginSubmissionReceivedEmail,
   pluginSubmissionReviewedEmail,
 } from "./plugin-submission-email.js";
-import { referralEmail } from "./referral-email.js";
 import { welcomeEmail } from "./welcome-email.js";
 
 const copyDir = writeEmailCopyDir({
   welcome: true,
-  referral: true,
   "model-connection": true,
-  "model-credit": true,
   "agent-import": true,
 });
 beforeEach(() => {
@@ -79,11 +74,7 @@ it("shares the layout across account, product and marketplace emails", async () 
     accountDeletionEmail(user.email, "123456"),
     identityCodeEmail(user.email, "123456"),
     welcomeEmail(user, url),
-    homeDeletionEmail(user, new Date(), "plan-ended", url),
-    homeDeletionEmail(user, new Date(), "unused", url),
-    referralEmail(user, url, url),
     modelConnectionEmail(user, { webOrigin: url, unsubscribeUrl: url }),
-    modelCreditEmail(user, { webOrigin: url, unsubscribeUrl: url }),
     agentImportEmail(user, { webOrigin: url, unsubscribeUrl: url }),
     organizationInvitationEmail(user.email, {
       organizationName: "Acme",
@@ -203,38 +194,27 @@ describe("email languages", () => {
     expect(messages[2]?.html).toContain("Żaneta &lt;Account&gt;");
   });
 
-  it("interpolates Polish product emails without changing dates, names or unsubscribe links", async () => {
+  it("interpolates Polish product emails without changing names or unsubscribe links", async () => {
     const user = { id: "user-1", email: "user@example.test", name: "Żaneta" };
     const url = "https://app.example.test";
     const unsubscribeUrl = `${url}/unsubscribe?token=fake-token`;
-    const deletionDate = new Date("2030-01-15T00:00:00Z");
-    const deletion = await homeDeletionEmail(user, deletionDate, "plan-ended", url, "pl");
     const welcome = await welcomeEmail(user, unsubscribeUrl, "pl");
-    const referral = await referralEmail(user, url, unsubscribeUrl, "pl");
     const name = "Example <Plugin>";
     const plugin = await pluginSubmissionReviewedEmail(
       { email: user.email, name, status: "approved", reason: null },
       "pl",
     );
-    for (const message of [deletion, welcome, referral, plugin]) {
+    for (const message of [welcome, plugin]) {
       expect(message.html).toContain('lang="pl"');
       expect(message.html).toContain('dir="ltr"');
       expect(message.text).not.toMatch(/\{\w+\}/);
     }
-    const formattedDate = new Intl.DateTimeFormat("pl", {
-      dateStyle: "long",
-      timeZone: "UTC",
-    }).format(deletionDate);
-    expect(deletion.text).toContain(formattedDate);
-    expect(referral.text).toContain(String(INVITED_TRIAL_WEEKS));
     expect(plugin.subject).toContain(name);
     expect(plugin.text).toContain(name);
     expect(plugin.html).toContain("Example &lt;Plugin&gt;");
-    for (const message of [welcome, referral]) {
-      expect(message.text).toContain(user.name);
-      expect(message.text).toContain(unsubscribeUrl);
-      expect(message.headers?.["List-Unsubscribe"]).toBe(`<${unsubscribeUrl}>`);
-    }
+    expect(welcome.text).toContain(user.name);
+    expect(welcome.text).toContain(unsubscribeUrl);
+    expect(welcome.headers?.["List-Unsubscribe"]).toBe(`<${unsubscribeUrl}>`);
   });
 
   it("writes a code email in Spanish", async () => {
@@ -316,21 +296,6 @@ it("asks for one thing in the model connection email: the connect step", async (
   );
   expect(german.text).toContain("Hallo Ana,");
   expect(german.text).toContain("Test connect ChatGPT oder Claude");
-});
-
-it("leads the model credit email with chatting, and offers connecting a model after", async () => {
-  const unsubscribeUrl = "https://app.example.test/unsubscribe?token=fake-token";
-  const message = await modelCreditEmail(
-    { name: "Ana", email: "user@example.test" },
-    { webOrigin: "https://app.example.test", unsubscribeUrl },
-  );
-  expect(message.subject).toBe("Test subject");
-  const links = [...message.html!.matchAll(/href="([^"]+)"/g)].map((match) => match[1]);
-  expect(links).toEqual([
-    "https://app.example.test/app",
-    "https://app.example.test/sign-in?next=%2Fonboarding%2Fmodel",
-    unsubscribeUrl,
-  ]);
 });
 
 it("asks for one thing in the agent import email: opening the import", async () => {

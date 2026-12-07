@@ -1,5 +1,10 @@
 import type { Server } from "node:http";
-import { createIngressProvider, ingressPort, unwrapEnvFromKeyManager } from "@rakazo/adapters";
+import {
+  createIngressProvider,
+  ingressPort,
+  MastraGatewayRegistry,
+  unwrapEnvFromKeyManager,
+} from "@rakazo/adapters";
 import { deadlineSignal } from "@rakazo/core";
 import { loadRootEnv } from "@rakazo/core/node/load-root-env";
 import { stopOnShutdownSignals } from "@rakazo/core/node/shutdown-signals";
@@ -22,6 +27,8 @@ const stopStallWatch = watchEventLoopStalls("api.event_loop_stalled");
 try {
   const env = loadEnv();
   const { app, stop, handleUpgrade } = await createApp({ ...env, logger });
+  // Model listings follow Mastra's current registry; its bundled copy serves until it lands.
+  MastraGatewayRegistry.getInstance({ useDynamicLoading: true }).startAutoRefresh();
   const server = serve({ fetch: app.fetch, port: env.port, hostname: env.apiHost }, () => {
     logger.info("api listening", { "http.host": env.apiHost, "http.port": env.port });
   });

@@ -29,7 +29,7 @@ import { closeSettingsSheet } from "../../lib/settings/settings-sheet";
 
 type Use = NonNullable<SignupSurveyAnswers["use"]>;
 
-/** Optional questions shown once after signing up on a billing deployment. */
+/** Optional questions shown once after signing up. */
 export default function SignupSurvey() {
   const call = useContext(CallKeyboardContext);
   const sideInsets = useSideInsets();

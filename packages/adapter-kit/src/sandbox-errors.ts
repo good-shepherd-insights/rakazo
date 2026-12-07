@@ -1,5 +1,4 @@
 import {
-  COMPUTER_ALLOWANCE_USED_ERROR,
   COMPUTER_DAMAGED_ERROR,
   COMPUTER_PROVIDER_UNAVAILABLE_ERROR,
   COMPUTER_RATE_LIMIT_ERROR,
@@ -28,15 +27,6 @@ export class SandboxRequestRejectedError extends Error {
   constructor() {
     super("The page browser could not accept this request, so nothing was done.");
     this.name = "SandboxRequestRejectedError";
-  }
-}
-
-/** The organization spent this month's computer allowance, so no computer that bills starts. */
-export class SandboxAllowanceUsedError extends Error {
-  readonly code = "SANDBOX_ALLOWANCE_USED";
-  constructor() {
-    super(COMPUTER_ALLOWANCE_USED_ERROR);
-    this.name = "SandboxAllowanceUsedError";
   }
 }
 

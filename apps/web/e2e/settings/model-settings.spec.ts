@@ -3,14 +3,13 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Route } from "@playwright/test";
 import { expect, test } from "@playwright/test";
-import type { MediaModelsView, ModelRoleSettings } from "@rakazo/contracts";
+import type { MediaModelsView } from "@rakazo/contracts";
 import {
   captureScreenshot,
   chooseOption,
   completeOnboarding,
   manageModelConnection,
   modelConnectionDialog,
-  modelConnectOption,
   openBotSettings,
   openModelConnection,
   openUserSettings,
@@ -20,7 +19,6 @@ import {
 } from "../helpers/helpers";
 
 const LOCAL_MODEL_ID = "rakazo-e2e-local";
-const SECOND_MODEL_ID = "rakazo-e2e-second";
 const LOCAL_MODEL_REPLY = "OpenAI-compatible endpoint verified end to end.";
 
 test.afterEach(async ({ page }) => {
@@ -174,20 +172,6 @@ test("connects, lists, and uses an OpenAI-compatible endpoint", async ({ page },
   const completionBodies: Array<Record<string, unknown>> = [];
   const completionHeaders: Array<string | string[] | undefined> = [];
   const server = createServer(async (request, response) => {
-    if (request.method === "GET" && request.url === "/v1/models") {
-      response.writeHead(200, { "content-type": "application/json" });
-      response.end(
-        JSON.stringify({
-          object: "list",
-          data: [
-            { id: LOCAL_MODEL_ID },
-            { id: SECOND_MODEL_ID },
-            ...Array.from({ length: 9 }, (_, index) => ({ id: `fixture-extra-${index}` })),
-          ],
-        }),
-      );
-      return;
-    }
     if (request.method === "POST" && request.url === "/v1/chat/completions") {
       try {
         completionBodies.push(await readJsonBody(request));
@@ -246,9 +230,9 @@ test("connects, lists, and uses an OpenAI-compatible endpoint", async ({ page },
     const baseUrl = process.env.E2E_COMPATIBLE_FIXTURE_URL ?? `http://127.0.0.1:${address.port}/v1`;
     const stamp = Date.now();
     const userName = `Local model ${stamp}`;
-    // The pi runtime asks for a model before onboarding finishes; this test connects
+    // A real runtime asks for a model before onboarding finishes; this test connects
     // the fake endpoint from settings instead, so skip that step on the client.
-    const skipModelStep = process.env.AGENT_RUNTIME === "pi";
+    const skipModelStep = process.env.AGENT_RUNTIME !== "scripted";
     if (skipModelStep) await page.route("**/rpc/me", fulfillWithoutModelStep);
     await signup(page, `local-model-${stamp}@rakazo.test`, "password12", userName);
     await completeOnboarding(page);
@@ -263,35 +247,8 @@ test("connects, lists, and uses an OpenAI-compatible endpoint", async ({ page },
     await providerSearch.press("Escape");
     await openModelConnection(page, "OpenAI-compatible");
     await page.getByLabel("OpenAI-compatible server URL").fill(baseUrl);
-    await page.getByLabel("Model id").fill("manual-model-not-listed");
-
-    await expect(page.getByLabel("Model id")).toHaveValue("manual-model-not-listed");
-    await expect(
-      page.getByText("The server didn’t list this model.", { exact: true }),
-    ).toBeVisible();
-    await page.getByRole("button", { name: "Use a found model" }).click();
-    const discoveredModels = page.getByRole("combobox", { name: "Models from server" });
-    await expect(discoveredModels).toHaveText(LOCAL_MODEL_ID);
-    await chooseOption(discoveredModels, "Other model…");
-    await expect(page.getByLabel("Model id")).toBeVisible();
-    await page.getByRole("button", { name: "Use a found model" }).click();
-    await expect(discoveredModels).toHaveText(LOCAL_MODEL_ID);
+    await page.getByLabel("Model id").fill(LOCAL_MODEL_ID);
     await expect(page.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
-    await captureScreenshot(page, testInfo, "openai-compatible-model-discovery");
-
-    const enabledModels = page.getByRole("button", { name: "Enabled models", exact: true });
-    await enabledModels.click();
-    const modelSearch = page.getByRole("textbox", { name: "Search models", exact: true });
-    await expect(modelSearch).toBeVisible();
-    await captureScreenshot(page, testInfo, "compatible-model-list-search");
-    await modelSearch.fill("fixture-extra-8");
-    await expect(page.getByText("1 selected model is hidden by your search.")).toBeVisible();
-    await captureScreenshot(page, testInfo, "compatible-model-list-search-filtered");
-    await modelSearch.fill("");
-    await expect(page.getByRole("checkbox", { name: LOCAL_MODEL_ID })).toBeChecked();
-    await page.getByRole("checkbox", { name: SECOND_MODEL_ID }).check();
-    await enabledModels.click();
-    await expect(modelSearch).toBeHidden();
     await page.getByText("Advanced", { exact: true }).click();
     await page.getByRole("button", { name: "Add header", exact: true }).press("Enter");
     await page.getByRole("textbox", { name: "Header name", exact: true }).fill("x-session");
@@ -328,9 +285,6 @@ test("connects, lists, and uses an OpenAI-compatible endpoint", async ({ page },
     await openUserSettings(page, "models");
     const saved = await manageModelConnection(page, "OpenAI-compatible");
     await captureScreenshot(page, testInfo, "model-provider-models");
-    await saved.getByRole("button", { name: "Enabled models", exact: true }).click();
-    await expect(saved.getByRole("checkbox", { name: SECOND_MODEL_ID })).toBeChecked();
-    await captureScreenshot(page, testInfo, "openai-compatible-multi-model");
     await saved.getByText("Advanced", { exact: true }).click();
     await expect(saved.getByRole("textbox", { name: "Header name", exact: true })).toHaveValue(
       "x-session",
@@ -345,7 +299,7 @@ test("connects, lists, and uses an OpenAI-compatible endpoint", async ({ page },
     );
     expect(
       savedCredentials.find((entry) => entry.modelId === LOCAL_MODEL_ID)?.enabledModelIds,
-    ).toEqual([LOCAL_MODEL_ID, SECOND_MODEL_ID]);
+    ).toEqual([LOCAL_MODEL_ID]);
 
     await saved.getByLabel("OpenAI-compatible server URL").fill("");
     await expect(saved.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
@@ -363,7 +317,6 @@ test("connects, lists, and uses an OpenAI-compatible endpoint", async ({ page },
     await modelRow.click();
     const localModel = page.getByRole("option", { name: LOCAL_MODEL_ID });
     await expect(localModel).toHaveAttribute("data-checked", "true");
-    await expect(page.getByRole("option", { name: SECOND_MODEL_ID })).toBeVisible();
     await captureScreenshot(page, testInfo, "openai-compatible-model-picker");
     await page.keyboard.press("Escape");
     await expect(localModel).toBeHidden();
@@ -376,7 +329,7 @@ test("connects, lists, and uses an OpenAI-compatible endpoint", async ({ page },
     await chooseOption(thinking, "High");
     await botSaved;
 
-    if (process.env.AGENT_RUNTIME === "pi") {
+    if (process.env.AGENT_RUNTIME !== "scripted") {
       const composer = page.getByPlaceholder(/Message/);
       await composer.fill("Reply with the endpoint verification message.");
       await page.keyboard.press("Enter");
@@ -475,7 +428,7 @@ test("a refused private model server names the setting that allows it", async ({
   // The e2e server allows private endpoints, so replay the refusal a default install sends.
   const message =
     "Private model endpoints need MCP_ALLOW_PRIVATE_ENDPOINT=true on the API and worker.";
-  await page.route("**/rpc/models/probeOpenAiCompatible", (route) =>
+  await page.route("**/rpc/models/connect", (route) =>
     route.fulfill({
       status: 400,
       json: { json: { defined: false, code: "BAD_REQUEST", status: 400, message } },
@@ -485,6 +438,8 @@ test("a refused private model server names the setting that allows it", async ({
   await openUserSettings(page, "models");
   const dialog = await openModelConnection(page, "OpenAI-compatible");
   await dialog.getByLabel("OpenAI-compatible server URL").fill("http://192.168.1.20:1234/v1");
+  await dialog.getByLabel("Model id").fill("private-model");
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(dialog.getByText(message, { exact: true })).toBeVisible();
   await captureScreenshot(page, testInfo, "openai-compatible-private-endpoint-refused");
 });
@@ -516,76 +471,6 @@ test("project-scoped model connection keeps its routing after reopening", async 
   const saved = await manageModelConnection(page, "Google Vertex AI");
   await expect(saved.getByLabel("Project ID", { exact: true })).toHaveValue("example-project");
   await expect(saved.getByLabel("Region", { exact: true })).toHaveValue("global");
-});
-
-test("model funding connections", async ({ page }, testInfo) => {
-  const stamp = Date.now();
-  await signup(page, `model-funding-${stamp}@rakazo.test`, "password12", "Model Settings");
-  await completeOnboarding(page);
-  const model = {
-    provider: "example",
-    providerName: "Example",
-    id: "reasoning-example",
-    label: "Reasoning model",
-    billing: "",
-    creditOfferingId: "offering-example",
-  };
-  let settings: ModelRoleSettings = {
-    primary: { provider: model.provider, modelId: model.id, credentialId: "personal-example" },
-    backups: [],
-  };
-  await page.route("**/rpc/models/credentials", (route) =>
-    route.fulfill({
-      json: {
-        json: [
-          {
-            id: "personal-example",
-            provider: model.provider,
-            label: "Personal",
-            hasKey: true,
-            isDefault: true,
-          },
-        ],
-      },
-    }),
-  );
-  await page.route("**/rpc/models/forRole", (route) => route.fulfill({ json: { json: [model] } }));
-  await page.route("**/rpc/models/role", (route) => route.fulfill({ json: { json: settings } }));
-  await page.route("**/rpc/models/setRole", async (route) => {
-    const { json } = route.request().postDataJSON() as { json: Partial<ModelRoleSettings> };
-    settings = { ...settings, ...json };
-    await route.fulfill({ json: { json: settings } });
-  });
-  await page.reload();
-  await openUserSettings(page, "models");
-  const main = page.getByTestId("model-role-main");
-  await main.getByRole("button", { name: "Change Reasoning model", exact: true }).click();
-  await expect(page.locator("[cmdk-group]").filter({ hasText: "Rakazo credits" })).toBeVisible();
-  await captureScreenshot(page, testInfo, "model-funding-connections-picker");
-  await page
-    .locator("[cmdk-group]")
-    .filter({ hasText: "Rakazo credits" })
-    .getByRole("option", { name: "Reasoning model", exact: true })
-    .click();
-  await expect(main.getByTestId("model-role-row-1")).toContainText("Rakazo credits");
-  expect(settings.primary).toEqual({
-    provider: model.provider,
-    modelId: model.id,
-    creditOfferingId: model.creditOfferingId,
-  });
-  await captureScreenshot(page, testInfo, "model-funding-connections-credits");
-  await main.getByRole("button", { name: "Change Reasoning model", exact: true }).click();
-  await page
-    .locator("[cmdk-group]")
-    .filter({ hasText: "Example (Personal)" })
-    .getByRole("option", { name: "Reasoning model", exact: true })
-    .click();
-  await expect(main.getByTestId("model-role-row-1")).toContainText("Example (Personal)");
-  expect(settings.primary).toEqual({
-    provider: model.provider,
-    modelId: model.id,
-    credentialId: "personal-example",
-  });
 });
 
 test("image and video models are chosen from the connections that make them", async ({
@@ -664,66 +549,6 @@ test("image and video models are chosen from the connections that make them", as
   });
   await page.getByTestId("model-role-video").scrollIntoViewIfNeeded();
   await captureScreenshot(page, testInfo, "model-settings-media-models");
-});
-
-test("an approval default the deployment pays for reads as included", async ({
-  page,
-}, testInfo) => {
-  const stamp = Date.now();
-  await signup(page, `approval-included-${stamp}@rakazo.test`, "password12", "Model Settings");
-  await completeOnboarding(page);
-  const included = {
-    provider: "example",
-    providerName: "Example",
-    id: "reviewer-example",
-    label: "Reviewer",
-    billing: "",
-    protocol: "decisions" as const,
-  };
-  const other = {
-    provider: "example",
-    providerName: "Example",
-    id: "judge-example",
-    label: "Judge",
-    billing: "",
-    creditOfferingId: "offering-example",
-  };
-  let settings: ModelRoleSettings = { primary: null, backups: [] };
-  const view = () => ({
-    ...settings,
-    deploymentPrimary: { provider: included.provider, modelId: included.id },
-    deploymentIncluded: true,
-  });
-  const approval = (route: Route) =>
-    (route.request().postDataJSON() as { json: { role: string } }).json.role === "approval";
-  await page.route("**/rpc/models/forRole", (route) =>
-    approval(route) ? route.fulfill({ json: { json: [included, other] } }) : route.continue(),
-  );
-  await page.route("**/rpc/models/role", (route) =>
-    approval(route) ? route.fulfill({ json: { json: view() } }) : route.continue(),
-  );
-  await page.route("**/rpc/models/setRole", async (route) => {
-    if (!approval(route)) return route.continue();
-    const { json } = route.request().postDataJSON() as { json: Partial<ModelRoleSettings> };
-    settings = { ...settings, ...json };
-    await route.fulfill({ json: { json: view() } });
-  });
-  await page.reload();
-  await openUserSettings(page, "models");
-  const section = page.getByTestId("model-role-approval");
-  await expect(section.getByTestId("model-role-default")).toHaveText("ReviewerIncluded");
-  await captureScreenshot(page, testInfo, "model-settings-approval-included");
-
-  await section.getByRole("button", { name: "Change Approval model", exact: true }).click();
-  await page.getByRole("option", { name: "Judge", exact: true }).click();
-  await expect(section.getByTestId("model-role-row-1")).toContainText("Judge");
-  await section.getByRole("button", { name: "Change Judge", exact: true }).click();
-  const back = page.getByRole("option").filter({ hasText: "Reviewer" });
-  await expect(back).toHaveText("ReviewerIncluded");
-  await captureScreenshot(page, testInfo, "model-settings-approval-included-picker");
-  await back.click();
-  await expect(section.getByTestId("model-role-default")).toHaveText("ReviewerIncluded");
-  expect(settings.primary).toBeNull();
 });
 
 test("a device-code sign-in shows its setup before issuing the code", async ({

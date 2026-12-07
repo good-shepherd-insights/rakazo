@@ -16,13 +16,13 @@ export function assertHeaderSafeApiKey(apiKey: string | undefined): void {
     throw new ConnectionSetupError(MODEL_KEY_FORMAT_ERROR);
 }
 
-/** Resolve saved provider IDs after the Pi catalog's Azure rename. */
-export function canonicalPiProviderId(provider: string): string {
+/** Resolve saved provider IDs after the bundled catalog's Azure rename. */
+export function canonicalProviderId(provider: string): string {
   return provider === "azure-openai-responses" ? "azure" : provider;
 }
 
 /** IDs that may already own credentials for this provider in storage. */
-export function storedPiProviderIds(provider: string): string[] {
-  const canonical = canonicalPiProviderId(provider);
+export function storedProviderIds(provider: string): string[] {
+  const canonical = canonicalProviderId(provider);
   return canonical === "azure" ? ["azure", "azure-openai-responses"] : [provider];
 }

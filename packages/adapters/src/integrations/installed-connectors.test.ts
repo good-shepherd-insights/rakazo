@@ -1,6 +1,5 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { validateToolArguments } from "@earendil-works/pi-ai/utils/validation";
 import { MCP_SOURCE_PRESETS } from "@rakazo/core";
 import { approvalEffectKey } from "@rakazo/core/node/approval-effect-key";
 import { describe, expect, it, vi } from "vitest";
@@ -10,7 +9,7 @@ import {
   catalogApprovalRequest,
   createApprovedEffectReplayQueue,
 } from "../approvals/approval-effect.js";
-import { parametersFor } from "../runtime/pi/tools/pi-runtime-tool-parameters.js";
+import { parametersFor } from "../runtime/tools/tool-parameters.js";
 import { parseConnectorToolArgs, SELECTED_SCHEMA_MAX_BYTES } from "../tools/lazy-tool-catalog.js";
 import {
   applyMcpSourcePreset,
@@ -2146,51 +2145,6 @@ describe("OpenAPI connector import", () => {
       "If-Match": { type: "string" },
       body: { type: "object", description: "The item" },
     });
-  });
-
-  it("shows the model objects for recursive and remote refs nested in a body", () => {
-    const [create] = importOpenApiDocument({
-      servers: [{ url: "https://api.example.test" }],
-      components: {
-        schemas: {
-          Node: {
-            type: "object",
-            properties: {
-              name: { type: "string" },
-              children: { type: "array", items: { $ref: "#/components/schemas/Node" } },
-              owner: { $ref: "https://schemas.example.test/owner.json" },
-              forest: { $ref: "#/components/schemas/Forest" },
-            },
-          },
-          Forest: { type: "array", items: { $ref: "#/components/schemas/Forest" } },
-        },
-      },
-      paths: {
-        "/nodes": {
-          post: {
-            operationId: "createNode",
-            requestBody: {
-              content: {
-                "application/json": { schema: { $ref: "#/components/schemas/Node" } },
-              },
-            },
-          },
-        },
-      },
-    }).operations;
-
-    const tool = { name: create!.id, description: "", inputSchema: create!.inputSchema };
-    const args = {
-      body: {
-        name: "root",
-        children: [{ name: "leaf", children: [{ name: "inner" }] }],
-        owner: { id: 1 },
-        forest: [[{ name: "tree" }]],
-      },
-    };
-    const call = { type: "toolCall", id: "call-1", name: tool.name, arguments: args };
-    const piTool = { ...tool, parameters: parametersFor(tool) };
-    expect(validateToolArguments(piTool as never, call as never)).toEqual(args);
   });
 
   it("counts a schema's later fields before expanding its refs, so the tool stays loadable", () => {

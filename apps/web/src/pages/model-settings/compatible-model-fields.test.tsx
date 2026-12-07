@@ -37,7 +37,6 @@ afterEach(() => {
 
 function props(compatibleRows: string[], enabledModelIds: string[], modelId = "") {
   return {
-    resetOpenAiCompatibleProbe: () => {},
     headerRows: null,
     setHeaderRows: () => {},
     savedHeaderEndpointMatches: false,
@@ -50,17 +49,13 @@ function props(compatibleRows: string[], enabledModelIds: string[], modelId = ""
     enabledModelIds,
     modelId,
     setModelId: () => {},
-    discoverModels: () => {},
-    probeError: null,
-    probeModels: [],
-    probing: false,
     selectionRevisionRef: { current: 0 },
     setEnabledModelIds: () => {},
     setError: () => {},
     setNotice: () => {},
     updateBaseUrl: () => {},
     apiProtocol: "chat-completions" as const,
-    updateApiProtocol: () => {},
+    setApiProtocol: () => {},
   };
 }
 

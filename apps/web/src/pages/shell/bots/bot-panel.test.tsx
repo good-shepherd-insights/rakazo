@@ -363,7 +363,6 @@ describe("BotSettings model choices", () => {
         auth: "both",
         id: "model",
         label: "Model",
-        billing: "",
       },
     ] as never);
     await render();
@@ -388,14 +387,12 @@ describe("BotSettings model choices", () => {
         providerName: "DeepSeek",
         id: "deepseek-flash",
         label: "DeepSeek V4.1 Flash",
-        billing: "",
       },
       {
         provider: "deepseek",
         providerName: "DeepSeek",
         id: "deepseek-v4-pro",
         label: "DeepSeek V4 Pro",
-        billing: "",
       },
     ]);
     await render();

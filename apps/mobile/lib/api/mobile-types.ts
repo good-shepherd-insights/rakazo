@@ -55,7 +55,6 @@ export type MobileMe = Pick<
   | "needsModel"
   | "isDeploymentOwner"
   | "needsSignupSurvey"
-  | "billingEnabled"
   | "paymentWalletProvider"
   | "labs"
   | "labsAvailable"

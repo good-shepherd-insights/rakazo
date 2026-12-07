@@ -471,16 +471,6 @@ describe("mobile API requests", () => {
     );
     await rpc("models/connect", { ...input, headers: {} });
     expect(JSON.parse(String(fetchMock.mock.calls[3]?.[1]?.body)).json.headers).toEqual({});
-    await rpc("models/probeOpenAiCompatible", {
-      baseUrl: input.baseUrl,
-      headers: input.headers,
-      credentialId: credential.id,
-    });
-    expect(JSON.parse(String(fetchMock.mock.calls[4]?.[1]?.body)).json).toEqual({
-      baseUrl: input.baseUrl,
-      headers: input.headers,
-      credentialId: credential.id,
-    });
   });
 
   it("keeps the Space when a non-401 failure mentions unauthorized", async () => {
@@ -493,7 +483,11 @@ describe("mobile API requests", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     await expect(
-      rpc("models/probeOpenAiCompatible", { baseUrl: "https://models.example.test" }),
+      rpc("models/connect", {
+        provider: "openai-compatible",
+        baseUrl: "https://models.example.test",
+        modelId: "custom",
+      }),
     ).rejects.toThrow("Model server returned 401 Unauthorized");
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(selectedSpaceId()).toBe("space-support");

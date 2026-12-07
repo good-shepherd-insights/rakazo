@@ -24,7 +24,6 @@ export const RU_MESSAGES: Record<string, string> = {
   "Enter this code in Rakazo to confirm it's you:":
     "Введите этот код в Rakazo, чтобы подтвердить, что это вы:",
   Unsubscribe: "Отписаться",
-  "Open Rakazo": "Откройте Rakazo",
   "We received your Rakazo plugin": "Мы получили ваш плагин для Rakazo",
   "Thanks for submitting a plugin to the Rakazo marketplace.":
     "Спасибо, что отправили плагин в маркетплейс Rakazo.",
@@ -48,11 +47,6 @@ export const RU_MESSAGES: Record<string, string> = {
   "Your changes to the {name} page are approved.": "Ваши изменения на странице {name} одобрены.",
   "We couldn't approve your changes to the {name} page.":
     "Нам не удалось одобрить ваши изменения на странице {name}.",
-  "Your saved computer files will be deleted": "Сохранённые файлы вашего компьютера будут удалены",
-  "Your saved computer files will be deleted on {date} unless you resubscribe.":
-    "Сохранённые файлы вашего компьютера будут удалены {date}, если вы не продлите подписку.",
-  "Your saved computer files will be deleted on {date} unless you choose a plan.":
-    "Сохранённые файлы вашего компьютера будут удалены {date}, если вы не выберете тариф.",
   "{inviter} invited you to {organization} on Rakazo":
     "{inviter} приглашает вас в {organization} в Rakazo",
   "{inviter} invited you to join {organization} on Rakazo.":

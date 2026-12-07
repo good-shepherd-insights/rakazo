@@ -39,10 +39,14 @@ describe.skipIf(!enabled)("persisted source-verified history followups", () => {
         expect(serialized).toContain("do not repeat retrieval solely because the user asks again");
       };
       const key = "synthetic-history-followup-key";
+      // Token counts as a real provider streams them; Mastra records a usage row only
+      // for a step that reports them (behavior-differences.md, "Usage").
+      const usage = { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 };
       const model = await startModelEmulator({
         apiKey: key,
         steps: [
           {
+            usage,
             expect(request) {
               expect(JSON.stringify(request.messages)).toContain(questions[0]);
             },
@@ -54,6 +58,7 @@ describe.skipIf(!enabled)("persisted source-verified history followups", () => {
             },
           },
           {
+            usage,
             expect(request) {
               const result = toolResult(request);
               originalId = result.messages.find((row: { text: string }) =>
@@ -69,6 +74,7 @@ describe.skipIf(!enabled)("persisted source-verified history followups", () => {
             }),
           },
           {
+            usage,
             expect(request) {
               expect(
                 toolResult(request).messages.find(
@@ -79,12 +85,14 @@ describe.skipIf(!enabled)("persisted source-verified history followups", () => {
             response: { type: "text", text: verifiedReply },
           },
           {
+            usage,
             expect(request) {
               followup(request, 1);
             },
             response: { type: "text", text: verifiedReply },
           },
           {
+            usage,
             expect(request) {
               followup(request, 2);
             },
@@ -127,7 +135,7 @@ describe.skipIf(!enabled)("persisted source-verified history followups", () => {
                 webOrigin: "http://127.0.0.1:5173",
                 dataDir,
                 sandboxProvider: "fake",
-                agentRuntime: "pi",
+                agentRuntime: "mastra",
                 contextStrategy: strategy,
                 wakeupDriver: "memory",
                 signupsEnabled: "true",

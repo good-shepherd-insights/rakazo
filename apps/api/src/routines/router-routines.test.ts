@@ -4,12 +4,12 @@ import { describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { appHandler, createRouter, handle } from "../router-test-support.js";
 
-describe("routine live Codex model validation", () => {
+describe("routine Codex model validation", () => {
   it.each(["create", "update"] as const)(
-    "saves a listed live-only model on %s and rejects an unlisted id",
+    "saves a model on %s and rejects an id no chat model has",
     async (operation) => {
       const actor = { userId: "user-1", spaceId: "space-1", email: "user@rakazo.test" };
-      const modelId = "gpt-6-luna-latest";
+      const modelId = "gpt-6-luna";
       const stamp = new Date("2026-01-01T00:00:00Z");
       const row = {
         id: "routine-1",
@@ -35,14 +35,6 @@ describe("routine live Codex model validation", () => {
         ...row,
         ...Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined)),
       }));
-      const read = vi.fn(async () => [
-        {
-          slug: modelId,
-          reasoningEfforts: [],
-          supportsImages: true,
-          supportsFastTier: false,
-        },
-      ]);
       const client = createRouterClient(
         createRouter({
           prisma: {
@@ -90,7 +82,6 @@ describe("routine live Codex model validation", () => {
             ),
           },
           jobs: { cancel: vi.fn(async () => undefined) },
-          codexCatalog: { read },
           env: { sandboxProvider: "fake" },
         } as unknown as RouterDeps),
         { context: { actor } as never },
@@ -116,13 +107,8 @@ describe("routine live Codex model validation", () => {
         modelProvider: "openai-codex",
         modelId,
       });
-      expect(read).toHaveBeenCalledWith(
-        actor.userId,
-        expect.objectContaining({ accountId: "acct-test" }),
-        undefined,
-      );
       expect(save).toHaveBeenCalledOnce();
-      await expect(call("gpt-6-luna-unlisted")).rejects.toMatchObject({
+      await expect(call("text-embedding-3-large")).rejects.toMatchObject({
         code: "BAD_REQUEST",
         message: "Unknown model for that provider",
       });

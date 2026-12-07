@@ -62,6 +62,7 @@ function modelConnectionDeps(
       load: vi.fn((ciphertext: string) => plaintexts[ciphertext.replace(/^cipher:/, "")]),
       put: vi.fn().mockResolvedValue({ id: "voice-secret", ciphertext: "cipher:voice-secret" }),
     },
+    env: { agentRuntime: "mastra" as const },
   };
 }
 
@@ -250,7 +251,7 @@ describe("accountVoiceCatalog", () => {
       expect(xai).not.toHaveProperty("modelConnections");
       expect(xai).not.toHaveProperty("modelConnection");
       expect(xai?.modelSignIn).toBe(
-        adapters.listPiCatalog().find((model) => model.provider === "xai" && model.signIn)
+        adapters.listModelCatalog().find((model) => model.provider === "xai" && model.signIn)
           ?.oauthLabel,
       );
       expect(xai?.modelSignIn).toBeTruthy();

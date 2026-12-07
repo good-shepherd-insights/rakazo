@@ -1,11 +1,10 @@
 import { useLingui } from "@lingui/react/macro";
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { useEffect, useId, useRef, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import { AccountMenu } from "../../components/account/AccountMenu";
 import { SignupSurvey } from "../../components/account/SignupSurvey";
 import { PageLoading } from "../../components/PageLoading";
 import { useSignOut } from "../../lib/auth/sign-out";
-import { linkedPlanSearch } from "../../lib/billing/plan-selection";
 import type { ModelCatalogEntry } from "../../lib/models/model-auth";
 import { rpc } from "../../lib/query/rpc";
 import { errorText } from "../../lib/query/user-error";
@@ -16,27 +15,19 @@ import { useOnboardingModel } from "./use-onboarding-model";
 export function OnboardingPage() {
   const { t } = useLingui();
   const navigate = useNavigate();
-  const { search } = useLocation();
-  const currentSearch = useRef(search);
-  // Step reads can finish after the user dismisses the plans dialog.
-  useLayoutEffect(() => {
-    currentSearch.current = search;
-  }, [search]);
   const fieldId = useId();
   const { step: routeStep } = useParams();
   const linkedStep = routeStep === "survey" || routeStep === "model" ? routeStep : undefined;
   const [creatingBot, setCreatingBot] = useState(false);
   const [surveyDone, setSurveyDone] = useState(false);
   const step = creatingBot ? "bot" : surveyDone ? "loading" : (linkedStep ?? "loading");
-  const [billingEnabled, setBillingEnabled] = useState(false);
   const [afterSurvey, setAfterSurvey] = useState<"model" | "bot" | null>(null);
   const [catalog, setCatalog] = useState<ModelCatalogEntry[]>([]);
   const model = useOnboardingModel({
     catalog,
-    billingEnabled,
     onConnected: () => goTo("bot"),
   });
-  const { error, modelProbe, setError } = model;
+  const { error, setError } = model;
   const createStartedRef = useRef(false);
   const { signingOut, logOut } = useSignOut("/sign-in", setError);
 
@@ -49,7 +40,6 @@ export function OnboardingPage() {
     ])
       .then(([me, models]) => {
         if (signal.aborted) return;
-        setBillingEnabled(me.billingEnabled);
         setCatalog(models);
         const next = me.needsModel ? "model" : "bot";
         setAfterSurvey(next);
@@ -60,10 +50,7 @@ export function OnboardingPage() {
         setAfterSurvey("bot");
         if (!linkedStep) goTo("bot");
       });
-    return () => {
-      leaving.abort();
-      modelProbe.invalidate();
-    };
+    return () => leaving.abort();
   }, []);
 
   useEffect(() => {
@@ -74,13 +61,7 @@ export function OnboardingPage() {
 
   function goTo(next: "survey" | "model" | "bot") {
     if (next === "bot") setCreatingBot(true);
-    navigate(
-      {
-        pathname: next === "bot" ? "/onboarding" : `/onboarding/${next}`,
-        search: linkedPlanSearch(currentSearch.current),
-      },
-      { replace: true },
-    );
+    navigate(next === "bot" ? "/onboarding" : `/onboarding/${next}`, { replace: true });
   }
 
   async function createFirstBot() {
@@ -91,10 +72,7 @@ export function OnboardingPage() {
       // The server creates and greets Chief only in a Space that never held a chat; otherwise
       // the app shows the Space as it is.
       const { botId } = await rpc.onboarding.firstBot();
-      navigate({
-        pathname: botId ? `/app/${botId}` : "/app",
-        search: linkedPlanSearch(currentSearch.current),
-      });
+      navigate(botId ? `/app/${botId}` : "/app");
     } catch (err) {
       createStartedRef.current = false;
       setError(errorText(err, t`Could not create your bot`));

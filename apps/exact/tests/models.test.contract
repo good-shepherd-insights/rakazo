@@ -201,10 +201,9 @@ test "a sign-in that fails after its code is accepted starts over" on web, macos
   expect text "sign-in-error" == "Orbit refused the sign-in."
   expect tree has "sign-in"
 
-test "a compatible server's models are found from its address" on web, macos
+test "a compatible server's model is typed" on web, macos
   answer fetch "https://rakazo.test/rpc/models/list" with 200 {"json": [{"provider": "openai-compatible", "providerName": "Custom server", "id": "custom", "label": "Custom", "placeholder": true}]}
   answer fetch "https://rakazo.test/rpc/models/credentials" with 200 {"json": []}
-  answer fetch "https://rakazo.test/rpc/models/probeOpenAiCompatible" with 200 {"json": {"models": ["llama-9", "qwen-4"]}}
   type "server" "rakazo.test"
   type "email" "ada@rakazo.test"
   type "password" "correct-password"
@@ -215,33 +214,6 @@ test "a compatible server's models are found from its address" on web, macos
   clock settle
   expect disabled "connection-save"
   type "connection-url" "https://models.example.test/v1"
-  clock +500
-  clock data
-  expect text "connection-model" == "llama-9"
-  tap "connection-model"
-  tap "compatible-model-1"
-  expect text "connection-model" == "qwen-4"
-  expect enabled "connection-save"
-
-test "a model a compatible server does not list can be typed" on web, macos
-  answer fetch "https://rakazo.test/rpc/models/list" with 200 {"json": [{"provider": "openai-compatible", "providerName": "Custom server", "id": "custom", "label": "Custom", "placeholder": true}]}
-  answer fetch "https://rakazo.test/rpc/models/credentials" with 200 {"json": []}
-  answer fetch "https://rakazo.test/rpc/models/probeOpenAiCompatible" with 200 {"json": {"models": ["llama-9", "qwen-4"]}}
-  type "server" "rakazo.test"
-  type "email" "ada@rakazo.test"
-  type "password" "correct-password"
-  tap "sign-in-submit"
-  clock data
-  type "home" "/settings/models/add/openai-compatible"
-  clock data
-  clock settle
-  expect disabled "connection-save"
-  type "connection-url" "https://models.example.test/v1"
-  clock +500
-  clock data
-  expect text "connection-model" == "llama-9"
-  tap "connection-model"
-  tap "compatible-model-2"
   type "connection-model" "unlisted-7"
   expect enabled "connection-save"
 

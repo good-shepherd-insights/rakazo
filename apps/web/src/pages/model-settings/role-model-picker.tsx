@@ -1,6 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useListSearch } from "@rakazo/chat-ui/hooks";
-import { canonicalPiProviderId } from "@rakazo/contracts";
+import { canonicalProviderId } from "@rakazo/contracts";
 import { modelCatalogSearchText, newestModelsFirst } from "@rakazo/core";
 import {
   Command,
@@ -25,7 +25,6 @@ export type ConnectableProvider = { id: string; name: string; baseUrl?: string }
 /** A model on one connection; `providerName` is that connection's name. */
 export type RoleModelOption = ModelCatalogEntry & {
   credentialId?: string;
-  creditOfferingId?: string;
 };
 
 /** The row that opens a role's picker: the model's name, and what runs it beside. */
@@ -42,7 +41,7 @@ export function rolePickerTrigger(label: string, sub?: string) {
 }
 
 const optionValue = (option: RoleModelOption) =>
-  `${option.provider}:${option.id}:${option.creditOfferingId ? `credits:${option.creditOfferingId}` : (option.credentialId ?? "")}`;
+  `${option.provider}:${option.id}:${option.credentialId ?? ""}`;
 
 /**
  * One picker for every model a role can use: connected models pick directly, and
@@ -65,10 +64,10 @@ export function RoleModelPicker({
   label: string;
   options: RoleModelOption[];
   providers: ConnectableProvider[];
-  /** The deployment's model, offered to clear the slot back to it; `included` when it pays. */
-  defaultOption?: { label: string; included?: boolean };
+  /** The deployment's model, offered to clear the slot back to it. */
+  defaultOption?: { label: string };
   /** The model in use; its row is checked and active when the picker opens, and picking it only closes. */
-  current?: { provider: string; modelId: string; credentialId?: string; creditOfferingId?: string };
+  current?: { provider: string; modelId: string; credentialId?: string };
   disabled?: boolean;
   onPick: (option: RoleModelOption | null) => void;
   onConnect: (provider: ConnectableProvider) => void;
@@ -112,23 +111,55 @@ export function RoleModelPicker({
     return [...grouped].map(([name, entries]) => [name, newestModelsFirst(entries)] as const);
   }, [visible]);
   const needle = query.trim();
+  // A model id the person types, which no listed model matches, runs on any connection.
+  const typedOptions =
+    /^\S+$/.test(needle) && !groups.length
+      ? [
+          ...new Map(
+            options
+              .filter((option) => !option.placeholder)
+              .map(
+                (option) => [`${option.provider}:${option.credentialId ?? ""}`, option] as const,
+              ),
+          ).values(),
+        ]
+          .filter(
+            (template) =>
+              !options.some(
+                (option) =>
+                  option.id === needle &&
+                  option.provider === template.provider &&
+                  option.credentialId === template.credentialId,
+              ),
+          )
+          .map(
+            (template): RoleModelOption => ({
+              ...template,
+              id: needle,
+              label: needle,
+              recommended: false,
+              live: true,
+              thinkingLevels: undefined,
+            }),
+          )
+      : [];
   const matchingProviders = visible.flatMap((row) => (row.provider ? [row.provider] : []));
   const values = [
     ...(defaultOption && !needle ? ["default"] : []),
     ...groups.flatMap(([, entries]) => entries.map(optionValue)),
+    ...typedOptions.map(optionValue),
     ...matchingProviders.map((provider) => `connect:${provider.id}:${provider.baseUrl ?? ""}`),
   ];
-  // The model in use is the row with the same connection or credit offering; no connection
-  // matches only a row with none, so an included model never marks someone's own connection.
+  // The model in use is the row with the same connection; no connection matches only a row
+  // with none, so the deployment's model never marks someone's own connection.
   // Provider ids compare canonically, so a choice saved under a provider's older id still matches.
   const currentOption =
     current &&
     options.find(
       (option) =>
-        canonicalPiProviderId(option.provider) === canonicalPiProviderId(current.provider) &&
+        canonicalProviderId(option.provider) === canonicalProviderId(current.provider) &&
         option.id === current.modelId &&
-        option.credentialId === current.credentialId &&
-        option.creditOfferingId === current.creditOfferingId,
+        option.credentialId === current.credentialId,
     );
   const currentValue = currentOption ? optionValue(currentOption) : undefined;
   // The model in use is active when opened, else the first row, so Enter always picks something;
@@ -225,7 +256,7 @@ export function RoleModelPicker({
                 >
                   <span className="min-w-0 truncate">{defaultOption.label}</span>
                   <CommandShortcut className="text-body-sm tracking-normal">
-                    {defaultOption.included ? <Trans>Included</Trans> : <Trans>Default</Trans>}
+                    <Trans>Default</Trans>
                   </CommandShortcut>
                 </CommandItem>
               </CommandGroup>
@@ -248,7 +279,28 @@ export function RoleModelPicker({
                 ))}
               </CommandGroup>
             ))}
-            {matchingProviders.length && groups.length ? <CommandSeparator /> : null}
+            {typedOptions.length ? (
+              <CommandGroup heading={t`Model id`}>
+                {typedOptions.map((option) => (
+                  <CommandItem
+                    key={optionValue(option)}
+                    value={optionValue(option)}
+                    onSelect={() => {
+                      onPick(option);
+                      close();
+                    }}
+                  >
+                    <span className="min-w-0 truncate">{option.id}</span>
+                    <CommandShortcut className="text-body-sm tracking-normal">
+                      {option.providerName ?? option.provider}
+                    </CommandShortcut>
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            ) : null}
+            {matchingProviders.length && (groups.length || typedOptions.length) ? (
+              <CommandSeparator />
+            ) : null}
             {matchingProviders.length ? (
               <CommandGroup>
                 {matchingProviders.map((provider) => (

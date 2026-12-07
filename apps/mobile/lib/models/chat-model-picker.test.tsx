@@ -103,7 +103,6 @@ const catalog = Array.from({ length: 11 }, (_, index) => ({
   subscriptionName: "Example subscription",
   id: modelId(index + 1),
   label: `Model ${index + 1}`,
-  billing: "",
   auth: "api-key",
   thinkingLevels: ["low", "medium", "high"],
   // Only a model the provider lists live has settings of its own to manage.

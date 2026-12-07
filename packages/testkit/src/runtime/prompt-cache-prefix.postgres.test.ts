@@ -79,7 +79,7 @@ describe.skipIf(!databaseAvailable)("prompt cache prefix across turns", () => {
               webOrigin: "http://127.0.0.1:5173",
               dataDir,
               sandboxProvider: "fake",
-              agentRuntime: "pi",
+              agentRuntime: "mastra",
               wakeupDriver: "memory",
               signupsEnabled: "true",
               composio,

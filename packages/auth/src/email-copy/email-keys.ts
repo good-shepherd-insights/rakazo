@@ -16,25 +16,12 @@ export const EMAIL_COPY_KEYS = {
     closing: [],
     signature: [],
   },
-  referral: {
-    subject: [],
-    body: ["weeks"],
-    link: [],
-    afterLink: [],
-    signature: [],
-  },
   // compat-shim(after v0.18.0): only for model-connection jobs the previous release queued.
   "model-connection": {
     subject: [],
     intro: [],
     connect: ["subscriptions"],
     button: [],
-  },
-  "model-credit": {
-    subject: [],
-    intro: [],
-    button: [],
-    connect: [],
   },
   "agent-import": {
     subject: [],

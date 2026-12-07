@@ -1,6 +1,6 @@
 import { onError } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
-import { listPiCatalog, serializeModelSecret } from "@rakazo/adapters";
+import { listModelCatalog, serializeModelSecret } from "@rakazo/adapters";
 import type { Actor } from "@rakazo/contracts";
 import type { PrismaClient } from "@rakazo/db";
 import { vi } from "vitest";
@@ -20,8 +20,6 @@ export function setupModelSettings(
     actor?: Actor;
     credentialProvider?: string;
     allowPrivateEndpoint?: boolean;
-    codexCatalog?: RouterDeps["codexCatalog"];
-    credits?: boolean;
     existing?: Array<Record<string, unknown>>;
     /** An openai-compatible connection with this stored list and own model. */
     compatible?: { enabledModelIds: string[]; defaultModel: string; baseUrl?: string };
@@ -113,7 +111,7 @@ export function setupModelSettings(
     bot: { findMany: vi.fn(async () => []) },
     routine: { findMany: vi.fn(async () => []) },
     space: {
-      findFirst: vi.fn(async () => ({ organization: { modelCredits: { mode: "credits" } } })),
+      findFirst: vi.fn(async () => null),
       findUnique: vi.fn(async () => null),
     },
     userModelRoleChoice,
@@ -123,7 +121,6 @@ export function setupModelSettings(
     userModelCredential: {
       findMany: vi.fn(
         async ({ where }: { where: { userId: string; provider?: string | { in: string[] } } }) =>
-          !options.credits &&
           where.userId === owner.userId &&
           (!where.provider ||
             (typeof where.provider === "string"
@@ -133,7 +130,7 @@ export function setupModelSettings(
             : [],
       ),
       findFirst: vi.fn(async ({ where }: { where: { id?: string; userId: string } }) =>
-        !options.credits && where.userId === owner.userId && where.id === credential.id
+        where.userId === owner.userId && where.id === credential.id
           ? { ...credential, userPreferences: [] }
           : null,
       ),
@@ -155,8 +152,6 @@ export function setupModelSettings(
     userModelCredential: prisma.userModelCredential,
   });
   const deps = {
-    codexCatalog: options.codexCatalog,
-    billing: options.credits ? { modelCreditsEnabled: true } : undefined,
     prisma,
     secrets: {
       // A fixture ciphertext that is already a stored secret decrypts to itself.
@@ -173,7 +168,7 @@ export function setupModelSettings(
       ),
     },
     env: {
-      agentRuntime: "pi",
+      agentRuntime: "mastra",
       defaultProvider: "openrouter",
       defaultModel: "unused-test-model",
       webOrigin: "http://127.0.0.1:5173",
@@ -214,6 +209,6 @@ export function setupModelSettings(
   return { rows, roles, prisma, deps, userModelRoleChoice, spaceModelRoleChoice, call };
 }
 
-export const availableModel = listPiCatalog().find(
+export const availableModel = listModelCatalog().find(
   (entry) => entry.provider === "openrouter" && !entry.placeholder,
 )!;

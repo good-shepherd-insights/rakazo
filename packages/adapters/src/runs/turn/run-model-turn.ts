@@ -145,6 +145,7 @@ function modelTurnRequest(
     runtimeHistory,
     resumeHistoryMessageIds,
     resumeAnswerReplyContexts,
+    resumeAnswerMessageId,
     taskPrompt,
     taughtSkillsLine,
     turnCheckpoint,
@@ -178,6 +179,10 @@ function modelTurnRequest(
     verbatimMcpServers,
     threadId: thread.id,
     runId,
+    // A runtime that keeps the chat itself recalls all of it, tool steps included: only a run that
+    // may read that much lets it. Any other (a routine, a channel's turn, a run for someone else)
+    // reads only the history its reach allows.
+    conversation: turn.records.readsWholeChat,
     usageOperationKind: run.trigger === BACKGROUND_HELPER_TRIGGER ? "subagent" : "answer",
     routineId: run.routineId,
     // Runtimes replay the original request because the new prompt only announces the connection.
@@ -192,7 +197,8 @@ function modelTurnRequest(
         operationId: runId,
       });
     },
-    prompt: turnData ? `${prompt}\n\n${turnData}` : prompt,
+    prompt,
+    ...(turnData && { promptContext: turnData }),
     ...(speakers &&
     (run.trigger === "user" || (run.trigger === "follow_up" && sourceMessage?.role === "user"))
       ? { promptSpeaker: personSpeaker(people, run.userId) }
@@ -335,6 +341,8 @@ function modelTurnRequest(
     resumeToolResult: {
       historyMessageIds: resumeHistoryMessageIds,
       content: [{ type: "text", text: takeoverResume?.promptNote ?? taskPrompt }],
+      // A takeover's outcome answers the pause, not a message of the person's.
+      ...(!takeoverResume && resumeAnswerMessageId && { answerMessageId: resumeAnswerMessageId }),
     },
     script,
     allowSilentEmpty: allowSilentEmptyRun,
@@ -348,9 +356,6 @@ function modelTurnRequest(
       ? undefined
       : (provider, modelId) =>
           resolveConnectedModel(run, provider, modelId, (values) => runSecrets.push(...values)),
-    onTranscript: (transcript) => {
-      state.reply.transcript = transcript;
-    },
     onToolCompleted: (completion) => {
       if (effects.restoredPending?.executionId === completion.executionId)
         effects.restoredPending = undefined;

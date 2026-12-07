@@ -151,7 +151,6 @@ describe("acpAgentRuntime", () => {
       provider: "fake-agent",
       inputTokens: 120,
       outputTokens: 8,
-      costUsd: null,
     });
     expect(recorded().find((event) => event.type === "tools")?.names).toEqual([
       "get_weather",
@@ -365,6 +364,42 @@ describe("acpAgentRuntime", () => {
     expect(error?.message).toContain("tried to use its own tools (bash)");
   });
 
+  it("ends a stopped turn and its agent when the agent never answers the cancel", async () => {
+    const runtime = acpAgentRuntime(fallback, descriptor(), { accessCheck: allowed });
+    const stop = new AbortController();
+    const events: AgentRuntimeEvent[] = [];
+
+    for await (const event of runtime.run(request({ prompt: "stuck" }), { signal: stop.signal })) {
+      events.push(event);
+      if (event.type === "text") stop.abort();
+    }
+
+    expect(events.map((event) => event.type)).toEqual(["thinking", "text"]);
+    const pid = recorded().find((event) => event.type === "start")?.pid as number;
+    await vi.waitFor(() => expect(() => process.kill(pid, 0)).toThrow());
+  });
+
+  it("records the usage the agent reports for a turn it cancelled", async () => {
+    const runtime = acpAgentRuntime(fallback, descriptor(), { accessCheck: allowed });
+
+    const { events } = await collect(runtime, request({ prompt: "Send a note" }));
+
+    expect(events.find((event) => event.type === "usage")).toMatchObject({
+      inputTokens: 50,
+      outputTokens: 2,
+      totalTokens: 52,
+    });
+  });
+
+  it("reads past a line the agent prints that is not a protocol message", async () => {
+    const runtime = acpAgentRuntime(fallback, descriptor(), { accessCheck: allowed });
+
+    const { text, error } = await collect(runtime, request({ prompt: "noise" }));
+
+    expect(error).toBeUndefined();
+    expect(text).toBe("ok");
+  });
+
   it("runs a helper request in its own session and deletes it", async () => {
     const runtime = acpAgentRuntime(fallback, descriptor(), { accessCheck: allowed });
     const threadId = `thread-${randomUUID()}`;
@@ -544,7 +579,8 @@ describe("acpAgentRuntime", () => {
       );
 
       // One model, so there is no computer mode to switch into.
-      expect(recorded().find((event) => event.type === "tools")?.names).toEqual([
+      const offered = recorded().find((event) => event.type === "tools")?.names as string[];
+      expect([...offered].sort()).toEqual([
         "computer_observe",
         "get_weather",
         "request_takeover",

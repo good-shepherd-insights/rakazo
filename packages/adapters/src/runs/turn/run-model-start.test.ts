@@ -3,7 +3,7 @@ import { aiRecipient } from "../../models/ai-consent.js";
 import type { ExecutorDeps } from "../executor/executor-deps.js";
 import { runModelBackups, startRunModel } from "./run-model-start.js";
 
-it("starts on the authorized organization key without hosted model access", async () => {
+it("starts on the authorized organization key", async () => {
   const load = vi.fn(async () => "fixture-organization-key");
   const deps = {
     prisma: {
@@ -12,12 +12,11 @@ it("starts on the authorized organization key without hosted model access", asyn
       },
       spaceMember: {
         findUnique: async () => ({
-          member: { role: "member", organization: { modelCredits: null, billing: null } },
+          member: { role: "member", organization: {} },
         }),
       },
     },
     secretStore: { load },
-    billingEnabled: true,
   } as unknown as ExecutorDeps;
   const run = { id: "run", userId: "user", spaceId: "space", modelPinned: false };
   const backups = runModelBackups(deps, run, {}, false, vi.fn(), true);
@@ -35,10 +34,7 @@ it("starts on the authorized organization key without hosted model access", asyn
     backups,
     vi.fn(),
   );
-  expect(result.start?.resolved).toMatchObject({
-    apiKey: "fixture-organization-key",
-    billing: "organization",
-  });
+  expect(result.start?.resolved).toMatchObject({ apiKey: "fixture-organization-key" });
   await expect(backups.load()).resolves.toEqual([]);
 });
 
@@ -52,7 +48,6 @@ it("fails a removed organization selection before reading saved personal backups
       userModelRoleChoice: { findMany: findPersonalChoices },
       spaceSettingOverride: { findUnique: async () => null },
     },
-    billingEnabled: false,
   } as unknown as ExecutorDeps;
   const run = { id: "run", userId: "user", spaceId: "space", modelPinned: false };
   const backups = runModelBackups(deps, run, {}, false, vi.fn(), true);
@@ -92,7 +87,6 @@ it("leaves out a backup whose provider the member declined in the Space", async 
       userModelPreference: { findMany: async () => [] },
       userModelCredential: { findMany: async () => [] },
     },
-    billingEnabled: false,
   } as unknown as ExecutorDeps;
   const run = { id: "run", userId: "user", spaceId: "space", modelPinned: false };
   const backups = await runModelBackups(deps, run, {}, false, vi.fn()).load();

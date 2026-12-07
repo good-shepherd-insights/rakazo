@@ -1,15 +1,7 @@
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useListSearch } from "@rakazo/chat-ui/hooks";
-import { isUnlistedCompatibleModel, toggleEnabledModelId } from "@rakazo/core";
-import {
-  Button,
-  Checkbox,
-  Disclosure,
-  Input,
-  Label,
-  ListSearchInput,
-  OptionSelect,
-} from "@rakazo/ui-web";
+import { toggleEnabledModelId } from "@rakazo/core";
+import { Checkbox, Disclosure, Input, Label, ListSearchInput, OptionSelect } from "@rakazo/ui-web";
 import type { ReactNode } from "react";
 import { ModelHeadersEditor } from "../../components/models/ModelHeadersEditor";
 
@@ -17,7 +9,6 @@ import type { ModelSettingsState } from "./use-model-settings";
 
 export function CompatibleModelFields({
   keyField,
-  resetOpenAiCompatibleProbe,
   headerRows,
   setHeaderRows,
   savedHeaderEndpointMatches,
@@ -31,19 +22,14 @@ export function CompatibleModelFields({
   endpointPreset,
   modelId,
   setModelId,
-  discoverModels,
-  probeError,
-  probeModels,
-  probing,
   selectionRevisionRef,
   setEnabledModelIds,
   setError,
   setNotice,
-  updateApiProtocol,
+  setApiProtocol,
   updateBaseUrl,
 }: Pick<
   ModelSettingsState,
-  | "resetOpenAiCompatibleProbe"
   | "headerRows"
   | "setHeaderRows"
   | "savedHeaderEndpointMatches"
@@ -57,15 +43,11 @@ export function CompatibleModelFields({
   | "endpointPreset"
   | "modelId"
   | "setModelId"
-  | "discoverModels"
-  | "probeError"
-  | "probeModels"
-  | "probing"
   | "selectionRevisionRef"
   | "setEnabledModelIds"
   | "setError"
   | "setNotice"
-  | "updateApiProtocol"
+  | "setApiProtocol"
   | "updateBaseUrl"
 > & { keyField?: ReactNode }) {
   const { t } = useLingui();
@@ -179,39 +161,7 @@ export function CompatibleModelFields({
             </div>
           </Disclosure>
         ) : null}
-        {probeModels.length && !compatibleRows.includes(modelId) ? (
-          <Button
-            type="button"
-            variant="link"
-            className="mt-2 h-auto px-0 text-body-sm leading-[1.5] text-muted-foreground underline"
-            onClick={() => {
-              setModelId(probeModels[0] ?? "");
-            }}
-          >
-            <Trans>Use a found model</Trans>
-          </Button>
-        ) : null}
       </div>
-      {isUnlistedCompatibleModel(modelId, probeModels) ? (
-        <p className="mt-2 text-muted-foreground" role="status">
-          <Trans>The server didn’t list this model.</Trans>
-        </p>
-      ) : null}
-      {probing ? (
-        <p className="mt-2" role="status">
-          <Trans>Finding…</Trans>
-        </p>
-      ) : null}
-      {probeError ? (
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <p className="text-destructive" role="status">
-            {probeError}
-          </p>
-          <Button type="button" variant="outline" size="xs" onClick={discoverModels}>
-            <Trans>Try again</Trans>
-          </Button>
-        </div>
-      ) : null}
       {!endpointPreset || credential ? (
         <Disclosure className="mt-4 text-body text-muted-foreground" summary={t`Advanced`}>
           <div className="mt-4 block">
@@ -225,7 +175,7 @@ export function CompatibleModelFields({
                 disabled={busy}
                 onValueChange={(value) => {
                   selectionRevisionRef.current += 1;
-                  updateApiProtocol(value);
+                  setApiProtocol(value);
                   setError(null);
                   setNotice(null);
                 }}
@@ -245,7 +195,6 @@ export function CompatibleModelFields({
             disabled={busy}
             onChange={(rows) => {
               setHeaderRows(rows);
-              resetOpenAiCompatibleProbe();
               setNotice(null);
             }}
           />

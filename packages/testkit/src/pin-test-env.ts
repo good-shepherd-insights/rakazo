@@ -35,10 +35,10 @@ if (dom) {
 
 /**
  * `pnpm test` must stay emulator-only even when a developer .env points at
- * Pi, Docker, Graphile, or live Composio. Opt-in canaries set VERIFY_PROVIDERS.
+ * a live model, Docker, Graphile, or live Composio. Opt-in canaries set VERIFY_PROVIDERS.
  */
 if (!process.env.VERIFY_PROVIDERS) {
-  process.env.RAKAZO_LIVE_MODEL_CATALOG = "off";
+  // The app stays scripted; a conformance suite runs the real runtime itself.
   process.env.AGENT_RUNTIME = "scripted";
   process.env.SANDBOX_PROVIDER = "fake";
   process.env.CLOUD_AGENT_PROVIDER = "emulator";

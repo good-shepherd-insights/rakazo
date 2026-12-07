@@ -62,7 +62,7 @@ describe("bot intro run", () => {
         },
       },
       jobs: { enqueue },
-      env: { agentRuntime: options.agentRuntime ?? "pi" },
+      env: { agentRuntime: options.agentRuntime ?? "mastra" },
     } as unknown as RouterDeps;
     withModelRoles(
       deps.prisma,

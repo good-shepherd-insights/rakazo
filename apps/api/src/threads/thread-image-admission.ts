@@ -1,9 +1,6 @@
 import { ORPCError } from "@orpc/server";
 import type { SecretStore } from "@rakazo/adapter-kit";
-import type { CodexLiveCatalog } from "@rakazo/adapters";
 import {
-  CHATGPT_OAUTH_PROVIDER,
-  codexLiveModel,
   connectionModelSettings,
   findConnectedModelCredential,
   knownModelImageInput,
@@ -15,7 +12,6 @@ import {
   parseModelSecret,
   resolveMemberMainModel,
   runModelChoice,
-  runtimeModelAcceptsImages,
   selectConfiguredModel,
   selectedOrganizationModelConnection,
 } from "@rakazo/adapters";
@@ -46,8 +42,6 @@ export async function assertThreadImageInput(
   configuration?: {
     secrets: Pick<SecretStore, "load">;
     deployment: { provider: string; model: string } | null;
-    hostedProvider?: string;
-    codexCatalog?: CodexLiveCatalog;
   },
 ) {
   if (!blocks.some((block) => block.kind === "image")) return;
@@ -82,7 +76,6 @@ export async function assertThreadImageInput(
       settings: await prisma.deploymentSettings.findUnique({ where: { id: "default" } }),
       deployment: configuration?.deployment ?? null,
     },
-    hostedProvider: configuration?.hostedProvider,
   });
   const provider = running ? run.modelProvider : selected.provider;
   const id = running ? run.modelId : selected.id;
@@ -136,18 +129,9 @@ export async function assertThreadImageInput(
           : settings.images;
     }
   }
-  if (provider === CHATGPT_OAUTH_PROVIDER && configuration?.codexCatalog && credential) {
-    const secret = await loadModelSecret(prisma, configuration.secrets, actor, credential);
-    const live = secret
-      ? await codexLiveModel(configuration.codexCatalog, actor.userId, secret, id, {
-          waitMs: 0,
-        }).catch(() => undefined)
-      : undefined;
-    if (live?.supportsImages !== undefined) supportsImages = live.supportsImages;
-  }
   const unknownInput =
     organizationConnection === null ||
-    (supportsImages === undefined && !runtimeModelAcceptsImages(provider, id));
+    (supportsImages === undefined && !modelAcceptsImageInput(provider, id));
   if (supportsImages === false || unknownInput)
     throw new ORPCError("CONFLICT", {
       message: unknownInput ? MODEL_IMAGE_INPUT_UNKNOWN : MODEL_IMAGE_INPUT_ERROR,
@@ -199,10 +183,8 @@ async function mainModelWithoutSecrets(prisma: PrismaClient, actor: Actor) {
   if (!primary) return null;
   return {
     ...primary,
-    credential: primary.creditOfferingId
-      ? null
-      : primary.credentialId
-        ? await findModelCredentialById(prisma, actor, primary.credentialId, primary.provider)
-        : await findModelCredential(prisma, actor, primary.provider, primary.modelId),
+    credential: primary.credentialId
+      ? await findModelCredentialById(prisma, actor, primary.credentialId, primary.provider)
+      : await findModelCredential(prisma, actor, primary.provider, primary.modelId),
   };
 }

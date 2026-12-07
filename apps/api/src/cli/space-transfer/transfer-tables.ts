@@ -68,7 +68,7 @@ const rowId = (row: Record<string, unknown>) => String(row.id);
 /** Counted for the report, and deleted from the source with the Spaces. */
 const leftWith = (where: string) => ({ count: where, leaves: where });
 
-const BILLING = "billing and usage belong to the install that charged them";
+const USAGE = "usage history stays with the install that recorded it";
 const AUDIT = "audit history stays with the install that recorded it";
 const INSTALL = "install-level setting";
 const TRANSIENT = "short-lived state of a flow in progress";
@@ -246,7 +246,6 @@ export const TABLE_PLANS: Readonly<Record<string, TablePlan>> = {
     space: `"channelId" IN (SELECT mc.id FROM messaging_channels mc WHERE mc."threadId" IN (${SPACE_THREADS}))`,
   },
   meeting_sessions: bySpace,
-  meeting_allowance_uses: bySpace,
   meeting_calendar_connections: bySpace,
   meeting_calendar_rules: {
     space: `"connectionId" IN (SELECT mcc.id FROM meeting_calendar_connections mcc WHERE mcc."spaceId" = ANY($1))`,
@@ -293,7 +292,6 @@ export const TABLE_PLANS: Readonly<Record<string, TablePlan>> = {
   },
   space_invites: { skip: "invite links are sent again", ...leftWith(IN_SPACES) },
   mcp_oauth_sessions: { skip: TRANSIENT, ...leftWith(IN_SPACES) },
-  model_oauth_sessions: { skip: TRANSIENT, ...leftWith(IN_SPACES) },
   messaging_install_sessions: {
     skip: TRANSIENT,
     ...leftWith(`${IN_SPACES} OR "botId" IN (${SPACE_BOTS})`),
@@ -310,20 +308,7 @@ export const TABLE_PLANS: Readonly<Record<string, TablePlan>> = {
     skip: "feedback was sent to the source's operator",
     ...leftWith(IN_SPACES),
   },
-  billing_accounts: { skip: BILLING },
-  referral_codes: { skip: BILLING },
-  referrals: { skip: BILLING },
-  partner_sales: { skip: BILLING },
-  access_grants: { skip: BILLING },
-  computer_allowance_grants: { skip: BILLING },
-  media_charges: { skip: BILLING },
-  model_credit_accounts: { skip: BILLING },
-  free_byok_tiers: { skip: BILLING },
-  model_credit_entries: { skip: BILLING },
-  model_credit_lots: { skip: BILLING },
-  billing_audit_events: { skip: BILLING },
-  usage_records: { skip: BILLING, count: IN_SPACES },
-  speech_costs: { skip: BILLING },
+  usage_records: { skip: USAGE, count: IN_SPACES },
   audit_events: { skip: AUDIT },
   audit_event_forwarding: { skip: AUDIT },
   security_events: { skip: AUDIT },

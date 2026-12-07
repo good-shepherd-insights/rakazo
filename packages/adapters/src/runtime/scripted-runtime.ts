@@ -17,6 +17,7 @@ import {
 } from "@rakazo/core";
 
 import { BACKGROUND_HELPER_TASK_CUE } from "../tasks/background-helpers.prompt.js";
+import { withPromptContext } from "./context/turn-history.prompt.js";
 
 const running = new Map<string, AbortController>();
 
@@ -35,9 +36,11 @@ export class ScriptedAgentRuntime implements AgentRuntime {
   }
 
   async *run(
-    request: AgentRunRequest,
+    turn: AgentRunRequest,
     context?: Partial<AdapterContext>,
   ): AsyncIterable<AgentRuntimeEvent> {
+    // As on Mastra, the turn's snapshots follow its prompt.
+    const request = withPromptContext(turn);
     const controller = new AbortController();
     running.set(request.runId, controller);
     const signal = context?.signal ?? controller.signal;
@@ -46,7 +49,7 @@ export class ScriptedAgentRuntime implements AgentRuntime {
       if (!relaysOutcome && shouldFail(request.prompt)) {
         throw new Error(scriptedFailure(request.prompt));
       }
-      // Like Pi, a run first takes the messages waiting for it. A continuation exists only to
+      // As on Mastra, a run first takes the messages waiting for it. A continuation exists only to
       // answer them, so their text is its prompt; any other run keeps its own task. A resumed
       // attempt claims the same rows again, so it rebuilds the script it was running.
       const steering = (await request.claimSteering?.([])) ?? [];

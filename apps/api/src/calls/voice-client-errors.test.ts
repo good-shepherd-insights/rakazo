@@ -42,6 +42,7 @@ describe("voice HTTP routes answering a typed client error", () => {
     const refusal = new ClientError(kind, "Written for the person", code);
     const deps = {
       prisma: { spaceSettingOverride: { findUnique: vi.fn().mockRejectedValue(refusal) } },
+      env: { agentRuntime: "mastra" },
     } as unknown as VoiceDeps;
     const app = new Hono();
     mountVoiceHttpRoutes(app, deps, async () => actor, voiceOriginEnv);
@@ -68,6 +69,7 @@ describe("voice HTTP routes reporting what they answer", () => {
     installLogger(createLogger({ service: "rakazo-api", sinks: [sink] }));
     const deps = {
       prisma: { spaceSettingOverride: { findUnique: vi.fn().mockRejectedValue(refusal) } },
+      env: { agentRuntime: "mastra" },
     } as unknown as VoiceDeps;
     const app = new Hono();
     mountVoiceHttpRoutes(app, deps, async () => actor, voiceOriginEnv);
@@ -145,7 +147,11 @@ describe("saving a voice connection linked to the model connection", () => {
   const save = (failure: unknown) => {
     vi.spyOn(adapters, "createVoiceProvider").mockReturnValue({ verify: vi.fn() } as never);
     vi.spyOn(adapters, "resolveVoiceKey").mockRejectedValueOnce(failure);
-    const deps = { prisma: {}, secrets: {} } as unknown as VoiceDeps;
+    const deps = {
+      prisma: {},
+      secrets: {},
+      env: { agentRuntime: "mastra" },
+    } as unknown as VoiceDeps;
     return persistVoiceCredential(deps, actor, { provider: "xai", plaintext: "" });
   };
 

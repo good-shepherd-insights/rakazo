@@ -170,7 +170,6 @@ function fakeFleet(input: {
     prisma: prisma as unknown as PrismaClient,
     modelChange: {
       secretStore: { load: vi.fn() },
-      refreshExpiredCredential: vi.fn(),
       defaultModel: async () => ({ provider: null, model: null }),
     },
   };

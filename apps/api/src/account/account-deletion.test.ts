@@ -21,7 +21,6 @@ vi.mock("@rakazo/db", async (importOriginal) => ({
   ...(await importOriginal<typeof Db>()),
   assertOrganizationOwner: vi.fn(async () => undefined),
   claimOrganizationForDeletion: vi.fn(),
-  keepOrganizationTrialUse: vi.fn(async () => undefined),
   setOrganizationDeletionLease: vi.fn(),
   deleteClaimedSpace: vi.fn(),
   deleteEmptyOrganization: vi.fn(async () => undefined),
@@ -68,10 +67,9 @@ describe("deleteOrganization lease", () => {
     vi.useRealTimers();
   });
 
-  it("preserves billing and files when the calendar provider cannot disconnect", async () => {
+  it("preserves files when the calendar provider cannot disconnect", async () => {
     const outage = new Error("calendar provider unavailable");
     const disconnectSpace = vi.fn().mockRejectedValue(outage);
-    const cancelOrganizationSubscriptions = vi.fn();
     const remove = vi.fn();
     prisma.meetingCalendarConnection.findFirst.mockResolvedValueOnce({ id: "calendar-1" });
 
@@ -79,7 +77,6 @@ describe("deleteOrganization lease", () => {
       deleteOrganization(
         deps({
           meetingCalendar: { disconnectSpace },
-          billing: { cancelOrganizationSubscriptions },
           artifacts: { remove },
         }),
         "user-1",
@@ -87,7 +84,6 @@ describe("deleteOrganization lease", () => {
       ),
     ).rejects.toMatchObject({ kind: "SERVICE_UNAVAILABLE", cause: outage });
     expect(disconnectSpace).toHaveBeenCalledWith("space-1");
-    expect(cancelOrganizationSubscriptions).not.toHaveBeenCalled();
     expect(prisma.artifact.findMany).not.toHaveBeenCalled();
     expect(remove).not.toHaveBeenCalled();
     expect(releaseOrganizationDeletionClaim).toHaveBeenCalledWith(prisma, {
@@ -142,16 +138,16 @@ describe("deleteOrganization lease", () => {
   });
 
   it("stops before teardown once renewals fail for most of the lease", async () => {
-    const billing = deferred();
-    let billingCalled = false;
+    const calendar = deferred();
+    let calendarCalled = false;
     vi.mocked(setOrganizationDeletionLease).mockRejectedValue(new Error("database unavailable"));
 
     const deleting = deleteOrganization(
       deps({
-        billing: {
-          cancelOrganizationSubscriptions: () => {
-            billingCalled = true;
-            return billing.promise;
+        meetingCalendar: {
+          disconnectSpace: () => {
+            calendarCalled = true;
+            return calendar.promise;
           },
         },
       }),
@@ -159,11 +155,11 @@ describe("deleteOrganization lease", () => {
       "org-1",
     );
     deleting.catch(() => undefined);
-    await vi.waitFor(() => expect(billingCalled).toBe(true));
+    await vi.waitFor(() => expect(calendarCalled).toBe(true));
     await vi.advanceTimersByTimeAsync(4 * 60_000);
 
     await expect(deleting).rejects.toThrow("Lost the lease");
-    billing.resolve();
+    calendar.resolve();
     await vi.advanceTimersByTimeAsync(0);
     expect(prisma.artifact.findMany).not.toHaveBeenCalled();
     expect(prisma.bot.findMany).not.toHaveBeenCalled();

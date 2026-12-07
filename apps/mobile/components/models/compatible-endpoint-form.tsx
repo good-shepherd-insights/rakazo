@@ -1,12 +1,11 @@
 import { useLingui } from "@lingui/react/macro";
 import type { useListSearch } from "@rakazo/chat-ui/hooks";
 import type { ModelApiProtocol, ModelHeaderRow } from "@rakazo/contracts";
-import { isUnlistedCompatibleModel, toggleEnabledModelId } from "@rakazo/core";
+import { toggleEnabledModelId } from "@rakazo/core";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { native, useThemedStyles } from "../../lib/native/native";
 import { HeaderRowsEditor } from "../integrations/header-rows-editor";
-import { NativeActionButton } from "../native/native-action-button";
 import { NativeSwitch } from "../native/native-switch";
 import { SettingsRow } from "../settings/settings-group";
 import { ListSearchInput } from "../ui/list-search-input";
@@ -17,7 +16,6 @@ import { createModelsStyles } from "./model-connection-styles";
 
 type CompatibleEndpointFormProps = {
   busy: boolean;
-  probing: boolean;
   baseUrl: string;
   onChangeBaseUrl: (next: string) => void;
   hasPreset: boolean;
@@ -27,15 +25,12 @@ type CompatibleEndpointFormProps = {
   showConnectionOptions: boolean;
   apiProtocol: ModelApiProtocol;
   onChangeProtocol: (next: ModelApiProtocol) => void;
-  probeError: string | null;
-  onRetryProbe: () => void;
   search: ReturnType<typeof useListSearch<string>>;
   compatibleRows: string[];
   modelId: string;
   onSelectModel: (modelId: string) => void;
   enabledModelIds: string[];
   setEnabledModelIds: Dispatch<SetStateAction<string[]>>;
-  probeModels: string[];
   showAdvanced: boolean;
   onToggleAdvanced: () => void;
   headerRows: ModelHeaderRow[];
@@ -46,7 +41,6 @@ type CompatibleEndpointFormProps = {
 /** The server, protocol, models, and headers of an OpenAI-compatible connection. */
 export function CompatibleEndpointForm({
   busy,
-  probing,
   baseUrl,
   onChangeBaseUrl,
   hasPreset,
@@ -56,15 +50,12 @@ export function CompatibleEndpointForm({
   showConnectionOptions,
   apiProtocol,
   onChangeProtocol,
-  probeError,
-  onRetryProbe,
   search,
   compatibleRows,
   modelId,
   onSelectModel,
   enabledModelIds,
   setEnabledModelIds,
-  probeModels,
   showAdvanced,
   onToggleAdvanced,
   headerRows,
@@ -119,16 +110,11 @@ export function CompatibleEndpointForm({
               <Pressable
                 accessibilityRole="radio"
                 accessibilityState={{ selected: entry === modelId }}
-                disabled={probing}
                 onPress={() => {
                   onSelectModel(entry);
                   onToggleModelPicker();
                 }}
-                style={({ pressed }) => [
-                  styles.modelRowChoice,
-                  probing && styles.disabled,
-                  pressed && styles.pressed,
-                ]}
+                style={({ pressed }) => [styles.modelRowChoice, pressed && styles.pressed]}
               >
                 <Text style={styles.modelLabel}>{entry}</Text>
                 {entry === modelId ? <Checkmark /> : null}
@@ -147,13 +133,8 @@ export function CompatibleEndpointForm({
             <Pressable
               accessibilityRole="radio"
               accessibilityState={{ selected: false }}
-              disabled={probing}
               onPress={() => onSelectModel("")}
-              style={({ pressed }) => [
-                styles.modelRow,
-                probing && styles.disabled,
-                pressed && styles.pressed,
-              ]}
+              style={({ pressed }) => [styles.modelRow, pressed && styles.pressed]}
             >
               <Text style={styles.modelLabel}>{t`Other model…`}</Text>
             </Pressable>
@@ -161,53 +142,18 @@ export function CompatibleEndpointForm({
         </View>
       ) : null}
       {compatibleRows.includes(modelId) ? null : (
-        <>
-          <TextInput
-            accessibilityLabel={t`Model id`}
-            autoCapitalize="none"
-            autoCorrect={false}
-            editable={!busy && !probing}
-            onChangeText={onSelectModel}
-            placeholder={t`exact-model-id`}
-            placeholderTextColor={native.tertiaryLabel}
-            style={styles.keyInput}
-            value={modelId}
-          />
-          {probeModels.length ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => {
-                onSelectModel(probeModels[0] ?? "");
-              }}
-              style={({ pressed }) => [pressed && styles.pressed]}
-            >
-              <Text style={styles.textAction}>{t`Use a found model`}</Text>
-            </Pressable>
-          ) : null}
-        </>
+        <TextInput
+          accessibilityLabel={t`Model id`}
+          autoCapitalize="none"
+          autoCorrect={false}
+          editable={!busy}
+          onChangeText={onSelectModel}
+          placeholder={t`exact-model-id`}
+          placeholderTextColor={native.tertiaryLabel}
+          style={styles.keyInput}
+          value={modelId}
+        />
       )}
-      {isUnlistedCompatibleModel(modelId, probeModels) ? (
-        <Text style={styles.secondary} accessibilityLiveRegion="polite">
-          {t`The server didn’t list this model.`}
-        </Text>
-      ) : null}
-      {probing ? (
-        <Text style={styles.secondary} accessibilityLiveRegion="polite">{t`Finding…`}</Text>
-      ) : null}
-      {probeError ? (
-        <>
-          <Text style={styles.error} accessibilityLiveRegion="polite">
-            {probeError}
-          </Text>
-          <NativeActionButton
-            disabled={busy}
-            fill={false}
-            label={t`Try again`}
-            prominence="secondary"
-            onPress={onRetryProbe}
-          />
-        </>
-      ) : null}
       {showConnectionOptions ? (
         <>
           <DisclosureRow label={t`Advanced`} expanded={showAdvanced} onPress={onToggleAdvanced} />

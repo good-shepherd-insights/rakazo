@@ -75,7 +75,7 @@ describe.skipIf(!enabled)("earlier files through history tools", () => {
         webOrigin: origin,
         dataDir,
         sandboxProvider: "fake",
-        agentRuntime: "pi",
+        agentRuntime: "mastra",
         wakeupDriver: "memory",
         signupsEnabled: "true",
         composio: new ComposioConnector({ client: new FakeComposioClient() }),

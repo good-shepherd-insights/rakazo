@@ -23,7 +23,6 @@ export const HI_MESSAGES: Record<string, string> = {
   "Enter this code in Rakazo to confirm it's you:":
     "यह पुष्टि करने के लिए कि यह आप ही हैं, Rakazo में यह कोड डालें:",
   Unsubscribe: "सदस्यता छोड़ें",
-  "Open Rakazo": "Rakazo खोलें",
   "We received your Rakazo plugin": "हमें आपका Rakazo प्लगइन मिल गया है",
   "Thanks for submitting a plugin to the Rakazo marketplace.":
     "Rakazo मार्केटप्लेस में प्लगइन भेजने के लिए धन्यवाद।",
@@ -47,11 +46,6 @@ export const HI_MESSAGES: Record<string, string> = {
   "Your changes to the {name} page are approved.": "{name} पेज में आपके बदलाव स्वीकृत हो गए हैं।",
   "We couldn't approve your changes to the {name} page.":
     "हम {name} पेज में आपके बदलावों को स्वीकृत नहीं कर सके।",
-  "Your saved computer files will be deleted": "आपकी सहेजी गई कंप्यूटर फ़ाइलें हटा दी जाएँगी",
-  "Your saved computer files will be deleted on {date} unless you resubscribe.":
-    "आपकी सहेजी गई कंप्यूटर फ़ाइलें {date} को हटा दी जाएँगी, जब तक आप फिर से सदस्यता नहीं लेते।",
-  "Your saved computer files will be deleted on {date} unless you choose a plan.":
-    "आपकी सहेजी गई कंप्यूटर फ़ाइलें {date} को हटा दी जाएँगी, जब तक आप कोई प्लान नहीं चुनते।",
   "{inviter} invited you to {organization} on Rakazo":
     "{inviter} ने आपको Rakazo पर {organization} में आमंत्रित किया",
   "{inviter} invited you to join {organization} on Rakazo.":

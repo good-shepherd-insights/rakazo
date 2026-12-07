@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import {
-  canonicalPiProviderId,
+  canonicalProviderId,
   compatibleEndpointPresets,
   OPENAI_COMPATIBLE_PROVIDER_ID,
   providerDisplayName,
@@ -208,7 +208,7 @@ export default function Models() {
 
   // Deployment-funded providers stay listed so people can still add their own key.
   const providers = (() => {
-    const connected = new Set(credentials.map((entry) => canonicalPiProviderId(entry.provider)));
+    const connected = new Set(credentials.map((entry) => canonicalProviderId(entry.provider)));
     const savedPreset = (baseUrl: string) =>
       credentials.some(
         (entry) =>
@@ -218,7 +218,7 @@ export default function Models() {
     return allProviders.filter((provider) =>
       provider.baseUrl
         ? !savedPreset(provider.baseUrl)
-        : !connected.has(canonicalPiProviderId(provider.id)),
+        : !connected.has(canonicalProviderId(provider.id)),
     );
   })();
 

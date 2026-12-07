@@ -1,10 +1,6 @@
 import type { SecretStore } from "@rakazo/adapter-kit";
 import type { AiRecipient } from "@rakazo/contracts";
-import {
-  AI_DISCLOSURE_VERSION,
-  creditOfferingFromConnectionId,
-  modelRoleConnectionId,
-} from "@rakazo/contracts";
+import { AI_DISCLOSURE_VERSION, modelRoleConnectionId } from "@rakazo/contracts";
 import type { PrismaClient } from "@rakazo/db";
 import { findModelCredential, findModelCredentialById } from "@rakazo/db";
 import { aiRecipient } from "./ai-consent.js";
@@ -87,7 +83,6 @@ export async function withoutDeclinedModels<
     provider: string;
     modelId: string;
     credentialId?: string | null;
-    creditOfferingId?: string | null;
   },
 >(deps: Deps, scope: Scope, choices: T[]): Promise<T[]> {
   if (!choices.length) return choices;
@@ -97,21 +92,19 @@ export async function withoutDeclinedModels<
     choices.map(async (choice) => {
       const connectionId = modelRoleConnectionId(choice);
       // The connection the consent check showed, and the one a run resolves, can differ.
-      const credentials = creditOfferingFromConnectionId(connectionId)
-        ? [null]
-        : [
-            choice.credentialId
-              ? await findModelCredentialById(deps.prisma, scope, choice.credentialId)
-              : await findModelCredential(deps.prisma, scope, choice.provider, choice.modelId),
-            await findConnectedModelCredential(
-              deps.prisma,
-              deps.secretStore,
-              scope,
-              choice.provider,
-              choice.modelId,
-              { credentialId: choice.credentialId },
-            ),
-          ];
+      const credentials = [
+        choice.credentialId
+          ? await findModelCredentialById(deps.prisma, scope, choice.credentialId)
+          : await findModelCredential(deps.prisma, scope, choice.provider, choice.modelId),
+        await findConnectedModelCredential(
+          deps.prisma,
+          deps.secretStore,
+          scope,
+          choice.provider,
+          choice.modelId,
+          { credentialId: choice.credentialId },
+        ),
+      ];
       for (const credential of credentials) {
         const recipient = await modelAiRecipient(deps, scope, {
           provider: choice.provider,

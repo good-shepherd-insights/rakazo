@@ -49,6 +49,7 @@ async function project(messages: Source[], cards = [card], labelled = false) {
   expect(findMany).toHaveBeenCalledWith({
     where: { runId: "run", threadId: "thread", botId: "bot", role: "bot" },
     select: { id: true, blocks: true },
+    orderBy: { seq: "asc" },
   });
   return result;
 }
@@ -139,5 +140,20 @@ describe("checkpoint answer history", () => {
       { ...reply, replyToMessageId: "card", replyQuote: answer, replyTo: card },
     ]);
     expect(result.history[0]?.content).toContain(`"quotedText":"${answer}"`);
+  });
+
+  it("names the message holding the newest answer, and none when it was answered on the card", async () => {
+    const ask = card.blocks[0]!;
+    const later = (answered: Partial<typeof ask>) => ({
+      ...card,
+      id: "later",
+      blocks: [{ ...ask, ...answered }],
+    });
+    expect((await project([], [card, later({ answerMessageId: "typed" })])).answerMessageId).toBe(
+      "typed",
+    );
+    expect(
+      (await project([], [card, later({ answerMessageId: undefined })])).answerMessageId,
+    ).toBeUndefined();
   });
 });

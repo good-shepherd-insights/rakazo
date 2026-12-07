@@ -31,30 +31,21 @@ beforeEach(() => {
   setInboxHidden.mockClear();
 });
 const alone: ChatSplit = { split: false, inboxHidden: false };
-const header = (params: object, split = alone, canInvite = false) =>
-  chatRouteHeader({ key: "thread-1", params }, split, { push } as never, canInvite);
+const header = (params: object, split = alone) =>
+  chatRouteHeader({ key: "thread-1", params }, split, { push } as never);
 const rightItems = (options: ReturnType<typeof chatRouteHeader>) =>
   options.unstable_headerRightItems?.({ tintColor: undefined } as never) ?? [];
 const leftItems = (options: ReturnType<typeof chatRouteHeader>) =>
   options.unstable_headerLeftItems?.({ tintColor: undefined } as never) ?? [];
 
-it("declares a bot chat's title and its invite gift when the screen is created", () => {
-  const options = header({ botId: "bot-1", name: "Helper" }, alone, true);
+it("declares a bot chat's title with an empty right side when the screen is created", () => {
+  const options = header({ botId: "bot-1", name: "Helper" });
   expect(options.headerTitle).toBeTypeOf("function");
   expect(options.headerTitleAlign).toBe("center");
   expect(options.headerTransparent).toBe(true);
-  const [item] = rightItems(options);
-  expect(item).toMatchObject({ type: "button", icon: { type: "sfSymbol", name: "gift" } });
-  (item as { onPress: () => void }).onPress();
-  expect(push).toHaveBeenCalledWith("/invite");
-  expect(options.headerRight).toBeTypeOf("function");
-  expect(options.headerBackVisible).toBe(true);
-});
-
-it("leaves a bot chat's right side empty when the account cannot invite", () => {
-  const options = header({ botId: "bot-1", name: "Helper" });
   expect(rightItems(options)).toEqual([]);
   expect(options.headerRight).toBeUndefined();
+  expect(options.headerBackVisible).toBe(true);
 });
 
 it("declares a group chat's settings button, which opens the group's settings", () => {
@@ -69,8 +60,8 @@ it("declares a group chat's settings button, which opens the group's settings", 
   });
 });
 
-it("declares an archived chat's Restore button in place of the gift", () => {
-  const options = header({ botId: "bot-1", readOnly: "1" }, alone, true);
+it("declares an archived chat's Restore button", () => {
+  const options = header({ botId: "bot-1", readOnly: "1" });
   expect(options.headerTitle).toBeTypeOf("function");
   expect(rightItems(options)).toEqual([{ type: "button", label: "Restore" }]);
 });

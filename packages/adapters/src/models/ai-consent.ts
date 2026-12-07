@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import type { AiDataUse, AiRecipient } from "@rakazo/contracts";
-import { localBaseUrl } from "../runtime/pi/models/pi-local-provider.js";
-import { listPiCatalog } from "../runtime/pi/models/pi-models.js";
 import { voiceCatalogEntry } from "../voice/voice-factory.js";
+import { listedProviderName } from "./catalog/catalog-listing.js";
+import { localBaseUrl } from "./local-provider.js";
 
 const PRIVACY_URLS: Record<string, string> = {
   cursor: "https://cursor.com/privacy",
@@ -11,7 +11,7 @@ const PRIVACY_URLS: Record<string, string> = {
   "openai-codex": "https://openai.com/policies/privacy-policy/",
   anthropic: "https://www.anthropic.com/legal/privacy",
   google: "https://policies.google.com/privacy",
-  "vercel-ai-gateway": "https://vercel.com/legal/privacy-policy",
+  vercel: "https://vercel.com/legal/privacy-policy",
   elevenlabs: "https://elevenlabs.io/privacy-policy",
   cartesia: "https://cartesia.ai/legal/privacy",
   "fish-audio": "https://fish.audio/privacy/",
@@ -41,9 +41,7 @@ export function aiRecipient(input: {
     key,
     name: origin ? `${name} (${origin})` : name,
     use: input.use,
-    detail: ["openrouter", "vercel-ai-gateway"].includes(input.provider)
-      ? "Forwards to model providers"
-      : "",
+    detail: ["openrouter", "vercel"].includes(input.provider) ? "Forwards to model providers" : "",
     privacyUrl: PRIVACY_URLS[input.provider],
   };
 }
@@ -59,5 +57,5 @@ function recipientName(provider: string, use: AiDataUse) {
   }
   if (provider === "cursor") return "Cursor";
   if (provider === "t3code") return "T3 Code";
-  return listPiCatalog().find((entry) => entry.provider === provider)?.providerName ?? provider;
+  return listedProviderName(provider) ?? provider;
 }

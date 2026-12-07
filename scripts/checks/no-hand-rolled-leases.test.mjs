@@ -18,9 +18,7 @@ const EXISTING = new Set([
   "Run.leaseExpiresAt",
   "SteeringMessage.claimedAt",
   "Attempt.fence",
-  "ModelOAuthSession.leaseExpiresAt",
   "MessagingOutbound.claimedAt",
-  "ModelCreditEntry.reconciliationAttempts",
   // The primitive's own table.
   "Lease.fence",
   // Not long work in one process, so not for `withLease`: a person's page holds computer control

@@ -1,9 +1,9 @@
 import type { AgentRunRequest, AgentRuntime } from "@rakazo/adapter-kit";
-import { createRunExecutor, createWebProvider, PiAgentRuntime } from "@rakazo/adapters";
+import { createAgentRuntime, createRunExecutor, createWebProvider } from "@rakazo/adapters";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type * as ComputerLifecycle from "../../../adapters/src/computers/computer-lifecycle.js";
+import { modelEndpoint } from "../../../adapters/src/models/model-resolver.js";
 import { parallelMcpFixture } from "../../../adapters/src/providers/web/parallel/parallel-web.test-support.js";
-import { resolveRuntimeModel } from "../../../adapters/src/runtime/pi/pi-runtime-models.js";
 import { startModelEmulator } from "../model-emulator.js";
 
 vi.mock("../../../adapters/src/computers/computer-lifecycle.js", async (original) => ({
@@ -99,7 +99,6 @@ function executorFixture(
     userActionAutoReviewPreference: { findUnique: async () => ({ enabled: false }) },
     externalEffect: { findMany: async () => [] },
     usageRecord: { createMany: async () => ({ count: 1 }) },
-    modelCreditEntry: { findUnique: async () => null },
     $transaction: async (work: (tx: unknown) => Promise<unknown>) => work(prisma),
   };
   const finalizeRun = vi.fn(async () => ({ continuationRunId: null }));
@@ -134,7 +133,7 @@ describe("Parallel through the ordinary bot caller", () => {
   )(
     "checks runtime environment credentials for $provider with key '$key'",
     async ({ provider, key }) => {
-      vi.stubEnv("PI_DEFAULT_PROVIDER", provider);
+      vi.stubEnv("DEFAULT_MODEL_PROVIDER", provider);
       const runtime = {
         describe: () => ({ capabilities: { scripted: false } }),
       } as unknown as AgentRuntime;
@@ -147,7 +146,7 @@ describe("Parallel through the ordinary bot caller", () => {
       if (provider !== "anthropic" && key?.trim()) {
         const model = await fixture.resolveModel();
         expect(model).toBeDefined();
-        expect(resolveRuntimeModel(model!).apiKey).toBe(key);
+        expect((await modelEndpoint(model!)).apiKey).toBe(key);
       } else {
         await expect(fixture.resolveModel()).rejects.toThrow(
           "Connect a model in Settings before running bots.",
@@ -178,7 +177,7 @@ describe("Parallel through the ordinary bot caller", () => {
   });
 
   it.each([false, true])(
-    "passes large MCP envelopes through executor dispatch into real Pi's next model steps (text-only=%s)",
+    "passes large MCP envelopes through executor dispatch into the real runtime's next model steps (text-only=%s)",
     async (textOnly) => {
       const model = await startModelEmulator({
         steps: [
@@ -221,12 +220,12 @@ describe("Parallel through the ordinary bot caller", () => {
         ],
       });
       try {
-        const pi = new PiAgentRuntime();
+        const mastra = await createAgentRuntime("mastra");
         const runtime: AgentRuntime = {
-          describe: () => pi.describe(),
-          abort: (id) => pi.abort(id),
+          describe: () => mastra.describe(),
+          abort: (id) => mastra.abort(id),
           run: (request, context) =>
-            pi.run(
+            mastra.run(
               { ...request, model: { ...model.model, contextWindow: 200_000, maxTokens: 2048 } },
               context,
             ),

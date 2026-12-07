@@ -51,6 +51,7 @@ describe("updateVoiceSpeechModel", () => {
       deps: {
         prisma,
         secrets: { put: vi.fn(), load: vi.fn().mockResolvedValue("or-key-12345") },
+        env: { agentRuntime: "mastra" },
       } as unknown as VoiceDeps,
       account: prisma.userVoicePreference,
       space: prisma.spaceVoicePreference,

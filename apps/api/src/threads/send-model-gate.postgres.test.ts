@@ -56,7 +56,7 @@ describe.skipIf(!enabled)("send model gate with a bot's own model (PostgreSQL)",
       jobs: { enqueue, cancel: vi.fn(), close: async () => undefined },
       secrets: { load: vi.fn() },
       sandbox: {},
-      env: { agentRuntime: "pi", deploymentModelConfigured: false },
+      env: { agentRuntime: "mastra", deploymentModelConfigured: false },
     } as unknown as RouterDeps;
     const handler = new RPCHandler(createRouter(deps));
     call = async (path, input) => {

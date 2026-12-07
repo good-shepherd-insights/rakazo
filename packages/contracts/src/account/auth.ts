@@ -56,13 +56,10 @@ export const authCapabilitiesSchema = z.object({
   emailCode: z.boolean().optional(),
   /** Whether this request may create an account on the app-managed local stack. Omitted by other servers. */
   registrationOpen: z.boolean().optional(),
-  billing: z.boolean().optional(),
   /** WebAuthn relying party ID; null or omitted when this server does not offer passkeys. */
   passkeyRpId: z.string().min(1).nullable().optional(),
   /** Native apps this domain vouches for; omitted by older servers, which means none. */
   nativePasskeys: z.object({ ios: z.boolean(), android: z.boolean() }).optional(),
-  /** Crisp chat on the paywall; null or omitted when the deployment offers none. */
-  crispWebsiteId: z.string().min(1).nullable().optional(),
   /** A shared account whose login is public, offered on sign-in and sign-up; only throwaway demo servers set it. */
   demoAccount: z
     .object({ email: z.string().min(1), password: z.string().min(1) })
@@ -107,8 +104,10 @@ export type AccountSecurity = z.infer<typeof accountSecuritySchema>;
 /** Only a complete pre-SSO shape may opt into password-only compatibility. */
 export const legacyAuthCapabilitiesSchema = authCapabilitiesSchema
   .omit({ sso: true, passwordAuth: true })
+  // Pre-SSO servers also sent a flag this app no longer reads.
+  .extend({ billing: z.boolean().optional() })
   .strict()
-  .transform((value) => ({ ...value, passwordAuth: true, sso: null }));
+  .transform(({ billing: _ignored, ...value }) => ({ ...value, passwordAuth: true, sso: null }));
 
 /** Pre-SSO servers only had credential accounts and password-protected deletion. */
 export const legacyAccountSecurity: AccountSecurity = {

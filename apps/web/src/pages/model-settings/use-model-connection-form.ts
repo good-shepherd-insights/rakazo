@@ -1,5 +1,3 @@
-import { useLingui } from "@lingui/react/macro";
-import { useCompatibleModelDiscovery } from "@rakazo/chat-ui/model-discovery";
 import type {
   ModelApiProtocol,
   ModelCredential,
@@ -19,32 +17,23 @@ import {
   sanitizeModelConnectionError,
   savedCompatibleModelIds,
 } from "@rakazo/core";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import type { ModelCatalogEntry } from "../../lib/models/model-auth";
-import type { RpcClient } from "../../lib/query/rpc";
 import { errorText } from "../../lib/query/user-error";
 
 /**
- * The fields and model discovery shared by the web connection forms.
+ * The fields shared by the web connection forms.
  * `credential` is the saved connection being edited, if any; the caller owns saving.
  */
 export function useModelConnectionForm({
-  rpc,
   catalog,
   credential,
-  onModelsFound,
 }: {
-  rpc: RpcClient;
   catalog: readonly ModelCatalogEntry[];
   credential?: ModelCredential;
-  /** Runs after a current probe lists the endpoint's models, with the id typed before it. */
-  onModelsFound?: (models: string[], typedModelId: string) => void;
 }) {
-  const { t } = useLingui();
   const [provider, setProvider] = useState("");
   const [modelId, setModelId] = useState("");
-  const modelIdRef = useRef(modelId);
-  modelIdRef.current = modelId;
   const [enabledModelIds, setEnabledModelIds] = useState<string[]>([]);
   const [apiKey, setApiKey] = useState("");
   const [accountId, setAccountId] = useState("");
@@ -102,7 +91,6 @@ export function useModelConnectionForm({
     applyFields(fields);
     setApiKey("");
     setHeaderRows(null);
-    resetOpenAiCompatibleProbe();
     setError(null);
     setNotice(null);
   }
@@ -115,21 +103,8 @@ export function useModelConnectionForm({
     setHeaderRows(null);
     // A new endpoint starts with no ticks; the saved endpoint gets its saved list back.
     setEnabledModelIds(savedCompatibleModelIds(credential, nextBaseUrl));
-    resetOpenAiCompatibleProbe();
     setError(null);
     setNotice(null);
-  }
-
-  function updateApiKey(nextApiKey: string) {
-    setApiKey(nextApiKey);
-    if (!matchedEndpoint?.publicModels && nextApiKey.trim() !== apiKey.trim()) {
-      resetOpenAiCompatibleProbe();
-    }
-  }
-
-  function updateApiProtocol(nextProtocol: ModelApiProtocol) {
-    setApiProtocol(nextProtocol);
-    resetOpenAiCompatibleProbe();
   }
 
   /** A failed connection's message, without the credentials this form holds. */
@@ -148,21 +123,6 @@ export function useModelConnectionForm({
     ? matchCompatibleEndpointPreset(endpointPresets, baseUrl)
     : undefined;
   const compatibleKeyRequired = Boolean(matchedEndpoint);
-  const discovery = useCompatibleModelDiscovery(
-    isOpenAiCompatible
-      ? { baseUrl, apiKey, apiProtocol, headerRows, preset: matchedEndpoint, credential }
-      : null,
-    {
-      request: (input) => rpc.models.probeOpenAiCompatible(input),
-      onModels: (models) => {
-        const current = modelIdRef.current.trim();
-        setModelId(current || models[0] || "");
-        onModelsFound?.(models, current);
-      },
-      errorMessage: (err) => connectionErrorText(err, t`Could not reach this model server`),
-    },
-  );
-  const { resetOpenAiCompatibleProbe } = discovery;
 
   return {
     accountId,
@@ -172,7 +132,6 @@ export function useModelConnectionForm({
     baseUrl,
     compatibleKeyRequired,
     connectionErrorText,
-    ...discovery,
     routingReady,
     enabledModelIds,
     endpointPreset,
@@ -194,6 +153,7 @@ export function useModelConnectionForm({
     selected,
     setAccountId,
     setApiKey,
+    setApiProtocol,
     setEnabledModelIds,
     setError,
     setGatewayId,
@@ -206,8 +166,6 @@ export function useModelConnectionForm({
     setProvider,
     setThinkingLevel,
     thinkingLevel,
-    updateApiKey,
-    updateApiProtocol,
     updateBaseUrl,
     zeroDataRetention,
   };

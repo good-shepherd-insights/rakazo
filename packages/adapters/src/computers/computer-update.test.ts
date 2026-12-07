@@ -1,5 +1,4 @@
 import {
-  SandboxAllowanceUsedError,
   SandboxProviderAccountError,
   SandboxRateLimitError,
   SandboxUnavailableError,
@@ -174,7 +173,6 @@ describe("background computer maintenance", () => {
     expect(replacement).toHaveBeenCalledOnce();
   });
   it.each([
-    ["a spent computer allowance", new SandboxAllowanceUsedError(), "warn"],
     ["a provider outage", new SandboxUnresponsiveError("provider down"), "error"],
     ["a provider rate limit", new SandboxRateLimitError(), "warn"],
     ["a computer that did not start", new SandboxUnavailableError(), "error"],

@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { agentConnectionTools } from "../../tools/builtin.tool-definition.js";
 import {
+  agentConnectionTools,
   BUILTIN_AGENT_TOOL_NAMES,
-  selectBuiltinToolsForRun,
-  unavailableBuiltinToolReasons,
-} from "./run-tool-selection.js";
+} from "../../tools/builtin.tool-definition.js";
+import { selectBuiltinToolsForRun, unavailableBuiltinToolReasons } from "./run-tool-selection.js";
 
 const none: { name: string }[] = [];
 const knownBuiltins = new Set([

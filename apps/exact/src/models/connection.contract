@@ -3,7 +3,7 @@
 // own settings can be set, and can be disconnected from Models.
 use openBrowser, BrowserResult from "@exact/in-app-browser"
 use Reply, Choice from "../shapes.contract"
-use ConnectionForm, Probe, Connected, SignInStart from "./shapes.contract"
+use ConnectionForm, Connected, SignInStart from "./shapes.contract"
 use SettingsPage, SettingsSection, SettingsRow, SettingsValue, SettingsButton, SettingsError from "../ui/settings.contract"
 use Switch from "../ui/switch.contract"
 use LinkRow, ChoiceMenu from "./models.contract"
@@ -49,8 +49,6 @@ component ConnectionBody
   state baseUrlEdited = false
   state modelDraft = ""
   state modelEdited = false
-  // The model is typed rather than picked from what the server lists.
-  state typingModel = false
   state accountId = ""
   state gatewayId = ""
   state projectId = ""
@@ -62,9 +60,7 @@ component ConnectionBody
   // The sign-in under way, and the code pasted from its page.
   state loginId = ""
   state code = ""
-  state probeAsked = ""
   mutation connected as shape Connected refreshes form then afterConnect
-  mutation probed as shape Probe then afterProbe
   mutation started as shape SignInStart then afterStart
   mutation browser as shape BrowserResult
   mutation finished as shape Connected refreshes form then afterFinish
@@ -72,9 +68,6 @@ component ConnectionBody
   derive baseUrl = baseUrlEdited ? baseUrlDraft : form.baseUrl
   derive modelId = modelEdited ? modelDraft : form.modelId
   derive retention = retentionEdited ? retentionDraft : form.retentionOn
-  derive probe = match probed { case some(p) => p, case none => Probe(asked="", models=[], error="") }
-  derive probeKey = `${baseUrl}\n${apiKey}`
-  derive found = probe.asked == probeKey ? probe.models : []
   derive start = match started { case some(r) => r, case none => SignInStart(error="", loginId="", mode="", url="", userCode="", expires=0) }
   derive signingIn = loginId != "" and start.loginId == loginId
   derive busy = pending(connected) or pending(started) or pending(finished)
@@ -105,11 +98,8 @@ component ConnectionBody
     modelEdited = true
     notice = ""
   action pickModel(key: string)
-    if key == "\n"
-      typingModel = true
-    else
-      modelDraft = key
-      modelEdited = true
+    modelDraft = key
+    modelEdited = true
   action editRouting(key: string, v: string)
     routingEdited = routingEdited.includes(`|${key}|`) ? routingEdited : `${routingEdited}|${key}|`
     notice = ""
@@ -137,18 +127,6 @@ component ConnectionBody
         done()
       else
         notice = "Saved."
-
-  // An OpenAI-compatible server's models are asked for once its address stops changing.
-  task discover when form.compatible and baseUrl.trim() != "" key=probeKey
-    after(450, askModels)
-  action askModels
-    probeAsked = probeKey
-    send probed = probeModels(form.providerKey, form.credentialId, baseUrl, apiKey)
-  action afterProbe
-    if not modelEdited and form.modelId == "" and probe.asked == probeKey
-      let next = match first(probe.models) { case some(m) => m, case none => "" }
-      modelDraft = next
-      modelEdited = next != ""
 
   action openSetup
     send browser = openBrowser(url=form.setupUrl)
@@ -227,23 +205,8 @@ component ConnectionBody
                 placeholder=(form.hasKey ? "Paste a replacement key" : form.preset ? "" : "Optional"), disabled=busy,
                 edit=editKey, submit=save, testId="connection-key")
             SettingsRow(label="Model", first=false)
-              if found.length > 0 and not typingModel
-                button popovertarget="compatible-models" disabled=busy appearance="none" min-width=0 display="flex"
-                  align-items="center" gap=6 background-color="transparent" color="muted-foreground"
-                  aria-label=`Model, ${modelId}` testId="connection-model"
-                  text (modelId == "" ? "Choose a model" : modelId) line-clamp=1 min-width=0
-                  image "symbol:chooser" font="-exact-caption1" aria-hidden="true"
-              else
-                FormInput(value=modelId, label="Model", kind="text", placeholder="", disabled=busy, edit=editModel,
-                  submit=save, testId="connection-model")
-          ChoiceMenu(menuId="compatible-models", label="Model",
-            choices=found.map(m => Choice(key=m, title=m)).concat([Choice(key="\n", title="Other model…")]),
-            selected=modelId, pick=pickModel, testId="compatible-model")
-          if probe.error != "" and probe.asked == probeKey
-            SettingsError(message=probe.error, testId="connection-probe-error")
-          else if pending(probed) and probeAsked == probeKey
-            text "Looking for models…" color="muted-foreground" font="-exact-footnote" margin="-12px 16px 0"
-              role="status" testId="connection-probing"
+              FormInput(value=modelId, label="Model", kind="text", placeholder="", disabled=busy, edit=editModel,
+                submit=save, testId="connection-model")
         else
           if form.signIn
             column gap=12

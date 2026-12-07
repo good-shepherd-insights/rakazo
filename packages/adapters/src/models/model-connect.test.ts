@@ -5,16 +5,12 @@ import {
 } from "@rakazo/contracts";
 import { canUseCompatibleModelAsDefault } from "@rakazo/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { COMPATIBLE_ENDPOINT_PRESETS } from "./compatible-endpoint-presets.js";
 import {
   CLOUDFLARE_AI_GATEWAY_CONFIG_MESSAGE,
   CLOUDFLARE_AI_GATEWAY_PROVIDER_ID,
 } from "./endpoints/cloudflare-ai-gateway.js";
-import { COMPATIBLE_ENDPOINT_PRESETS } from "./endpoints/openai-compatible-url.js";
-import {
-  buildModelConnectPlaintext,
-  modelCredentialDto,
-  storedOpenAiCompatibleProbeKey,
-} from "./model-connect.js";
+import { buildModelConnectPlaintext, modelCredentialDto } from "./model-connect.js";
 import { parseModelSecret, serializeModelSecret } from "./model-secret.js";
 import { connectionModelSettings, withModelSettings } from "./model-settings.js";
 import { filterImageReturningComputerTools, modelAcceptsImageInput } from "./model-vision.js";
@@ -25,36 +21,6 @@ const connectAsOwner = (
   previous?: string,
   options?: Parameters<typeof buildModelConnectPlaintext>[2],
 ) => buildModelConnectPlaintext(input, previous, { allowPrivateEndpoint: true, ...options });
-
-describe("stored OpenAI-compatible probe key", () => {
-  const baseUrl = "https://example.invalid/v1";
-  const stored = serializeModelSecret({
-    kind: "openai_compatible",
-    baseUrl,
-    apiKey: "fake-saved-key",
-  });
-
-  it.each([baseUrl, `${baseUrl}/`, "https://example.invalid", "https://example.invalid/"])(
-    "reuses the key for the matching normalized URL %s",
-    (url) => {
-      expect(storedOpenAiCompatibleProbeKey(url, stored)).toBe("fake-saved-key");
-    },
-  );
-
-  it("does not transfer a key to a different host", () => {
-    expect(storedOpenAiCompatibleProbeKey("https://other.invalid/v1", stored)).toBeUndefined();
-  });
-
-  it.each([
-    undefined,
-    serializeModelSecret({ kind: "openai_compatible", baseUrl }),
-    JSON.stringify({ kind: "openai_compatible", baseUrl, apiKey: "   " }),
-    serializeModelSecret({ kind: "api_key", key: "fake-other-key" }),
-    '{"kind":"openai_compatible",',
-  ])("ignores absent, keyless, unrelated or corrupt secrets: %s", (plaintext) => {
-    expect(storedOpenAiCompatibleProbeKey(baseUrl, plaintext)).toBeUndefined();
-  });
-});
 
 describe("built-in provider output limits", () => {
   const row = {
@@ -81,6 +47,13 @@ describe("built-in provider output limits", () => {
       authKind: "api_key",
     });
     expect(JSON.stringify(modelCredentialDto(row, plaintext))).not.toContain("sk-test-key");
+  });
+
+  it("asks for a new connection to a provider Rakazo no longer offers", () => {
+    const radius = { ...row, provider: "radius", label: "Radius" };
+    const plaintext = serializeModelSecret({ kind: "api_key", key: "rk-fixture" });
+    expect(modelCredentialDto(radius, plaintext).reconnectRequired).toBe(true);
+    expect(modelCredentialDto(row, plaintext).reconnectRequired).toBeUndefined();
   });
 
   it.each([
@@ -458,7 +431,7 @@ describe("modelCredentialDto", () => {
       baseUrl: "https://example.invalid/v1",
       modelId: "qwen3-4b",
       reasoning: false,
-      thinkingLevels: ["off", "minimal", "low", "medium", "high", "xhigh", "max"],
+      thinkingLevels: ["off", "minimal", "low", "medium", "high"],
       visionModelIds: ["qwen3-4b"],
       modelDefaults: { "qwen3-4b": { images: true, reasoning: true } },
     });
@@ -685,9 +658,7 @@ it.each([true, false])(
       ),
     ).toMatchObject({
       reasoning,
-      thinkingLevels: reasoning
-        ? ["off", "minimal", "low", "medium", "high", "xhigh", "max"]
-        : ["off"],
+      thinkingLevels: reasoning ? ["off", "minimal", "low", "medium", "high"] : ["off"],
     });
   },
 );
@@ -1012,4 +983,15 @@ it("exposes the provider ordering capability on credentials", () => {
   const row = { id: "ordering", provider: "openai-compatible", label: "Local" };
   expect(modelCredentialDto(row).preserveModelOrder).toBe(true);
   expect(modelCredentialDto({ ...row, provider: "openai" }).preserveModelOrder).toBeUndefined();
+});
+
+it("keeps the existing keyless compatible connection format", () => {
+  const baseUrl = "http://127.0.0.1:8090/v1";
+  const plaintext = buildModelConnectPlaintext(
+    { provider: "openai-compatible", baseUrl, modelId: "arbitrary-model" },
+    undefined,
+    { allowPrivateEndpoint: true },
+  );
+  expect(plaintext).toContain(baseUrl);
+  expect(plaintext).not.toContain("apiKey");
 });

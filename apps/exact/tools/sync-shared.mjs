@@ -9,8 +9,8 @@
 //   routine-presets.js  the routine schedules, drafts and run history of `@rakazo/core`, with routine-presets.d.ts
 //   bot-model.js     a bot's model and thinking choices from `@rakazo/core`, with bot-model.d.ts
 //   model-providers.js how `@rakazo/core` groups model choices by provider, with model-providers.d.ts
-//   model-connection-form.js, model-settings-form.js, model-role-settings.js, model-probe.js,
-//   model-oauth.js, model-connection-error.js  the model connection, model settings, model role
+//   model-connection-form.js, model-settings-form.js, model-role-settings.js, model-oauth.js,
+//   model-connection-error.js  the model connection, model settings, model role
 //                    and subscription sign-in helpers of `@rakazo/core`, each with its .d.ts
 //   model-backups.js, openai-compatible-ui.js, model-connections.js, model-provider.js  how `@rakazo/contracts` names
 //                    model choices and connections and reads hosted OpenAI-compatible presets
@@ -67,7 +67,6 @@ const CODE = {
   "model-connection-form": "core/src/models/model-connection-form",
   "model-settings-form": "core/src/models/model-settings-form",
   "model-role-settings": "core/src/models/model-role-settings",
-  "model-probe": "core/src/models/model-probe",
   "model-oauth": "core/src/models/model-oauth",
   "model-connection-error": "core/src/models/model-connection-error",
   "model-backups": "contracts/src/models/model-backups",

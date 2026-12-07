@@ -31,7 +31,6 @@ import { EncryptedSecretStore } from "../../secrets/secrets.js";
 import { LocalAgentHomeStore } from "../../storage/home.js";
 import { createRunExecutor } from "../executor/executor.js";
 import type { TurnCheckpoint } from "../turn/turn-checkpoint.js";
-import { serializeTurnCheckpoint } from "../turn/turn-checkpoint.js";
 import {
   drainRuns,
   RUN_DRAIN_MS,
@@ -181,21 +180,14 @@ describePostgres("a stopping process and the runs it is executing (PostgreSQL)",
 
   /** The saved turn of a run that finished `steps` steps, in the shape the executor restores. */
   const checkpointAfter = (steps: number) =>
-    serializeTurnCheckpoint({
+    JSON.stringify({
       version: 1,
       provider: "openrouter",
       model: "openai/gpt-4o",
       systemPrompt: "",
       pendingToolCallId: "",
-      messages: Array.from({ length: steps }, (_, step) => ({
-        role: "toolResult" as const,
-        toolCallId: `step-${step}`,
-        toolName: "list_files",
-        content: [],
-        isError: false,
-        timestamp: 0,
-      })),
-    });
+      toolCallCount: steps,
+    } satisfies TurnCheckpoint);
 
   /**
    * A process as the worker composes one: its own run starter, recovery scan and executor on
@@ -227,7 +219,7 @@ describePostgres("a stopping process and the runs it is executing (PostgreSQL)",
       async *run(request: AgentRunRequest, context: AdapterContext) {
         await request.executeTool!("list_files", { path: "drain-fixture" }, "drain-computer-use");
         const resumedAt = request.turnCheckpoint
-          ? (JSON.parse(request.turnCheckpoint) as TurnCheckpoint).messages.length
+          ? ((JSON.parse(request.turnCheckpoint) as TurnCheckpoint).toolCallCount ?? 0)
           : 0;
         let handBackFailed = false;
         for (let step = resumedAt; step < steps; step++) {

@@ -1,4 +1,4 @@
-import type { VoiceProvider, VoiceUsage } from "@rakazo/adapter-kit";
+import type { VoiceProvider } from "@rakazo/adapter-kit";
 import type { VoiceCatalogEntry } from "@rakazo/contracts";
 import type { VoiceConnectionFields, VoiceProviderOptions } from "./voice-provider-descriptor.js";
 import type { VoiceProviderId } from "./voice-providers.js";
@@ -79,12 +79,4 @@ export function voiceDeploymentConnectionSupported(
   }
   definition.validateConnection?.(connection, options);
   return true;
-}
-
-/** Undefined requires explicit operator acceptance of manual cost reconciliation. */
-export function voiceTranscriptionUsageUnit(
-  provider: string,
-  model: string,
-): VoiceUsage["unit"] | undefined {
-  return knownVoiceProvider(provider)?.transcriptionUsageUnit?.(model);
 }

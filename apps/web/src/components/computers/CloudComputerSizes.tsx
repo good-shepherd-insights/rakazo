@@ -22,7 +22,7 @@ export function useCloudComputers(scope: SettingsScope = "account") {
  * The size the user's bots' computers start at, in every Space that sets none of its own: a row
  * for the parent's group.
  */
-export function CloudComputerSizes({ onUpgrade }: { onUpgrade?: () => void }) {
+export function CloudComputerSizes() {
   const { data, error, isFetching, refetch } = useCloudComputers();
   if (!data && error) {
     return (
@@ -46,7 +46,7 @@ export function CloudComputerSizes({ onUpgrade }: { onUpgrade?: () => void }) {
     );
   }
   if (!data) return null;
-  return <ComputerSizeRow scope="account" setting={data} onUpgrade={onUpgrade} />;
+  return <ComputerSizeRow scope="account" setting={data} />;
 }
 
 /**
@@ -56,17 +56,13 @@ export function CloudComputerSizes({ onUpgrade }: { onUpgrade?: () => void }) {
 export function ComputerSizeRow({
   scope,
   setting,
-  onUpgrade,
 }: {
   scope: SettingsScope;
   setting: ComputerSizeSetting;
-  onUpgrade?: () => void;
 }) {
   const { t } = useLingui();
   const queries = useSpaceQueries();
   const queryClient = useQueryClient();
-  // A size above the plan is chosen only to see that it needs an upgrade; nothing is saved.
-  const [beyondPlan, setBeyondPlan] = useState<ComputerSize | null>(null);
   const [changed, setChanged] = useState(false);
   const change = useSave({
     stale: [queries.cloudComputers.size.key()],
@@ -81,11 +77,8 @@ export function ComputerSizeRow({
     },
     onSaved: () => setChanged(true),
   });
-  const { available } = setting;
-  // A plan that grew to include the size chosen above it no longer needs the upgrade prompt.
-  const overPlan = beyondPlan && !available.includes(beyondPlan) ? beyondPlan : null;
   // A pending return to "Same as yours" saves null, which shows as that choice right away.
-  const shown = overPlan ?? (change.pending ? (change.input ?? null) : setting.size);
+  const shown = change.pending ? (change.input ?? null) : setting.size;
   const sameAsAccount = t`Same as yours`;
   // Beside the provider the account row needs no more; a Space's settings name the computer.
   const label = scope === "account" ? t`Size` : t`Computer size`;
@@ -109,7 +102,6 @@ export function ComputerSizeRow({
               change.reset();
               setChanged(false);
               const pick = pickComputerSize(value, setting);
-              setBeyondPlan(pick.kind === "upgrade" ? pick.size : null);
               if (pick.kind === "save") change.run(pick.size);
             }}
           />
@@ -120,18 +112,6 @@ export function ComputerSizeRow({
         )
       }
     >
-      {overPlan ? (
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-          <p className="text-body-sm text-muted-foreground">
-            <Trans>Your plan does not include this size.</Trans>
-          </p>
-          {onUpgrade ? (
-            <Button variant="secondary" size="sm" onClick={onUpgrade}>
-              <Trans>Upgrade</Trans>
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
       {changed ? (
         <p className="mt-2 text-body-sm text-muted-foreground" role="status">
           <Trans>Applies on next start.</Trans>

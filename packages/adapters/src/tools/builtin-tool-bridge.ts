@@ -6,8 +6,7 @@ import type {
 } from "@rakazo/adapter-kit";
 import { FLEET_TOOL_NAMES } from "@rakazo/contracts";
 import { READ_MEETING_TRANSCRIPT } from "../meetings/meeting-chat.tool-definition.js";
-import { BUILTIN_AGENT_TOOL_NAMES } from "../runs/tools/run-tool-selection.js";
-import { bridgeToolDefinitions } from "./builtin.tool-definition.js";
+import { BUILTIN_AGENT_TOOL_NAMES } from "./builtin.tool-definition.js";
 import type { CatalogEntry } from "./lazy-tool-catalog.js";
 import {
   catalogEntries,
@@ -16,6 +15,7 @@ import {
   isLazyCatalogControlRoute,
   rankCatalogEntries,
 } from "./lazy-tool-catalog.js";
+import { bridgeToolDefinitions } from "./tool-bridge.tool-definition.js";
 import {
   FIND_TOOL_LIMIT,
   rankToolSearchHits,
@@ -96,19 +96,28 @@ export function isDeferredTool(name: string): boolean {
   return BUILTIN_AGENT_TOOL_NAMES.has(name) && !CORE_BUILTIN_TOOL_NAMES.has(name);
 }
 
-/** Splits a run's offered tools into the ones listed to the model and the deferred built-ins. */
-export function partitionTools(tools: readonly ConnectorTool[]): {
-  listed: ConnectorTool[];
-  deferred: ConnectorTool[];
-} {
+/**
+ * Splits a run's offered tools into the ones listed to the model and the deferred built-ins. An
+ * agent CLI reaches deferred built-ins through find_tool and use_tool; a runtime that searches
+ * them itself (`searchesDeferred`, Mastra's tool search) lists find_tool only to look beyond the
+ * run's tools: connected tools, apps to connect and paid services.
+ */
+export function partitionTools(
+  tools: readonly ConnectorTool[],
+  searchesDeferred = false,
+): { listed: ConnectorTool[]; deferred: ConnectorTool[] } {
   const deferred = tools.filter((tool) => isDeferredTool(tool.name));
   const listed = tools.filter((tool) => !isDeferredTool(tool.name));
   const canSearchPaid = listed.some((tool) => tool.name === "service_call");
+  if (searchesDeferred) {
+    const findsBeyond =
+      canSearchPaid || listed.some((tool) => tool.route || tool.name === "connect_app");
+    const [find] = bridgeToolDefinitions("", canSearchPaid);
+    return { listed: findsBeyond ? [...listed, find] : listed, deferred };
+  }
   if (!deferred.length && !canSearchPaid) return { listed, deferred };
-
   const bridge = bridgeTools(deferred, canSearchPaid);
-  const canUseFoundTool = deferred.length > 0 || listed.some((tool) => tool.route);
-  return { listed: [...listed, ...(canUseFoundTool ? bridge : bridge.slice(0, 1))], deferred };
+  return { listed: [...listed, ...(deferred.length ? bridge : bridge.slice(0, 1))], deferred };
 }
 
 function searchEntries(deferred: readonly ConnectorTool[]): CatalogEntry[] {
@@ -158,25 +167,31 @@ export function findBuiltinTools(
           (entry) => deferred.find((tool) => tool.name === entry.id)!,
         )
       : [];
-  return found.map(toolHit);
+  return found.map((tool) => toolHit(tool));
 }
 
-/** Connector tools the run lists directly, which use_tool also runs by name. */
+/** Connector tools the run lists directly, which the model calls by name. */
 function findListedTools(
   listed: readonly ConnectorTool[],
   args: Record<string, unknown>,
 ): ToolSearchHit[] {
   const tools = listed.filter((tool) => tool.route && !isLazyCatalogControlRoute(tool.route));
   const { names, query } = findArguments(args);
-  if (names.length) return tools.filter((tool) => names.includes(tool.name)).map(toolHit);
+  if (names.length)
+    return tools
+      .filter((tool) => names.includes(tool.name))
+      .map((tool) => toolHit(tool, tool.name));
   if (!query) return [];
   return rankCatalogEntries(catalogEntries([...tools]), query, FIND_TOOL_LIMIT_PER_SOURCE).hits.map(
-    (entry) => toolHit(entry.tool),
+    (entry) => toolHit(entry.tool, entry.tool.name),
   );
 }
 
-function toolHit({ name, description, inputSchema }: ConnectorTool): ToolSearchHit {
-  return { id: name, name, description, inputSchema, next: "use_tool" };
+function toolHit(
+  { name, description, inputSchema }: ConnectorTool,
+  next = "use_tool",
+): ToolSearchHit {
+  return { id: name, name, description, inputSchema, next };
 }
 
 function findArguments(args: Record<string, unknown>) {
@@ -190,7 +205,7 @@ function findArguments(args: Record<string, unknown>) {
 /**
  * What find_tool answers: the deferred built-ins, the connector tools listed directly, and what
  * `search` finds beyond them (held-back connector tools, apps to connect, paid services), named
- * or best for a query, as one ranked list. `hits` keeps what use_tool needs to run each one.
+ * or best for a query, as one ranked list.
  */
 export async function findTools(
   tools: {
@@ -248,15 +263,12 @@ export async function findTools(
     ? Object.fromEntries(unavailableEntries)
     : undefined;
   return {
-    hits,
-    result: {
-      tools: hits.map(shownToolSearchHit),
-      ...(unavailable ? { unavailable } : {}),
-      ...(unknown.length ? { unknown } : {}),
-      ...(unavailableSources?.length ? { unavailableSources } : {}),
-      ...(hits.length || unavailableSources?.length || (unavailable && !unknown.length)
-        ? {}
-        : { hint: "Pass names from this tool's list or other words." }),
-    },
+    tools: hits.map(shownToolSearchHit),
+    ...(unavailable ? { unavailable } : {}),
+    ...(unknown.length ? { unknown } : {}),
+    ...(unavailableSources?.length ? { unavailableSources } : {}),
+    ...(hits.length || unavailableSources?.length || (unavailable && !unknown.length)
+      ? {}
+      : { hint: "Pass names from this tool's list or other words." }),
   };
 }

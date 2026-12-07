@@ -56,7 +56,6 @@ vi.mock("../../lib/query/rpc", () => ({
     memory: { providerConfig: () => providerConfig(spaceId) },
   }),
 }));
-vi.mock("./BillingSettingsPanel", () => ({ BillingSettingsPanel: () => null }));
 vi.mock("./PaymentWalletSettingsPanel", () => ({ PaymentWalletSettingsPanel: () => null }));
 vi.mock("./MemorySettingsOverlay", async () => {
   const { useSpaceRpc } = await import("../../lib/query/space-rpc");
@@ -173,7 +172,6 @@ async function render(props: Partial<React.ComponentProps<typeof SettingsOverlay
             onClose={() => undefined}
             section="general"
             onSectionChange={() => undefined}
-            shellRpc={{} as never}
             {...next}
           />
         </QueryClientProvider>,
@@ -267,22 +265,6 @@ it("reports a section picked in the nav so the shell can keep it in the URL", as
     if (!usage) throw new Error("Missing Usage nav item");
     await act(async () => usage.click());
     expect(onSectionChange).toHaveBeenCalledWith("usage");
-  } finally {
-    await cleanup();
-  }
-});
-
-it("opens a linked billing section once billing turns out to be on", async () => {
-  const { container, rerender, cleanup } = await render({
-    section: "billing",
-    billingEnabled: false,
-  });
-  const shown = () =>
-    container.querySelector("[data-settings-section]")?.getAttribute("data-settings-section");
-  try {
-    expect(shown()).toBe("general");
-    await rerender({ section: "billing", billingEnabled: true });
-    expect(shown()).toBe("billing");
   } finally {
     await cleanup();
   }

@@ -39,7 +39,7 @@ SIGNUPS_ENABLED=true
 SIGNUP_ALLOWLIST=you@example.com,@company.com
 SCIM_BEARER_TOKEN=        # lets your identity provider add and remove accounts; see self-host-accounts.md
 SANDBOX_PROVIDER=docker   # none, docker, e2b, novita, daytona, createos, boat, boxd, instabox, digitalocean, wuying, incus, local-vm, kubernetes, railway; desktop runs commands on this host; keep fake only for pnpm test. Each provider's own keys are in .env.example.
-AGENT_RUNTIME=pi          # Keep scripted only for pnpm test.
+AGENT_RUNTIME=mastra      # Keep scripted only for pnpm test.
 WAKEUP_DRIVER=graphile
 SANDBOX_IDLE_MS=600000    # pause or stop after 10 minutes idle; 0 disables idle sleep
 # Set 0 when self-hosting with Docker, where an idle computer costs nothing, to keep long-running apps and sessions up.
@@ -47,7 +47,7 @@ SANDBOX_IDLE_MS=600000    # pause or stop after 10 minutes idle; 0 disables idle
 COMPUTER_MAX_ACTIVE_MS=7200000 # uptime cap for providers that bill while running; minimum 60000; 0 disables
 COMPUTER_MAX_ACTIVE_UNBILLED_MS=0 # uptime cap for providers that do not bill while running (Docker, Kubernetes, Incus); minimum 60000; 0 (default) disables; needs SANDBOX_IDLE_MS on
 SANDBOX_COMMAND_TIMEOUT_MS=300000 # stop a shell command after 5 minutes; values above 3600000 (1 hour) use 3600000
-MAX_TOOL_CALLS_PER_TURN=  # optional Pi turn tool-call fuse; unset/0 = unlimited; any non-integer fails at startup
+MAX_TOOL_CALLS_PER_TURN=  # optional per-turn tool-call fuse; unset/0 = unlimited; any non-integer fails at startup
 RAKAZO_MESSAGE_USER_MAX_CHARS=500 # message_user length cap; narration stays at 500
 E2B_API_KEY=              # when SANDBOX_PROVIDER=e2b
 NOVITA_API_KEY=           # when SANDBOX_PROVIDER=novita; build its template first
@@ -58,11 +58,8 @@ BOAT_API_KEY=             # when SANDBOX_PROVIDER=boat
 
 `STUCK_WORK_NOTIFY_AFTER_MS` (ค่าเริ่มต้น `14400000` คือ 4 ชั่วโมง) คือเวลาที่ run ที่อยู่ในคิวรอได้ก่อน worker ส่งข้อความเตือนว่า "ยังรออยู่" `STUCK_WORK_EXPIRE_AFTER_MS` (ค่าเริ่มต้น `86400000` คือ 24 ชั่วโมง) คือเวลาก่อน worker หยุด run นั้น ทิ้งบรรทัดสถานะไว้ใน thread และคืน computer ของ bot ทั้งสองค่ารับมิลลิวินาทีตั้งแต่ `60000` ถึง `2592000000` (30 วัน) ค่าอื่นจะใช้ค่าเริ่มต้น ถ้าตั้งเวลาหมดอายุต่ำกว่าเวลาเตือน จะข้ามการเตือนไป คำขอ takeover ที่ไม่มีใครตอบยังหยุดหลัง 30 นาทีเหมือนเดิม `UNATTENDED_APPROVAL_EXPIRE_AFTER_MS` (ค่าเริ่มต้น `1800000` คือ 30 นาที) คือเวลาที่การ์ดขออนุมัติจาก run ที่ไม่มีคนดูแลเปิดรอไว้ก่อนการกระทำจะถูกยกเลิก ใช้ช่วงค่า `60000` ถึง `2592000000` เดียวกัน และการ์ดจากแชทที่มีคนอยู่จะเปิดรอจนกว่าจะมีคนตอบ รายการ activity ยังคงทำเครื่องหมาย run ในคิวที่เก่ากว่า 4 ชั่วโมง คำถามที่ bot ถามจะเปิดรอจนกว่าจะมีคนตอบ เว้นแต่ run นั้นถือ login หรือรหัสที่ขอไว้ใช้เอง run แบบนั้นยังหยุดเมื่อถึงเวลาหมดอายุ
 
-`MODEL_STREAM_MAX_RETRIES` (0 ถึง 5 ค่าเริ่มต้น `1`) ลองใหม่เมื่อ stream ของโมเดลล้มเหลวกลางทาง การลองใหม่มากขึ้นช่วยให้ turn ที่ยาวรอดจากความขัดข้องสั้น ๆ ของผู้ให้บริการ
-
 ตั้งระยะหมดเวลาของโมเดลได้ในหน่วยมิลลิวินาที ค่าที่ไม่ถูกต้องหรืออยู่นอกช่วงจะใช้ค่าเริ่มต้น ระยะที่ยาวขึ้นช่วยได้เมื่อหลาย bot ใช้ inference server ในเครื่องร่วมกันและ server ต่อคิวคำขอ สำหรับ server ใน `RAKAZO_LOCAL_MODELS` และการเชื่อมต่อโมเดลแบบ compatible ที่เพิ่มในแอป ค่าเหล่านี้เป็นขีดจำกัดเดียวที่ Rakazo ใช้ และ stream ที่ถูกตัดจะบอกเหตุผลไว้ในรายละเอียด error ของ run เช่น `terminated (other side closed)` ผู้ให้บริการในตัวยังตัด response ที่ไม่มีข้อมูลนาน 5 นาที และ proxy หรือ load balancer ที่อยู่ระหว่างทางอาจตัด stream ที่เงียบเร็วกว่านั้น
 
-- `MODEL_STREAM_TIMEOUT_MS` (ค่าเริ่มต้น `120000` ช่วง `1000`–`2147483647`) คือเวลารวมสำหรับการลองใหม่กับโมเดลเดิม และยังคุมเวลารอ response header เมื่อใช้ OpenAI Chat Completions, Responses หรือ Codex API, Anthropic Messages, Mistral หรือ Azure OpenAI API อื่น เช่น Google, Vertex AI, Bedrock และโมเดลที่ route ผ่านบางตัว ใช้ timeout ของ client ตัวเอง
 - `MODEL_STREAM_IDLE_TIMEOUT_MS` (ค่าเริ่มต้น `180000` ช่วง `0`–`2147483647`) จำกัดเวลาที่ response ที่เริ่มแล้วเงียบได้ ตั้งเป็น `0` เพื่อปิดตัวเฝ้าความเงียบของ Rakazo ยังยกเลิกคำขอเองได้ การปิดการป้องกันนี้อาจทำให้คำขอที่ค้างรอไปเรื่อย ๆ ถ้าทั้งผู้ให้บริการและผู้เรียกไม่ยุติคำขอ
 - `MODEL_CONNECT_TIMEOUT_MS` (ค่าเริ่มต้น `30000` ช่วง `1000`–`300000`) จำกัดเวลาเชื่อมต่อกับโมเดลหรือ speech connection แบบ OpenAI-compatible ที่เพิ่มในแอป server ใน `RAKAZO_LOCAL_MODELS` และผู้ให้บริการในตัวยังใช้ connection timeout ของ Node
 
@@ -78,13 +75,12 @@ RAKAZO_EXTRA_AUTH_ORIGINS=https://rakazo.your-tailnet.ts.net,http://192.168.1.20
 
 ## สวิตช์ฟีเจอร์
 
-| ตัวแปร                     | ค่าเริ่มต้น          | ผล                                                                                                                 |
-| ------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `TICKET_BOARD_ENABLED`    | `false`          | เปิด ticket board ให้ทุกบัญชี ถ้าไม่ตั้ง แต่ละคนเปิดเองใน **ตั้งค่า (Settings) → Labs** ตั้งบน API และ worker                      |
-| `USER_DEVICES_ENABLED`    | เปิด              | `false` ห้ามแอป desktop ที่ sign-in อยู่ให้ bot รันคำสั่งบนเครื่องของผู้ใช้เอง ตั้งบน API และ worker                               |
-| `PI_SESSION_RECORDING`    | ปิด               | `true` บันทึก agent session เป็น JSONL ใต้ `DATA_DIR/pi-sessions` ไฟล์ไม่ได้เข้ารหัส อย่าใช้บนการติดตั้งที่ใช้ร่วมกันหรือ multi-tenant |
-| `PRIVACY_POLICY_URL`      | นโยบายของ Rakazo | นโยบายความเป็นส่วนตัวที่ลิงก์จากประกาศการแชร์ข้อมูลกับ AI ตั้งบน API                                                            |
-| `AUTH_RATE_LIMIT_ENABLED` | เปิดใน production | จำกัดอัตราการ sign-in และ route ที่เกี่ยวกับ credential อื่น `true` เปิดให้การติดตั้งที่รันโดยไม่มี `NODE_ENV=production` ตั้งบน API    |
+| ตัวแปร                     | ค่าเริ่มต้น          | ผล                                                                                                              |
+| ------------------------- | ---------------- | --------------------------------------------------------------------------------------------------------------- |
+| `TICKET_BOARD_ENABLED`    | `false`          | เปิด ticket board ให้ทุกบัญชี ถ้าไม่ตั้ง แต่ละคนเปิดเองใน **ตั้งค่า (Settings) → Labs** ตั้งบน API และ worker                   |
+| `USER_DEVICES_ENABLED`    | เปิด              | `false` ห้ามแอป desktop ที่ sign-in อยู่ให้ bot รันคำสั่งบนเครื่องของผู้ใช้เอง ตั้งบน API และ worker                            |
+| `PRIVACY_POLICY_URL`      | นโยบายของ Rakazo | นโยบายความเป็นส่วนตัวที่ลิงก์จากประกาศการแชร์ข้อมูลกับ AI ตั้งบน API                                                         |
+| `AUTH_RATE_LIMIT_ENABLED` | เปิดใน production | จำกัดอัตราการ sign-in และ route ที่เกี่ยวกับ credential อื่น `true` เปิดให้การติดตั้งที่รันโดยไม่มี `NODE_ENV=production` ตั้งบน API |
 
 ## การเก็บประวัติแชท
 

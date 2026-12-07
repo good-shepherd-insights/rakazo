@@ -31,7 +31,7 @@ import {
   readGrokBotExportJson,
   readRakazoBotImportJson,
 } from "@rakazo/core";
-import { isCatalogProviderBaseUrl, listPiCatalog } from "../runtime/pi/models/pi-models.js";
+import { isCatalogProviderBaseUrl, listModelCatalog } from "../models/catalog/catalog-listing.js";
 
 /**
  * Translates OpenClaw and Hermes settings (model, MCP servers, scheduled jobs, API keys)
@@ -149,7 +149,9 @@ export function readAgentImportSettings(
   const keyValues = new Map<string, string>();
   const apiKeys: ImportedApiKey[] = [];
   if (options.includeSecrets) {
-    const providers = new Map(listPiCatalog().map((entry) => [entry.provider, entry.providerName]));
+    const providers = new Map(
+      listModelCatalog().map((entry) => [entry.provider, entry.providerName]),
+    );
     const configured = providerConfigs(folder.source, config);
     // A key for a proxy or gateway must never be checked against, or sent to, the provider,
     // wherever the key itself comes from.
@@ -429,7 +431,7 @@ function openClawEnv(config: Json): Record<string, unknown> {
 
 function catalogModel(title: string, provider: string, modelId: string): ImportedModel {
   const id = normalizeImportProvider(provider);
-  const catalog = listPiCatalog();
+  const catalog = listModelCatalog();
   const known = catalog.some((entry) => entry.provider === id && entry.id === modelId);
   const providerName = catalog.find((entry) => entry.provider === id)?.providerName ?? id;
   return { title, provider: id, providerName, modelId, known };

@@ -32,6 +32,13 @@ export {
 
 export const DIRECT_TOOL_LIMIT = 20;
 export const SELECTED_SCHEMA_MAX_BYTES = 100_000;
+
+const schemaBytesFit = (bytes: number) => bytes <= SELECTED_SCHEMA_MAX_BYTES;
+
+/** Refuses a tool schema bigger than a model call can carry. */
+export function assertSchemaBytesFit(bytes: number): void {
+  if (!schemaBytesFit(bytes)) throw new Error("Tool schema is too large");
+}
 const MAX_TOOL_NAME_LENGTH = 200;
 export const MAX_DESCRIPTION_LENGTH = 500;
 // Loading is the step before a call, and servers put argument shapes and examples in the
@@ -302,14 +309,15 @@ function matchesGroupQualifiedName(entry: CatalogEntry, id: string): boolean {
   return false;
 }
 
+const catalogSchemaBytes = (entry: CatalogEntry) =>
+  Buffer.byteLength(JSON.stringify(entry.tool.inputSchema), "utf8");
+
 function catalogSchemaFits(entry: CatalogEntry): boolean {
-  return (
-    Buffer.byteLength(JSON.stringify(entry.tool.inputSchema), "utf8") <= SELECTED_SCHEMA_MAX_BYTES
-  );
+  return schemaBytesFit(catalogSchemaBytes(entry));
 }
 
 function assertSchemaSize(entry: CatalogEntry): void {
-  if (!catalogSchemaFits(entry)) throw new Error("Tool schema is too large");
+  assertSchemaBytesFit(catalogSchemaBytes(entry));
 }
 
 export function resolveCatalogCall(

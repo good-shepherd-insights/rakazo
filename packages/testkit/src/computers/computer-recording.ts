@@ -11,8 +11,8 @@ import {
   browserNavigateFromTool,
   browserSnapshotFromTool,
   builtinAgentTools,
+  createAgentRuntime,
   observationToolResult,
-  PiAgentRuntime,
 } from "@rakazo/adapters";
 import type { ModelEmulatorRequest, ModelEmulatorStep } from "../model-emulator.js";
 import { startModelEmulator } from "../model-emulator.js";
@@ -142,7 +142,7 @@ export async function executeContactsJourney(
   recorder: ReturnType<typeof createContactsRecorder>,
   context: AdapterContext,
 ) {
-  for await (const _event of new PiAgentRuntime().run(
+  for await (const _event of (await createAgentRuntime("mastra")).run(
     {
       botId: context.botId!,
       threadId: "fixture-thread",
@@ -185,7 +185,7 @@ export function createContactsReplayBrowser(
   return new ContactsBrowserFixture(sandbox, { downloadFailures });
 }
 
-/** Replays decisions through real Pi/HTTP; production browser helpers still produce every effect. */
+/** Replays decisions through the real runtime over HTTP; production browser helpers still produce every effect. */
 export async function replayContactsRecording(
   recording: ContactsRecording,
   sandbox: SandboxProvider,

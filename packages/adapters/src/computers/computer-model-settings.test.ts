@@ -43,7 +43,7 @@ function setup(choices: ModelRoleChoice[] = [], unavailable: string[] = []) {
   const connectionFor = vi.fn(async () => "account-a" as string | undefined);
   return { prisma, resolve, connectionFor };
 }
-const vision = { provider: "anthropic", modelId: "claude-sonnet-4-5", credentialId: "account-b" };
+const vision = { provider: "anthropic", modelId: "claude-sonnet-5-5", credentialId: "account-b" };
 describe("computer-use model resolution", () => {
   it("switches to nothing when the member chose no computer model", async () => {
     const deps = setup();
@@ -54,7 +54,7 @@ describe("computer-use model resolution", () => {
     const deps = setup([vision]);
     expect(await resolveComputerRunModel(deps, scope, main)).toMatchObject({
       provider: "anthropic",
-      id: "claude-sonnet-4-5",
+      id: "claude-sonnet-5-5",
       connectionId: "account-b",
     });
   });
@@ -71,7 +71,7 @@ describe("computer-use model resolution", () => {
     });
   });
   it("runs a choice saved without a connection on the one that serves it", async () => {
-    const deps = setup([{ provider: "anthropic", modelId: "claude-sonnet-4-5" }]);
+    const deps = setup([{ provider: "anthropic", modelId: "claude-sonnet-5-5" }]);
     deps.connectionFor.mockResolvedValueOnce("account-c");
     expect(await resolveComputerRunModel(deps, scope, main)).toMatchObject({
       connectionId: "account-c",
@@ -92,7 +92,7 @@ describe("computer-use model resolution", () => {
     const deps = setup([vision]);
     deps.resolve.mockResolvedValueOnce({
       ...main,
-      ...{ provider: "anthropic", id: "claude-sonnet-4-5" },
+      ...{ provider: "anthropic", id: "claude-sonnet-5-5" },
       apiKey: undefined,
       connectionId: "account-b",
     });
@@ -111,8 +111,7 @@ describe("computer-use model resolution", () => {
 it("leaves legacy checkpoint compatibility to the existing executor, including provider changes", () => {
   expect(
     computerCheckpointResolver(
-      JSON.stringify({ version: 1, provider: "anthropic", model: "old", messages: [] }),
-      main,
+      JSON.stringify({ version: 1, provider: "anthropic", model: "old" }),
       vi.fn(),
     ),
   ).toBeUndefined();
@@ -130,7 +129,6 @@ it("checkpoint resolution permits only saved identities, even after settings wer
     model: main.id,
     systemPrompt: "",
     pendingToolCallId: "call",
-    messages: [],
     computerMode: {
       version: 1,
       mode: "computer",
@@ -143,7 +141,7 @@ it("checkpoint resolution permits only saved identities, even after settings wer
       },
     },
   });
-  const resolver = computerCheckpointResolver(checkpoint, main, resolve);
+  const resolver = computerCheckpointResolver(checkpoint, resolve);
   expect(await resolver?.("openai", "gpt-4o-mini", "account-b")).toMatchObject({
     connectionId: "account-b",
   });

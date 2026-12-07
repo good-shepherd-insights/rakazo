@@ -1,7 +1,7 @@
 # Offline original-history and context evidence
 
 These checks use synthetic originals, a disposable PostgreSQL database, a fake
-sandbox, and a loopback model endpoint. Pi and the executor remain real. Scripted
+sandbox, and a loopback model endpoint. The previous runtime and the executor remain real. Scripted
 model responses verify orchestration and outgoing context; they do not establish
 that a live model will choose the right action.
 
@@ -78,12 +78,12 @@ live linked outcomes remain available, and older search pages remain reachable.
 Search results echo the normalized query, report coverage only for the requested
 query and range, and provide ready-to-call `nextSearch` arguments alongside the
 legacy cursor. A narrower empty result cannot describe a broader query as exhausted.
-An actual product/Pi regression inspects the broad Aurora page, performs an empty
+An actual product/runtime regression inspects the broad Aurora page, performs an empty
 narrower lookup, follows the original continuation with its date filters, and reads
 the older source fact. The earlier partial response remains available on the wire.
 This scripted endpoint proves payload and continuation availability; whether a
 live model chooses to continue is qualified separately.
-An actual Pi request in a 4,096-token configured window follows a shortened text
+An actual the previous runtime request in a 4,096-token configured window follows a shortened text
 cursor and reads the next original slice. A second regression runs twelve dependent
 large JSON diagnostics under all three candidate policies: cursors stay intact,
 old tool groups drop together, the current pending-approval constraint remains,
@@ -113,7 +113,7 @@ This verifies the product path and
 available progress evidence, without claiming live-model reliability.
 
 Omitted product strategy now resolves through the shared retrieval constant;
-explicit strategy overrides preserve their behavior. Actual Pi requests with
+explicit strategy overrides preserve their behavior. Actual the previous runtime requests with
 both history tools and a dispatch backend have identical provider messages and
 tool definitions under omitted and explicit retrieval strategies. Default main
 and delegated loops obey the same budget. A standalone request without both
@@ -127,7 +127,7 @@ verifies the second summary includes the first and advances coverage correctly.
 Candidate policies skip queued and newly scheduled message-count compaction;
 legacy `current` remains available to reproduce the baseline. Expiry itself makes
 no inference call. An oversized mandatory request or image that exceeds the
-configured estimate fails before provider invocation. Pi uses bounded header
+configured estimate fails before provider invocation. The previous runtime uses bounded header
 inspection and a dimension-based planning estimate for static PNG, JPEG, and
 WebP images in both parent and delegated calls, including pre-call reservations.
 GIF and animated WebP parsing count full canvas tiles for every frame within the
@@ -142,7 +142,7 @@ replay also uses that normal window rather than an oversized workaround.
 The history CLI's optional `--wire-diagnostics` flag records allowlisted cursor
 controls for the synthetic long-tool-loop cases after SDK serialization. It
 retains neither prompts nor request identifiers, credentials, or URLs. An offline
-Pi HTTP test verifies all twelve dependent tool results, including the terminal
+The previous runtime HTTP test verifies all twelve dependent tool results, including the terminal
 null cursor, survive serialization and context selection. This makes future live
 failures diagnosable; it does not establish the cause of an earlier failed run.
 

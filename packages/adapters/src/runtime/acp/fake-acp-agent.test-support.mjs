@@ -8,6 +8,8 @@
 //   "permission"  asks permission to run a tool of its own
 //   "fail"        answers the prompt with an error
 //   "silent"      ends the turn without a reply
+//   "stuck"       starts a reply, then answers nothing more, not even a cancel
+//   "noise"       prints a line that is not a protocol message, then replies
 // anything else gets the reply "ok".
 import { randomUUID } from "node:crypto";
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
@@ -15,7 +17,13 @@ import { createInterface } from "node:readline";
 
 const [recordFile] = process.argv.slice(2);
 const record = (event) => appendFileSync(recordFile, `${JSON.stringify(event)}\n`);
-record({ type: "start", argv: process.argv.slice(3), env: process.env, cwd: process.cwd() });
+record({
+  type: "start",
+  argv: process.argv.slice(3),
+  env: process.env,
+  cwd: process.cwd(),
+  pid: process.pid,
+});
 
 // The sessions it keeps, as a real CLI keeps them on disk between runs.
 const sessionsFile = `${recordFile}.sessions`;
@@ -71,8 +79,8 @@ async function callTool(sessionId, name, args) {
   update(sessionId, {
     sessionUpdate: "tool_call",
     toolCallId: "call-1",
-    name: `rakazo_${name}`,
-    title: name,
+    // As the supported CLIs report it: the call's name in its title, under the server's prefix.
+    title: `rakazo_${name}`,
     status: "pending",
   });
   const result = await mcp(server, "tools/call", { name, arguments: args });
@@ -93,8 +101,7 @@ async function prompt(params) {
     update(sessionId, {
       sessionUpdate: "tool_call",
       toolCallId: "call-9",
-      name: "bash",
-      title: "ls ~",
+      title: "bash",
     });
     await new Promise(() => {});
   }
@@ -114,6 +121,14 @@ async function prompt(params) {
     content: { type: "text", text: "hmm" },
   });
   if (text.includes("silent")) return { stopReason: "end_turn" };
+  if (text.includes("stuck")) {
+    update(sessionId, {
+      sessionUpdate: "agent_message_chunk",
+      content: { type: "text", text: "Partial" },
+    });
+    return new Promise(() => {});
+  }
+  if (text.includes("noise")) process.stdout.write("Welcome! token sk-fake-123 is active\n");
   // Rakazo's continuation after an approval: call the approved request as listed, as a model would.
   const approved = text.includes("approved the exact tool request")
     ? /^(\w+): (\{.*\})$/m.exec(text)
@@ -153,7 +168,10 @@ async function prompt(params) {
     const result = await callTool(sessionId, "send_note", { text: "hi" });
     record({ type: "tool_result", result });
     await cancelled;
-    return { stopReason: "cancelled" };
+    return {
+      stopReason: "cancelled",
+      usage: { inputTokens: 50, outputTokens: 2, totalTokens: 52 },
+    };
   }
   update(sessionId, {
     sessionUpdate: "agent_message_chunk",

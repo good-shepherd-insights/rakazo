@@ -4,7 +4,7 @@ import { APP_CONNECTION_FOLLOW_UP_NONCE_PREFIX } from "@rakazo/core";
 import { personalOrManagedOrganizationItemIn } from "@rakazo/db";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as ComputerLifecycleModule from "../../computers/computer-lifecycle.js";
-import { toHistory } from "../../runtime/pi/pi-runtime-history.js";
+import type * as RoutineOwnerComputerModule from "../../routines/routine-owner-computer.js";
 import { createRunExecutor } from "./executor.js";
 
 vi.mock("../../computers/computer-lifecycle.js", async (importOriginal) => ({
@@ -17,6 +17,12 @@ vi.mock("../../computers/computer-lifecycle.js", async (importOriginal) => ({
   ) => ({ ...input, fence: 7 }),
   provisionComputer: async () => ({ id: "computer-1", kind: "desktop" }),
   renewComputerExecutionLease: async () => true,
+}));
+
+vi.mock("../../routines/routine-owner-computer.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof RoutineOwnerComputerModule>()),
+  routineRunUsesOwnerComputer: async (_prisma: unknown, run: { routineId: string | null }) =>
+    run.routineId === "computer-routine",
 }));
 
 type Space = { members: number; authors: boolean } | "legacy";
@@ -67,6 +73,7 @@ type RunOptions = {
   taughtSkills?: Array<Record<string, unknown>>;
   /** The bot is linked to its creator's chat app and may talk to other people's agents. */
   chatLinkedBotOf?: string;
+  routine?: { id: string; inChat: boolean };
 };
 
 async function runInSpace(space: Space, options: RunOptions = {}) {
@@ -83,6 +90,7 @@ async function runInSpace(space: Space, options: RunOptions = {}) {
     clientNonce: options.clientNonce ?? null,
     sourceMessageId: options.sourceMessageId ?? (trigger === "user" ? "current" : null),
     leaseFence: 0,
+    ...(options.routine ? { routineId: options.routine.id, routine: options.routine } : {}),
   };
   let request: AgentRunRequest | undefined;
   const runtimeRun = vi.fn(async function* (next: AgentRunRequest) {
@@ -111,6 +119,10 @@ async function runInSpace(space: Space, options: RunOptions = {}) {
     run: {
       findUnique: vi.fn(async () => run),
       findUniqueOrThrow: vi.fn(async () => run),
+      // When each run started, for the replies it wrote.
+      findMany: vi.fn(async ({ where }: { where: { id: { in: string[] } } }) =>
+        where.id.in.map((id) => ({ id, createdAt: new Date("2026-01-01T10:00:00Z") })),
+      ),
       findFirst: vi.fn(async () => ({ bot: { notifyOnFinish: true }, thread: { groupId: null } })),
       updateMany: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
         Object.assign(run, data);
@@ -161,7 +173,13 @@ async function runInSpace(space: Space, options: RunOptions = {}) {
       findMany: vi.fn(async (args: { where?: { threadId?: string } }) =>
         args.where?.threadId ? historyMessages(space !== "legacy" && space.authors) : [],
       ),
-      findUnique: vi.fn(async () => null),
+      // A messaging run's waking message, read for the channel it came from.
+      findUnique: vi.fn(
+        async (args: { where: { id?: string } }) =>
+          historyMessages(true).find(
+            (message) => message.id === args.where.id && trigger === "messaging",
+          ) ?? null,
+      ),
       findFirst: vi.fn(async () => null),
     },
     task: {
@@ -171,6 +189,7 @@ async function runInSpace(space: Space, options: RunOptions = {}) {
       })),
     },
     computer: { updateMany: vi.fn(async () => ({ count: 1 })) },
+    routine: { findUnique: vi.fn(async () => null), count: vi.fn(async () => 0) },
     connection: { findMany: vi.fn(async () => []) },
     userModelPreference: { findFirst: vi.fn(async () => null) },
     userModelRoleChoice: { findMany: vi.fn(async () => []) },
@@ -292,13 +311,37 @@ describe("message authors in the prompt", () => {
       taskPrompt: "The requested app is connected.",
     });
 
-    expect(toHistory(request.history, request.prompt, request.sourceMessageId)).toContainEqual(
-      expect.objectContaining({
-        role: "user",
-        rakazoMessageId: "current",
-        content: "Book the table",
-      }),
+    expect(request.history).toContainEqual(
+      expect.objectContaining({ role: "user", id: "current", content: "Book the table" }),
     );
+  });
+});
+
+describe("how much of the chat a runtime may recall", () => {
+  it("lets it recall the chat it keeps only on a run that may read all of it", async () => {
+    const recalls = async (options: RunOptions) =>
+      (await runInSpace({ members: 2, authors: true }, options)).request.conversation;
+
+    // A runtime keeps the chat per person, so in a chat several people write in, a run recalls
+    // only what its own person's runs kept, as replayed tool history is narrowed to the author.
+    expect(await recalls({})).toBe(true);
+    const routine = (id: string) => ({ trigger: "routine", routine: { id, inChat: true } });
+    expect(await recalls(routine("routine-1"))).toBe(false);
+    expect(await recalls(routine("computer-routine"))).toBe(false);
+    expect(await recalls({ trigger: "messaging", sourceMessageId: "group" })).toBe(false);
+    expect(await recalls({ trigger: "messaging", sourceMessageId: "current" })).toBe(true);
+  });
+});
+
+describe("the start of the run behind each of the bot's own replies", () => {
+  it("goes with the reply to a runtime that keeps the chat, and only to one", async () => {
+    const reply = (request: AgentRunRequest) => request.history.find(({ id }) => id === "reply");
+
+    const kept = (await runInSpace({ members: 2, authors: true })).request;
+    expect(reply(kept)).toMatchObject({ runId: "run-3", runStartedAt: "2026-01-01T10:00:00.000Z" });
+    const routine = { trigger: "routine", routine: { id: "routine-1", inChat: true } };
+    const narrowed = (await runInSpace({ members: 2, authors: true }, routine)).request;
+    expect(reply(narrowed)).not.toHaveProperty("runStartedAt");
   });
 });
 

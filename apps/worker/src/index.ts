@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import type { JobPublisher, JobQueueOrder, JobWorkerHost } from "@rakazo/adapter-kit";
-import { liveModelCatalogEnabled, unwrapEnvFromKeyManager } from "@rakazo/adapters";
+import { MastraGatewayRegistry, unwrapEnvFromKeyManager } from "@rakazo/adapters";
 import { loadRootEnv } from "@rakazo/core/node/load-root-env";
 import { stopOnShutdownSignals } from "@rakazo/core/node/shutdown-signals";
 import { startWorkerHealth } from "./health.js";
@@ -10,18 +10,16 @@ await unwrapEnvFromKeyManager();
 
 import {
   apnsVoipConfig,
-  CodexCatalogCache,
   closeServerFoundation,
   configuredBotEmailProvider,
-  configuredEmailProvider,
   configuredMessaging,
   contentKeyProviderFromEnv,
   createAgentHomeStore,
+  createAgentRuntime,
   createArtifactStore,
   createCloudAgentConnection,
   createConnectorRuntime,
   createDeadJobPruner,
-  createLifecycleEmailSender,
   createMediaGenerationProvider,
   createMeetingServices,
   createPaymentWalletProvider,
@@ -34,34 +32,28 @@ import {
   createRunSandbox,
   createTicketChangeNotifier,
   drainRuns,
-  emailProviderConfigFromEnv,
   GraphileJobPublisher,
   homeStorageSweeper,
   InMemoryJobQueue,
   machineCleanupRecords,
   messagingEnvFromProcess,
   openAiCompatAllowPublicHosts,
-  PiAgentRuntime,
   PostgresRealtimeFanout,
   RUN_DRAIN_MS,
   RunJobPublisher,
   RunStarter,
   RunWorkerHost,
-  resolvePiSessionRoot,
   resolveSandboxProvider,
   runRuntimeEnvFromProcess,
-  ScriptedAgentRuntime,
   SpaceMemoryProviderResolver,
   sandboxProviderOptionsFromEnv,
-  shutdownPiTelemetry,
+  shutdownTelemetry,
   startServerFoundation,
   UserDevices,
   userDeviceForwardSecret,
   withHostComputerScreen,
   withRunWorker,
 } from "@rakazo/adapters";
-import { emailCopyAvailable } from "@rakazo/auth/email-copy";
-import { LIFECYCLE_EMAIL_KINDS } from "@rakazo/contracts";
 import { abortableDelay, parseEnvFlag } from "@rakazo/core";
 import {
   MAX_SANDBOX_COMMAND_TIMEOUT_MS,
@@ -73,6 +65,7 @@ import {
   createDb,
   databaseCapacityBackoffMs,
   databaseOutage,
+  documentSealer,
   parsePositiveInteger,
   runAsSystem,
 } from "@rakazo/db";
@@ -85,6 +78,8 @@ const logger = await createRootLogger(SERVICE_NAMES.worker);
 
 async function main() {
   const stopStallWatch = watchEventLoopStalls("worker.event_loop_stalled");
+  // Runs resolve models from Mastra's current registry; its bundled copy serves until it lands.
+  MastraGatewayRegistry.getInstance({ useDynamicLoading: true }).startAutoRefresh();
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) throw new Error("DATABASE_URL is required");
   if (sandboxCommandTimeoutExceedsMax(process.env))
@@ -114,16 +109,14 @@ async function main() {
     encryptionKey: resolveEncryptionKey(process.env),
   });
   const { prisma, realtime, secrets, analytics, events } = foundation;
-  // Fail at boot rather than on the first catalog read, which would fail a run.
-  liveModelCatalogEnabled(process.env);
   const env = runRuntimeEnvFromProcess(process.env);
   // Read per request by model connections; refuse a bad value at boot like the API does.
   openAiCompatAllowPublicHosts();
   const boardEvents = createBoardEvents(realtime);
-  const runtime =
-    process.env.AGENT_RUNTIME === "scripted"
-      ? new ScriptedAgentRuntime()
-      : new PiAgentRuntime({ sessionRoot: resolvePiSessionRoot(env.dataDir) });
+  const runtime = await createAgentRuntime(env.agentRuntime, {
+    pool,
+    sealer: documentSealer(prisma),
+  });
   const sandboxProvider = resolveSandboxProvider(process.env);
   const sandboxOptions = sandboxProviderOptionsFromEnv(process.env);
   const memoryProviders = new SpaceMemoryProviderResolver(prisma, secrets);
@@ -190,23 +183,6 @@ async function main() {
     smtpUrl: process.env.BOT_EMAIL_SMTP_URL?.trim() || undefined,
     domain: process.env.INBOUND_EMAIL_DOMAIN?.trim() || undefined,
   });
-  // Account mail, for the lifecycle mails the queue holds. A job whose mail has no copy here, or
-  // with no account mail at all, is dropped. Read only when some lifecycle mail has copy, so
-  // incomplete mail settings never stop a worker that sends none.
-  const lifecycleEmailKinds = LIFECYCLE_EMAIL_KINDS.filter((kind) => emailCopyAvailable(kind));
-  const accountEmail =
-    lifecycleEmailKinds.length > 0
-      ? configuredEmailProvider(emailProviderConfigFromEnv(process.env))
-      : undefined;
-  const lifecycleEmail = accountEmail
-    ? createLifecycleEmailSender({
-        kinds: lifecycleEmailKinds,
-        prisma,
-        email: accountEmail,
-        jobs,
-        analytics,
-      })
-    : undefined;
   const {
     provider: meetingProvider,
     meetings,
@@ -217,54 +193,54 @@ async function main() {
     events,
     webOrigin: env.webOrigin,
   });
-  const { executor, jobHandlers, messagingDelivery, teamChat } = createRunRuntime(env, connectors, {
-    analytics,
-    pageRevisionRuntime: new PiAgentRuntime(),
-    mediaGeneration,
-    meetingWork: meetingProvider && meetings.work.bind(meetings),
-    meetingCalendarSync:
-      meetingCalendar && (({ connectionId }) => meetingCalendar.sync(connectionId)),
-    prisma,
-    runtime,
-    // Live per-account Codex catalog; never refreshes or writes credentials.
-    codexCatalog: new CodexCatalogCache(),
-    sandbox,
-    memory: new MarkdownMemoryStore(prisma),
-    memoryProviders,
-    home,
-    artifacts,
-    secretStore: secrets,
-    notifications,
-    jobs,
-    events,
-    onTicketChange: ticketChanges,
-    email,
-    lifecycleEmail,
-    messaging,
-    isMessagingInstallationActive: messagingInstallations
-      ? (id: string) => messagingInstallations.isActive(id)
-      : undefined,
-    cloudAgent,
-    // Device sockets live in an API process; the worker forwards to whichever one holds it.
-    userDevices: withHostComputerScreen(
-      parseEnvFlag("USER_DEVICES_ENABLED", process.env.USER_DEVICES_ENABLED, true)
-        ? new UserDevices({
-            prisma,
-            forwardSecret: userDeviceForwardSecret(env.encryptionKey),
-          })
+  const { executor, jobHandlers, messagingDelivery, teamChat } = await createRunRuntime(
+    env,
+    connectors,
+    {
+      mediaGeneration,
+      meetingWork: meetingProvider && meetings.work.bind(meetings),
+      meetingCalendarSync:
+        meetingCalendar && (({ connectionId }) => meetingCalendar.sync(connectionId)),
+      prisma,
+      runtime,
+      // Live per-account Codex catalog; never refreshes or writes credentials.
+      sandbox,
+      memory: new MarkdownMemoryStore(prisma),
+      memoryProviders,
+      home,
+      artifacts,
+      secretStore: secrets,
+      notifications,
+      jobs,
+      events,
+      onTicketChange: ticketChanges,
+      email,
+      messaging,
+      isMessagingInstallationActive: messagingInstallations
+        ? (id: string) => messagingInstallations.isActive(id)
         : undefined,
-      {
-        prisma,
-        sandboxKind: sandboxProvider,
-        url: sandboxOptions.hostComputerUrl,
-        token: sandboxOptions.hostComputerToken,
-      },
-    ),
-    paymentWallet,
-    realtime,
-    stoppingSignal: shutdown.signal,
-    shutdownSignal: runDrain.signal,
-  });
+      cloudAgent,
+      // Device sockets live in an API process; the worker forwards to whichever one holds it.
+      userDevices: withHostComputerScreen(
+        parseEnvFlag("USER_DEVICES_ENABLED", process.env.USER_DEVICES_ENABLED, true)
+          ? new UserDevices({
+              prisma,
+              forwardSecret: userDeviceForwardSecret(env.encryptionKey),
+            })
+          : undefined,
+        {
+          prisma,
+          sandboxKind: sandboxProvider,
+          url: sandboxOptions.hostComputerUrl,
+          token: sandboxOptions.hostComputerToken,
+        },
+      ),
+      paymentWallet,
+      realtime,
+      stoppingSignal: shutdown.signal,
+      shutdownSignal: runDrain.signal,
+    },
+  );
 
   const jobHost: JobWorkerHost =
     inMemoryJobs ??
@@ -312,7 +288,6 @@ async function main() {
         await reconciler.stop();
         await jobHost.stop();
         await email?.drain?.();
-        await accountEmail?.drain?.();
         await closeServerFoundation(foundation, { jobs, connectors });
         // Once the job hosts have stopped, only work they gave up on can still hold a
         // connection, such as Graphile's listener whose UNLISTEN never answered, so the
@@ -320,7 +295,7 @@ async function main() {
         await Promise.race([bestEffort("close database pool", pool.end()), abortableDelay(10_000)]);
       } finally {
         await analytics?.flush();
-        await shutdownPiTelemetry();
+        await shutdownTelemetry();
         await logger.flush({ timeoutMs: 2_000 });
       }
     })());

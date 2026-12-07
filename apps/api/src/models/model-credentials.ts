@@ -1,30 +1,20 @@
 import { ORPCError } from "@orpc/server";
 import { SecretStoreUnavailableError } from "@rakazo/adapter-kit";
-import type { CodexLiveCatalog } from "@rakazo/adapters";
 import {
   assertModelProviderAllowed,
   buildModelConnectPlaintext,
-  CHATGPT_OAUTH_PROVIDER,
-  codexLiveListsModel,
-  compatibleEndpointPreset,
   compatibleThinkingLevels,
-  dataRetentionForConnect,
   defaultCatalogModelId,
   enabledOpenAiCompatibleModelIds,
   keptModelSettings,
-  listPiCatalog,
+  listModelCatalog,
   liveCatalogEntry,
   modelCredentialDto,
   parseModelSecret,
   prepareAllowedThinkingLevels as prepareModelThinkingLevels,
-  probeOpenAiCompatibleModelDetails,
-  providerCatalogCache,
   releaseRoutineBackoffs,
-  resolveCodexOAuthDefaultModel,
   updateStoredModelSecret,
   validateModelAuthAvailability,
-  verifyCatalogProviderApiKey,
-  verifyOpenAiCompatibleApiKey,
   withModelSettings,
 } from "@rakazo/adapters";
 import type {
@@ -35,11 +25,10 @@ import type {
   ThinkingLevel,
 } from "@rakazo/contracts";
 import {
-  canonicalPiProviderId,
   MAX_MODEL_SETTINGS_PER_CONNECTION,
   modelOutputLeavesInputRoom,
   OPENAI_COMPATIBLE_PROVIDER_ID,
-  storedPiProviderIds,
+  storedProviderIds,
   usableModelId,
 } from "@rakazo/contracts";
 import {
@@ -144,36 +133,16 @@ export async function prepareModelCredential(
   deps: RouterDeps,
   actor: Actor,
   input: ModelCredentialInput,
-  codexCatalog: CodexLiveCatalog,
 ) {
   throwIfAborted(input.signal);
   assertModelProviderAllowed(input.provider);
-  const parsedSecret = parseModelSecret(input.plaintext);
   const requestedModelId = usableModelId(input.modelId);
-  const resolvedCodexModelId =
-    canonicalPiProviderId(input.provider) === CHATGPT_OAUTH_PROVIDER &&
-    parsedSecret.kind === "oauth"
-      ? await resolveCodexOAuthDefaultModel(
-          codexCatalog,
-          actor.userId,
-          parsedSecret,
-          requestedModelId,
-        )
-      : requestedModelId;
-  const authError = resolvedCodexModelId
-    ? validateModelAuthAvailability(input.provider, resolvedCodexModelId, input.plaintext)
+  const authError = requestedModelId
+    ? validateModelAuthAvailability(input.provider, requestedModelId, input.plaintext)
     : undefined;
-  // The backend's live catalog can clear a static OAuth exclusion for the
-  // account this credential signs into (e.g. Codex Spark on ChatGPT plans).
-  if (
-    authError &&
-    resolvedCodexModelId &&
-    !(await codexLiveListsModel(codexCatalog, actor.userId, parsedSecret, resolvedCodexModelId))
-  ) {
-    throw new ORPCError("BAD_REQUEST", { message: authError });
-  }
+  if (authError) throw new ORPCError("BAD_REQUEST", { message: authError });
   const defaultModel =
-    resolvedCodexModelId ??
+    requestedModelId ??
     defaultCatalogModelId(input.provider, input.plaintext) ??
     usableModelId(deps.env.defaultModel);
   // A compatible connect may enable its new default, so judge it by the secret being saved.
@@ -204,7 +173,7 @@ export async function createImportedModelCredential(
   prepared: Awaited<ReturnType<typeof prepareModelCredential>>,
 ) {
   const existing = await tx.userModelCredential.findFirst({
-    where: { userId: actor.userId, provider: { in: storedPiProviderIds(input.provider) } },
+    where: { userId: actor.userId, provider: { in: storedProviderIds(input.provider) } },
     select: { id: true },
   });
   if (existing) return null;
@@ -224,7 +193,7 @@ async function writeModelCredential(
         where: {
           id: input.credentialId,
           userId: actor.userId,
-          provider: { in: storedPiProviderIds(input.provider) },
+          provider: { in: storedProviderIds(input.provider) },
         },
       })
     : null;
@@ -328,16 +297,14 @@ export async function persistModelCredential(
   deps: RouterDeps,
   actor: Actor,
   input: ModelCredentialInput,
-  codexCatalog: CodexLiveCatalog,
 ) {
-  const prepared = await prepareModelCredential(deps, actor, input, codexCatalog);
+  const prepared = await prepareModelCredential(deps, actor, input);
   throwIfAborted(input.signal);
   const cred = await withTransactionRetry(() =>
     deps.prisma.$transaction((tx) => writeModelCredential(tx, actor, input, prepared), {
       isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
     }),
   );
-  (deps.providerCatalog ?? providerCatalogCache).invalidate(canonicalPiProviderId(input.provider));
   // The connection is the account's, so the routines it held are released in every Space.
   // Not awaited: the save is done, and an account with many held routines must not wait on them.
   void bestEffort(
@@ -380,7 +347,7 @@ export async function saveConnectionModelSettings(
         throw new ORPCError("BAD_REQUEST", { message: "Unknown model for that connection" });
       const defaults = modelSettingsDefaults(
         credential.provider,
-        catalogEntryFor(listPiCatalog(), credential.provider, input.modelId) ??
+        catalogEntryFor(listModelCatalog(), credential.provider, input.modelId) ??
           liveCatalogEntry(credential.provider, input.modelId),
       );
       if (
@@ -467,7 +434,7 @@ export function throwIfAborted(signal?: AbortSignal) {
   if (signal?.aborted) throw signal.reason ?? new Error("Request cancelled");
 }
 
-export function createModelConnector(deps: RouterDeps, codexCatalog: CodexLiveCatalog) {
+export function createModelConnector(deps: RouterDeps) {
   const verifyModelConnection = async (
     actor: Actor,
     input: ModelConnectInput,
@@ -476,8 +443,6 @@ export function createModelConnector(deps: RouterDeps, codexCatalog: CodexLiveCa
     // Before the submitted endpoint is contacted, not after: a blocked provider is not
     // probed, and its refusal is not replaced by whatever the probe would have said.
     assertModelProviderAllowed(input.provider);
-    // Refused before the checks below, whose catch would turn it into a code-less error.
-    dataRetentionForConnect(input);
     const credential = await modelConnectionTarget(deps, actor, input.provider, input.credentialId);
     let plaintext: string;
     let expectedSecret: ModelCredentialInput["expectedSecret"];
@@ -509,28 +474,6 @@ export function createModelConnector(deps: RouterDeps, codexCatalog: CodexLiveCa
       }
       const options = { omitVisionModelIds, allowPrivateEndpoint: mayUsePrivateEndpoint(deps) };
       plaintext = buildModelConnectPlaintext(input, previousPlaintext, options);
-      if (input.provider === OPENAI_COMPATIBLE_PROVIDER_ID) {
-        const saved = parseModelSecret(plaintext);
-        if (saved.kind === "openai_compatible") {
-          await verifyOpenAiCompatibleApiKey(saved, deps.modelConnectionFetch, signal);
-          const preset = compatibleEndpointPreset(saved.baseUrl);
-          // Without an answer, the connection keeps what the list said before.
-          const listedModels = await bestEffort(
-            "read the model list's details",
-            probeOpenAiCompatibleModelDetails(
-              saved,
-              preset ? deps.modelConnectionFetch : undefined,
-              signal,
-              { allowPrivate: options.allowPrivateEndpoint, catalogProbe: preset !== undefined },
-            ),
-          );
-          if (listedModels)
-            plaintext = buildModelConnectPlaintext(input, previousPlaintext, {
-              ...options,
-              listedModels,
-            });
-        }
-      }
       const saved = parseModelSecret(plaintext);
       const replacingKey = Boolean(input.apiKey?.trim());
       // A replacement key must still repair a decryptable but malformed saved secret.
@@ -541,14 +484,6 @@ export function createModelConnector(deps: RouterDeps, codexCatalog: CodexLiveCa
         (saved.projectId !== (previous?.kind === "api_key" ? previous.projectId : undefined) ||
           saved.region !== (previous?.kind === "api_key" ? previous.region : undefined));
       if (replacingKey || routingChanged) {
-        await verifyCatalogProviderApiKey(
-          {
-            provider: input.provider,
-            apiKey: saved.kind === "api_key" ? saved.key : (input.apiKey ?? ""),
-          },
-          deps.modelConnectionFetch,
-          signal,
-        );
         const modelId =
           usableModelId(input.modelId) ?? defaultCatalogModelId(input.provider, plaintext);
         if (saved.kind === "api_key" && modelId && deps.modelConnectionCheck) {
@@ -592,27 +527,22 @@ export function createModelConnector(deps: RouterDeps, codexCatalog: CodexLiveCa
       input,
       signal,
     );
-    return persistModelCredential(
-      deps,
-      actor,
-      {
-        provider: input.provider,
-        credentialId: credential?.id ?? null,
-        plaintext,
-        expectedSecret,
-        label: input.label,
-        modelId: input.modelId,
-        // openai-compatible keeps its effort inside the stored endpoint
-        // secret; catalog providers store it on the space preference.
-        thinkingLevel:
-          input.provider === OPENAI_COMPATIBLE_PROVIDER_ID ? undefined : input.thinkingLevel,
-        makeDefault: input.makeDefault,
-        scope: input.scope,
-        supportsImages: input.supportsImages,
-        signal,
-      },
-      codexCatalog,
-    );
+    return persistModelCredential(deps, actor, {
+      provider: input.provider,
+      credentialId: credential?.id ?? null,
+      plaintext,
+      expectedSecret,
+      label: input.label,
+      modelId: input.modelId,
+      // openai-compatible keeps its effort inside the stored endpoint
+      // secret; catalog providers store it on the space preference.
+      thinkingLevel:
+        input.provider === OPENAI_COMPATIBLE_PROVIDER_ID ? undefined : input.thinkingLevel,
+      makeDefault: input.makeDefault,
+      scope: input.scope,
+      supportsImages: input.supportsImages,
+      signal,
+    });
   };
   return { verifyModelConnection, connectModelCredential };
 }

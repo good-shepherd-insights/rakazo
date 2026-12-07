@@ -1,45 +1,27 @@
 import { implement, ORPCError } from "@orpc/server";
 import { SecretStoreUnavailableError } from "@rakazo/adapter-kit";
-import type { CatalogReads } from "@rakazo/adapters";
 import {
   adminDeploymentModel,
-  applyCodexLiveCatalog,
-  applyProviderLiveCatalog,
-  approvedModelCreditCatalogEntry,
-  approvedModelCreditSeesImages,
   assertModelProviderAllowed,
-  availableModelCreditOfferings,
+  availableForAuth,
   CHATGPT_OAUTH_PROVIDER,
-  CodexCatalogCache,
-  codexLiveCatalogsForSpace,
   connectedModelSeesImages,
   connectionServesModel,
   createFaviconResolver,
   decisionModelCatalog,
   deploymentModelRole,
-  deploymentPaysForReview,
   findConnectedModelCredential,
-  hasHostedModelCredits,
   hasReadyModelCredential,
-  hiddenCatalogModel,
   isAutoReviewCheckerConfigured,
-  kickModelCredentialRefresh,
-  listAvailablePiCatalog,
+  listModelCatalog,
   McpOAuthBroker,
-  memberHoldsUnspentCreditGrant,
   modelCredentialAuthKindsForSpace,
-  modelCreditOfferings,
   modelProviderAllowed,
   modelProviderAllowlist,
-  offeredCatalog,
-  providerCatalogCache,
-  providerLiveCatalogsForSpace,
-  runsOnHostedCredits,
-  savedCatalogSelections,
+  offeredListing,
   scriptedCatalogEntry,
-  spaceCanRunCatalogModel,
   validateConnectedModelChoice,
-  validateCreditOfferingChoice,
+  withCodexAccountModels,
   withLiveModelSettings,
 } from "@rakazo/adapters";
 import type {
@@ -51,7 +33,7 @@ import type {
 } from "@rakazo/contracts";
 import {
   appContract,
-  canonicalPiProviderId,
+  canonicalProviderId,
   hasLab,
   modelSupportsRole,
   OPENAI_COMPATIBLE_PROVIDER_ID,
@@ -75,11 +57,7 @@ import { createModelConnector, prepareAllowedThinkingLevels } from "../models/mo
 import type { RouterDeps } from "../router.js";
 import { createRoutineAnnouncer } from "../routines/routines.js";
 import { spaceChangesFor } from "../spaces/space-change-procedures.js";
-import {
-  ModelCreditOfferingUnavailableError,
-  UnsupportedThinkingLevelError,
-} from "./model-role-errors.js";
-import { deploymentModelAccess, meDto } from "./shared.js";
+import { meDto } from "./shared.js";
 
 /**
  * Runs an authenticated procedure with row-level security scoped to the actor's
@@ -139,22 +117,11 @@ export function createRouterContext(deps: RouterDeps) {
     announceMcpServer,
   } = createMcpServers(deps, mcpOAuth);
   const announceRoutine = createRoutineAnnouncer(deps);
-  const codexCatalog = deps.codexCatalog ?? new CodexCatalogCache();
-  const { verifyModelConnection, connectModelCredential } = createModelConnector(
-    deps,
-    codexCatalog,
-  );
+  const { verifyModelConnection, connectModelCredential } = createModelConnector(deps);
   const favicons = deps.favicons ?? createFaviconResolver();
-  const refreshExpiredCredential =
-    deps.refreshExpiredModelCredential ??
-    ((scope: { userId: string; spaceId: string }, secretId: string, provider: string) =>
-      kickModelCredentialRefresh(deps.prisma, deps.secrets, scope, secretId, provider));
   const botModelValidation = (actor: Actor) => ({
     prisma: deps.prisma,
     secretStore: deps.secrets,
-    codexCatalog,
-    refreshExpiredCredential,
-    hostedProvider: deps.billing?.modelCreditsEnabled ? deps.env.defaultProvider : undefined,
     defaultModel: async () => {
       const me = await meDto(deps, actor);
       return { provider: me.defaultProvider, model: me.defaultModel };
@@ -164,7 +131,6 @@ export function createRouterContext(deps: RouterDeps) {
   const agentImportServices = createAgentImportServices({
     deps,
     repos,
-    codexCatalog,
     verifyModelConnection,
     botModelValidation,
     prepareMcpServer,
@@ -173,182 +139,48 @@ export function createRouterContext(deps: RouterDeps) {
   });
   // The scripted fixture only exists to drive the scripted runtime; a real runtime
   // cannot execute it, so it stays out of the user-facing catalog otherwise.
-  const chatCatalog = async (actor: Actor, role: ModelRole = "main", reads?: CatalogReads) => {
-    const catalog = await catalogForSpace(actor, role, reads);
+  const chatCatalog = async (actor: Actor, role: ModelRole = "main") => {
+    const catalog = await catalogForSpace(actor, role);
     return deps.env.agentRuntime === "scripted" ? [...catalog, scriptedCatalogEntry] : catalog;
   };
-  const catalogForSpace = async (
-    actor: Actor,
-    role: ModelRole = "main",
-    reads: CatalogReads = new Map(),
-  ) => {
-    const auth = await modelCredentialAuthKindsForSpace(
-      deps.prisma,
-      deps.secrets,
-      actor,
-      deps.billing?.modelCreditsEnabled ? deps.env.defaultProvider : undefined,
+  const catalogForSpace = async (actor: Actor, role: ModelRole = "main") => {
+    const auth = await modelCredentialAuthKindsForSpace(deps.prisma, deps.secrets, actor);
+    // A ChatGPT sign-in lists what its own account can call, Spark included.
+    const listed = await withCodexAccountModels(
+      { prisma: deps.prisma, secretStore: deps.secrets },
+      actor.userId,
+      auth,
+      availableForAuth(listModelCatalog(), auth),
     );
-    const configured = deps.billing?.modelCreditsEnabled
-      ? (modelCreditOfferings()?.offerings ?? [])
-      : [];
-    // Narrowed before any offering is read, so an excluded provider's key is never decrypted.
-    const allowlist = modelProviderAllowlist();
-    const fundedProviders = new Set(
-      (
-        await Promise.all(
-          [...new Set(configured.map((entry) => entry.provider))]
-            .filter((provider) => modelProviderAllowed(allowlist, provider))
-            .map(async (provider) =>
-              (await hasHostedModelCredits(deps.prisma, actor, provider, true)) ? provider : null,
-            ),
-        )
-      ).filter((provider): provider is string => provider !== null),
-    );
-    const approved = fundedProviders.size
-      ? await availableModelCreditOfferings(deps.prisma, deps.secrets, {
-          providers: fundedProviders,
-          reads,
-        })
-      : [];
-    const available = listAvailablePiCatalog(auth.byProvider, auth.byModel);
-    const [live, providerLive] = await Promise.all([
-      codexLiveCatalogsForSpace(deps.prisma, deps.secrets, actor, auth, codexCatalog, {
-        // An expired bearer yields no catalog this round; kick the runtime's
-        // locked refresh so the next read can see the account's real list.
-        onExpiredToken: (secretId) =>
-          refreshExpiredCredential(actor, secretId, CHATGPT_OAUTH_PROVIDER),
-      }),
-      providerLiveCatalogsForSpace(
-        deps.prisma,
-        deps.secrets,
-        actor,
-        auth,
-        deps.providerCatalog ?? providerCatalogCache,
-      ),
-    ]);
-    const codexMerged = live.size > 0 ? applyCodexLiveCatalog(available, auth, live) : available;
-    let selected = providerLive.size
-      ? await savedCatalogSelections(deps.prisma, actor.userId)
-      : undefined;
-    const merged: ModelCatalogEntry[] = [
-      ...withLiveModelSettings(
-        auth,
-        applyProviderLiveCatalog(codexMerged, auth, providerLive, selected),
-      ),
+    return offeredListing([
+      ...withLiveModelSettings(auth, listed),
       ...(role === "approval"
         ? decisionModelCatalog().filter((entry) =>
             modelProviderAllowed(modelProviderAllowlist(), entry.provider),
           )
         : []),
-    ];
-    for (const offering of approved) {
-      if (
-        !modelProviderAllowed(modelProviderAllowlist(), offering.provider) ||
-        !fundedProviders.has(offering.provider) ||
-        merged.some(
-          (entry) => entry.provider === offering.provider && entry.id === offering.modelId,
-        )
-      )
-        continue;
-      const entry =
-        listAvailablePiCatalog({ [offering.provider]: "api_key" }).find(
-          (entry) => entry.provider === offering.provider && entry.id === offering.modelId,
-        ) ??
-        (await approvedModelCreditCatalogEntry(
-          deps.prisma,
-          deps.secrets,
-          offering.provider,
-          offering.modelId,
-          reads,
-        ));
-      if (entry) merged.push(entry);
-    }
-    // Legacy decision protocols have their own prices, outside the bundled chat catalog.
-    const canRun = (entry: ModelCatalogEntry) =>
-      (entry.protocol === "decisions" && !modelCreditOfferings()) ||
-      spaceCanRunCatalogModel(auth, entry);
-    // A connected provider's saved choice stays listed after new users stop being offered it.
-    if (
-      !selected &&
-      merged.some(
-        (entry) =>
-          (auth.byProvider[entry.provider] ||
-            auth.byModel[entry.provider] ||
-            entry.provider === auth.managedProvider ||
-            auth.managedProviders?.includes(entry.provider)) &&
-          (hiddenCatalogModel(entry) || !canRun(entry)),
-      )
-    )
-      selected = await savedCatalogSelections(deps.prisma, actor.userId);
-    // A saved choice stays listed so its role can still be edited; its runs ask for a key.
-    return offeredCatalog(merged, selected)
-      .filter(
-        (entry) =>
-          (canRun(entry) &&
-            (!modelCreditOfferings() ||
-              !runsOnHostedCredits(auth, entry) ||
-              approved.some(
-                (offering) => offering.provider === entry.provider && offering.modelId === entry.id,
-              ))) ||
-          selected?.has(`${entry.provider}:${entry.id}`),
-      )
-      .map((entry) => {
-        const offering = approved.find(
-          (offering) =>
-            offering.provider === entry.provider &&
-            offering.modelId === entry.id &&
-            fundedProviders.has(entry.provider),
-        );
-        return offering ? { ...entry, creditOfferingId: offering.id } : entry;
-      })
-      .map((entry) =>
-        (
-          modelCreditOfferings()
-            ? Boolean(entry.creditOfferingId)
-            : entry.provider === auth.managedProvider ||
-              auth.managedProviders?.includes(entry.provider)
-        )
-          ? {
-              ...entry,
-              managed: true,
-              billing: runsOnHostedCredits(auth, entry) ? "Uses Rakazo credits" : entry.billing,
-            }
-          : entry,
-      );
+    ]);
   };
 
-  // Shown where a member chose no model, so the list names what actually runs and whether
-  // the deployment pays for it.
+  // Shown where a member chose no model, so the list names what actually runs.
   const deploymentDefault = async (
     actor: Actor,
     role: ModelRole,
-  ): Promise<Pick<ModelRoleView, "deploymentPrimary" | "deploymentIncluded">> => {
+  ): Promise<Pick<ModelRoleView, "deploymentPrimary">> => {
     if (role === "main") {
       const settings = await deps.prisma.deploymentSettings.findUnique({
         where: { id: "default" },
       });
       if (!deps.env.deploymentModelConfigured && !adminDeploymentModel(settings))
         return { deploymentPrimary: null };
-      const access = await bestEffort(
-        "read main model default funding",
-        deploymentModelAccess(deps, actor, settings),
-      );
       return {
-        deploymentPrimary: access?.hasDeployment
-          ? deploymentModelRole(role, {
-              settings,
-              deployment: { provider: deps.env.defaultProvider, model: deps.env.defaultModel },
-              unspentCreditGrant:
-                deps.billing?.modelCreditsEnabled === true &&
-                (await memberHoldsUnspentCreditGrant(deps.prisma, actor)),
-            }).primary
-          : null,
+        deploymentPrimary: deploymentModelRole(role, {
+          settings,
+          deployment: { provider: deps.env.defaultProvider, model: deps.env.defaultModel },
+        }).primary,
       };
     }
-    const creditsEnabled = deps.billing?.modelCreditsEnabled === true;
-    let deploymentPrimary = deploymentModelRole(role, {
-      includedApproval: creditsEnabled,
-    }).primary;
+    let deploymentPrimary = deploymentModelRole(role, {}).primary;
     if (
       role === "approval" &&
       deploymentPrimary &&
@@ -363,7 +195,7 @@ export function createRouterContext(deps: RouterDeps) {
           actor,
           deploymentPrimary.provider,
           deploymentPrimary.modelId,
-          { codexCatalog, allowPrivateEndpoint: deps.env.mcpAllowPrivateEndpoint },
+          { allowPrivateEndpoint: deps.env.mcpAllowPrivateEndpoint },
         );
         if (!ready) deploymentPrimary = null;
       } catch (error) {
@@ -373,14 +205,7 @@ export function createRouterContext(deps: RouterDeps) {
         deploymentPrimary = null;
       }
     }
-    return role === "approval" &&
-      deploymentPrimary &&
-      deploymentPaysForReview(
-        { provider: deploymentPrimary.provider, model: deploymentPrimary.modelId },
-        creditsEnabled,
-      )
-      ? { deploymentPrimary, deploymentIncluded: true }
-      : { deploymentPrimary };
+    return { deploymentPrimary };
   };
   /**
    * The main role also says whether its model reads images where runs use it, so settings
@@ -390,35 +215,10 @@ export function createRouterContext(deps: RouterDeps) {
     actor: Actor,
     role: ModelRole,
     view: ModelRoleView,
-    reads: CatalogReads = new Map(),
   ): Promise<ModelRoleView> => {
     const choice = role === "main" ? (view.primary ?? view.deploymentPrimary) : null;
     if (!choice) return view;
     try {
-      if (choice.creditOfferingId || (!view.primary && modelCreditOfferings())) {
-        const offering = modelCreditOfferings()?.offerings.find(
-          (entry) =>
-            entry.provider === choice.provider &&
-            entry.modelId === choice.modelId &&
-            (!choice.creditOfferingId || entry.id === choice.creditOfferingId),
-        );
-        if (
-          !offering ||
-          !deps.billing?.modelCreditsEnabled ||
-          !(await hasHostedModelCredits(deps.prisma, actor, choice.provider, true))
-        )
-          return { ...view, seesImages: false };
-        return {
-          ...view,
-          seesImages: await approvedModelCreditSeesImages(
-            deps.prisma,
-            deps.secrets,
-            choice.provider,
-            choice.modelId,
-            reads,
-          ),
-        };
-      }
       const [credential, catalog] = await Promise.all([
         // The deployment's model runs on the deployment's key, never a member's connection.
         view.primary
@@ -432,11 +232,11 @@ export function createRouterContext(deps: RouterDeps) {
             )
           : null,
         // Only an account-listed model needs the live catalog; the rest are known offline.
-        canonicalPiProviderId(choice.provider) === CHATGPT_OAUTH_PROVIDER ? chatCatalog(actor) : [],
+        canonicalProviderId(choice.provider) === CHATGPT_OAUTH_PROVIDER ? chatCatalog(actor) : [],
       ]);
       const entry = catalog.find(
         (entry) =>
-          entry.provider === canonicalPiProviderId(choice.provider) && entry.id === choice.modelId,
+          entry.provider === canonicalProviderId(choice.provider) && entry.id === choice.modelId,
       );
       const seesImages = await connectedModelSeesImages(
         { prisma: deps.prisma, secretStore: deps.secrets },
@@ -451,12 +251,8 @@ export function createRouterContext(deps: RouterDeps) {
       return view;
     }
   };
-  const modelRoleCatalog = async (
-    actor: Actor,
-    role: ModelRole,
-    reads?: CatalogReads,
-  ): Promise<ModelCatalogEntry[]> => {
-    const catalog = await chatCatalog(actor, role, reads);
+  const modelRoleCatalog = async (actor: Actor, role: ModelRole): Promise<ModelCatalogEntry[]> => {
+    const catalog = await chatCatalog(actor, role);
     return withServingConnections(
       actor,
       catalog.filter((entry) => modelSupportsRole(entry, role)),
@@ -479,21 +275,14 @@ export function createRouterContext(deps: RouterDeps) {
     const requestServingDeps = { ...servingDeps, reads: new Map() };
     const byProvider = new Map<string, typeof connections>();
     for (const connection of connections) {
-      const provider = canonicalPiProviderId(connection.provider);
+      const provider = canonicalProviderId(connection.provider);
       byProvider.set(provider, [...(byProvider.get(provider) ?? []), connection]);
     }
     return Promise.all(
       catalog.map(async (entry) => {
-        const owners = byProvider.get(canonicalPiProviderId(entry.provider)) ?? [];
-        // Explicit credit routes keep their personal alternatives independently scoped.
-        // Legacy managed models and decision protocols still share provider-level access.
-        if (
-          (owners.length < 2 && !entry.creditOfferingId) ||
-          entry.placeholder ||
-          entry.protocol === "decisions" ||
-          (entry.managed && !entry.creditOfferingId)
-        )
-          return entry;
+        const owners = byProvider.get(canonicalProviderId(entry.provider)) ?? [];
+        // Decision protocols share provider-level access.
+        if (owners.length < 2 || entry.placeholder || entry.protocol === "decisions") return entry;
         const serving: string[] = [];
         for (const owner of owners)
           if (
@@ -510,47 +299,21 @@ export function createRouterContext(deps: RouterDeps) {
       }),
     );
   };
-  const servingDeps = { prisma: deps.prisma, secretStore: deps.secrets, codexCatalog };
-  /** The connection serving each choice (null when deployment-managed), the one runs use. */
+  const servingDeps = { prisma: deps.prisma, secretStore: deps.secrets };
+  /** Each choice must be served by a connection the member holds, the one runs use. */
   const validateRoleChoices = async (
     actor: Actor,
     role: ModelRole,
     choices: ModelRoleChoice[],
-    reads: CatalogReads = new Map(),
   ): Promise<void> => {
     if (choices.length === 0) return;
-    const catalog = await modelRoleCatalog(actor, role, reads);
+    const catalog = await modelRoleCatalog(actor, role);
     for (const choice of choices) {
       assertModelProviderAllowed(choice.provider);
       const entry = catalog.find(
         (entry) =>
-          entry.provider === canonicalPiProviderId(choice.provider) && entry.id === choice.modelId,
+          entry.provider === canonicalProviderId(choice.provider) && entry.id === choice.modelId,
       );
-      if (choice.creditOfferingId) {
-        if (
-          !deps.billing?.modelCreditsEnabled ||
-          !(await validateCreditOfferingChoice(
-            deps.prisma,
-            deps.secrets,
-            actor,
-            choice.provider,
-            choice.modelId,
-            choice.creditOfferingId,
-            reads,
-          )) ||
-          !entry ||
-          entry.creditOfferingId !== choice.creditOfferingId ||
-          (role === "computer" && entry.images === false)
-        )
-          throw new ModelCreditOfferingUnavailableError();
-        if (
-          choice.thinkingLevel &&
-          entry.thinkingLevels &&
-          !entry.thinkingLevels.includes(choice.thinkingLevel)
-        )
-          throw new UnsupportedThinkingLevelError();
-        continue;
-      }
       // A row pinned to a connection runs only there, never on the deployment's.
       const resolution = { credentialId: choice.credentialId };
       const credential = await findConnectedModelCredential(
@@ -561,13 +324,8 @@ export function createRouterContext(deps: RouterDeps) {
         choice.modelId,
         resolution,
       );
-      // Computer mode runs only on the member's own connections.
-      if (
-        !credential &&
-        (role === "computer" ||
-          choice.credentialId ||
-          !(entry && "managed" in entry && entry.managed))
-      )
+      // Every choice runs on one of the member's own connections.
+      if (!credential)
         throw new ORPCError("BAD_REQUEST", { message: "Connect that model provider first" });
       // Another account of the provider listing the model does not make it run on this one;
       // the catalog names the connections that can, as the picker shows.
@@ -684,10 +442,8 @@ export function createRouterContext(deps: RouterDeps) {
     insertMcpServer,
     announceMcpServer,
     announceRoutine,
-    codexCatalog,
     connectModelCredential,
     favicons,
-    refreshExpiredCredential,
     botModelValidation,
     removeBot,
     agentImportServices,

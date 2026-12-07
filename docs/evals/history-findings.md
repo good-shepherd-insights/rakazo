@@ -75,25 +75,25 @@ score differences do not establish a cache-policy benefit.
 Every original report stays unchanged in the local archive. Important subsequent
 runs are summarized here; they use distinct sources and cannot be silently pooled.
 
-| Local archive report                                 | Result                   | Charge                             | Evidence                                                                                           |
-| ---------------------------------------------------- | ------------------------ | ---------------------------------- | -------------------------------------------------------------------------------------------------- |
-| history-current-baseline.json                        | 4/6                      | USD 0.004304100                    | Current omitted rare distant facts; includes paid short-chat compaction.                           |
-| history-current-snapshots-qualification-partial.json | 76 attempted, 32 not run | USD 0.228789600 conservative guard | Rich-loop failure and a current timeout/cleanup failure; unknown cost retained conservatively.     |
-| history-snapshots-qualification.json                 | 50/54                    | USD 0.097921115                    | Strict absent-fact and balanced-v2 failures retained.                                              |
-| history-snapshots-final-qualification.json           | 52/54                    | USD 0.097118530                    | Two paraphrased recalls abandoned available history pages.                                         |
-| history-adaptive-full-qualification.json             | 53/54                    | USD 0.076252385                    | Third repeated answer lost a previously verified fact.                                             |
-| history-followup-qualification.json                  | 54/54                    | USD 0.076096435                    | Snapshots comparison source qualified after follow-up guidance.                                    |
-| history-retrieval-full-qualification.json            | 54/54                    | USD 0.068219460                    | Retrieval qualified at the same comparison source.                                                 |
-| history-default-final-qualification.json             | 54/54                    | USD 0.065191950                    | Selected default source qualified before later upstream integration.                               |
-| history-pr-final-qualification.json                  | 53/54                    | USD 0.091159270                    | Newer base/Pi 0.87.1: paraphrased recall at 1,000 messages abandoned a non-null older-page cursor. |
-| history-pr-pagination-qualification.json             | 11 passed, 43 not run    | USD 0.013316460                    | Safe source-audit stop: stable-prefix memory ordering was missing.                                 |
-| history-pr-restored-prefix-qualification.json        | 53/54                    | USD 0.093003835                    | Model guessed continuation tokens, skipped segment 7 and requested an invalid cursor.              |
-| history-pr-opaque-cursor-qualification.json          | 53/54                    | USD 0.091085410                    | Model stopped after segment 5 and claimed the next cursor was unavailable.                         |
+| Local archive report                                 | Result                   | Charge                             | Evidence                                                                                             |
+| ---------------------------------------------------- | ------------------------ | ---------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| history-current-baseline.json                        | 4/6                      | USD 0.004304100                    | Current omitted rare distant facts; includes paid short-chat compaction.                             |
+| history-current-snapshots-qualification-partial.json | 76 attempted, 32 not run | USD 0.228789600 conservative guard | Rich-loop failure and a current timeout/cleanup failure; unknown cost retained conservatively.       |
+| history-snapshots-qualification.json                 | 50/54                    | USD 0.097921115                    | Strict absent-fact and balanced-v2 failures retained.                                                |
+| history-snapshots-final-qualification.json           | 52/54                    | USD 0.097118530                    | Two paraphrased recalls abandoned available history pages.                                           |
+| history-adaptive-full-qualification.json             | 53/54                    | USD 0.076252385                    | Third repeated answer lost a previously verified fact.                                               |
+| history-followup-qualification.json                  | 54/54                    | USD 0.076096435                    | Snapshots comparison source qualified after follow-up guidance.                                      |
+| history-retrieval-full-qualification.json            | 54/54                    | USD 0.068219460                    | Retrieval qualified at the same comparison source.                                                   |
+| history-default-final-qualification.json             | 54/54                    | USD 0.065191950                    | Selected default source qualified before later upstream integration.                                 |
+| history-pr-final-qualification.json                  | 53/54                    | USD 0.091159270                    | Newer base and runtime: paraphrased recall at 1,000 messages abandoned a non-null older-page cursor. |
+| history-pr-pagination-qualification.json             | 11 passed, 43 not run    | USD 0.013316460                    | Safe source-audit stop: stable-prefix memory ordering was missing.                                   |
+| history-pr-restored-prefix-qualification.json        | 53/54                    | USD 0.093003835                    | Model guessed continuation tokens, skipped segment 7 and requested an invalid cursor.                |
+| history-pr-opaque-cursor-qualification.json          | 53/54                    | USD 0.091085410                    | Model stopped after segment 5 and claimed the next cursor was unavailable.                           |
 
 The latest paid run loaded clean committed
 `3dd01cea8924ce22816a9b93539672431986d6d7`. All 12 distant samples and all 27
 repeated answers passed; one strict long-loop completion/component/approval test
-failed. Its pre-Pi observer recorded a valid raw response with `nextCursor`.
+failed. Its earlier observer recorded a valid raw response with `nextCursor`.
 Exact outgoing bodies were not retained, so neither raw presence nor the model's
 claim proves serialization loss. Deterministic wire tests preserve the controls;
 the live failure's cause remains unproven. New opt-in eval wire diagnostics retain

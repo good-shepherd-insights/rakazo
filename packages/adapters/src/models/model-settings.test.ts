@@ -1,12 +1,8 @@
 import { credentialModelSettings, modelSettingsFields, modelSettingsRequest } from "@rakazo/core";
 import { describe, expect, it, vi } from "vitest";
-import { liveCatalogEntry } from "../runtime/pi/models/pi-live-catalog.js";
-import { resolveRuntimeModel } from "../runtime/pi/pi-runtime-models.js";
+import { liveCatalogEntry } from "./catalog/live-catalog.js";
 import { buildModelConnectPlaintext, modelCredentialDto } from "./model-connect.js";
-import {
-  persistRefreshedModelCredential,
-  retireToReconnectMarker,
-} from "./model-credential-refresh.js";
+import { modelEndpoint } from "./model-resolver.js";
 import { keptModelSettings, parseModelSecret, serializeModelSecret } from "./model-secret.js";
 import { withLiveModelSettings } from "./model-selection.js";
 import { connectionModelSettings, withModelSettings } from "./model-settings.js";
@@ -127,7 +123,7 @@ describe("stored model settings", () => {
       withModelSettings(parseModelSecret(KEY), LISTED_ONLY, { images: true }),
     );
     const replaced = buildModelConnectPlaintext(
-      { provider: "zai", apiKey: "sk-another-key" },
+      { provider: "zai-coding-plan", apiKey: "sk-another-key" },
       keyed,
     );
     expect(parseModelSecret(replaced).models).toEqual({ [LISTED_ONLY]: { images: true } });
@@ -157,113 +153,6 @@ describe("stored model settings", () => {
       ),
     );
     expect(saved).toMatchObject({ reasoning: true, models: { served: { images: true } } });
-  });
-});
-
-describe("a token a run refreshed", () => {
-  function store(plaintext: string) {
-    let current = plaintext;
-    const tx = {
-      $executeRaw: vi.fn(async () => 0),
-      secret: {
-        findFirst: vi.fn(async () => ({ ciphertext: "sealed" })),
-        update: vi.fn(async () => ({})),
-      },
-    };
-    const prisma = {
-      $transaction: vi.fn(async (fn: (client: typeof tx) => unknown) => fn(tx)),
-      secret: tx.secret,
-    };
-    const secrets = {
-      load: vi.fn(async () => current),
-      put: vi.fn(async (next: string) => {
-        current = next;
-        return { id: "secret-1", ciphertext: "sealed-again" };
-      }),
-    };
-    const persist = persistRefreshedModelCredential(
-      prisma as never,
-      secrets as never,
-      { userId: "user-1", spaceId: "space-1" },
-      "secret-1",
-    );
-    return { persist, tx, stored: () => parseModelSecret(current) };
-  }
-
-  it("is saved under the settings lock onto the stored copy, keeping its model settings", async () => {
-    const { persist, tx, stored } = store(
-      serializeModelSecret(
-        withModelSettings(parseModelSecret(JSON.stringify(oauth)), LISTED_ONLY, { images: true }),
-      ),
-    );
-    await persist({ type: "oauth", access: "rotated", refresh: "refresh-2", expires: 2 });
-    expect(tx.$executeRaw).toHaveBeenCalled();
-    expect(stored()).toMatchObject({
-      kind: "oauth",
-      credential: { access: "rotated", expires: 2 },
-      models: { [LISTED_ONLY]: { images: true } },
-    });
-  });
-
-  it("leaves a newer stored token alone", async () => {
-    const { persist, tx } = store(JSON.stringify({ ...oauth, expires: 10 }));
-    await persist({ type: "oauth", access: "older", refresh: "refresh", expires: 5 });
-    expect(tx.secret.update).not.toHaveBeenCalled();
-  });
-});
-
-describe("retiring a rejected sign-in", () => {
-  it("keeps settings saved while it was retiring", async () => {
-    const plaintexts = new Map<string, string>();
-    const signedIn = (settings: object) =>
-      serializeModelSecret(
-        withModelSettings(parseModelSecret(JSON.stringify(oauth)), LISTED_ONLY, settings),
-      );
-    plaintexts.set("first", signedIn({ images: true }));
-    const row = { id: "secret-1", ciphertext: "first" };
-    let puts = 0;
-    const secretStore = {
-      load: vi.fn(async (ciphertext: string) => plaintexts.get(ciphertext)!),
-      put: vi.fn(async (plaintext: string) => {
-        puts += 1;
-        // A settings save lands after the first attempt read the stored copy.
-        if (puts === 1) {
-          plaintexts.set("saved", signedIn({ images: true, reasoning: true }));
-          row.ciphertext = "saved";
-        }
-        const ciphertext = `marker-${puts}`;
-        plaintexts.set(ciphertext, plaintext);
-        return { id: "secret-1", ciphertext };
-      }),
-      delete: vi.fn(async () => undefined),
-    };
-    const client = {
-      userModelCredential: {
-        findFirst: vi.fn(async () => ({ id: "credential-1", secretId: "secret-1" })),
-      },
-      secret: {
-        findFirst: vi.fn(async () => ({ ...row })),
-        update: vi.fn(async ({ data }: { data: { ciphertext: string } }) => {
-          row.ciphertext = data.ciphertext;
-        }),
-      },
-    };
-    const prisma = {
-      ...client,
-      $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(client)),
-    };
-    const retire = retireToReconnectMarker(
-      prisma as never,
-      secretStore as never,
-      { userId: "user-1", spaceId: "space-1" },
-      { id: "credential-1", secretId: "secret-1" },
-    );
-    expect(await retire("refresh_rejected" as never, undefined)).toBe(true);
-    expect(parseModelSecret(plaintexts.get(row.ciphertext)!)).toMatchObject({
-      kind: "oauth",
-      reconnectRequired: true,
-      models: { [LISTED_ONLY]: { images: true, reasoning: true } },
-    });
   });
 });
 
@@ -313,8 +202,10 @@ describe("connectionModelSettings", () => {
       "glm-5.3",
       {},
     );
-    expect(connectionModelSettings(cleared, "zai", "glm-5.3")).toEqual({});
-    expect(connectionModelSettings(cleared, "zai", "glm-5.3-flash")).toEqual({ maxTokens: 2_048 });
+    expect(connectionModelSettings(cleared, "zai-coding-plan", "glm-5.3")).toEqual({});
+    expect(connectionModelSettings(cleared, "zai-coding-plan", "glm-5.3-flash")).toEqual({
+      maxTokens: 2_048,
+    });
     expect(parseModelSecret(serializeModelSecret(cleared)).models).toEqual({ "glm-5.3": {} });
   });
 
@@ -324,8 +215,12 @@ describe("connectionModelSettings", () => {
       LISTED_ONLY,
       { images: true },
     );
-    expect(connectionModelSettings(secret, "zai", LISTED_ONLY)).toEqual({ images: true });
-    expect(connectionModelSettings(secret, "zai", "glm-5.3")).toEqual({ maxTokens: 2_048 });
+    expect(connectionModelSettings(secret, "zai-coding-plan", LISTED_ONLY)).toEqual({
+      images: true,
+    });
+    expect(connectionModelSettings(secret, "zai-coding-plan", "glm-5.3")).toEqual({
+      maxTokens: 2_048,
+    });
   });
 
   it("keeps the catalog's image and thinking answer for models it knows", () => {
@@ -335,14 +230,16 @@ describe("connectionModelSettings", () => {
       thinkingLevel: "max",
       maxTokens: 4_000,
     });
-    expect(connectionModelSettings(secret, "zai", "glm-5.3")).toEqual({ maxTokens: 4_000 });
+    expect(connectionModelSettings(secret, "zai-coding-plan", "glm-5.3")).toEqual({
+      maxTokens: 4_000,
+    });
     expect(
       connectionModelSettings(
         withModelSettings(parseModelSecret(KEY), LISTED_ONLY, {
           reasoning: true,
           thinkingLevel: "max",
         }),
-        "zai",
+        "zai-coding-plan",
         LISTED_ONLY,
       ),
     ).toEqual({ reasoning: true, thinkingLevel: "max" });
@@ -398,30 +295,22 @@ describe("compatible model defaults", () => {
       JSON.stringify({
         kind: "openai_compatible",
         baseUrl,
-        enabledModelIds: ["plain", "text-only", "own"],
-        listedModels: { "text-only": { images: false, contextWindow: 64_000 } },
+        enabledModelIds: ["plain", "own"],
         models: { own: { images: false, reasoning: false } },
       }),
     );
   const row = { id: "c", provider: "openai-compatible", label: "Server", defaultModel: "plain" };
 
-  it("read images and think unless the server's list or the model's own settings say not", () => {
+  it("read images and think unless the model's own settings say not", () => {
     const hosted = secret("https://models.example.test/v1");
     const settings = (id: string) => connectionModelSettings(hosted, row.provider, id);
     expect(settings("plain")).toEqual({ images: true, reasoning: true });
-    expect(settings("text-only")).toEqual({
-      images: false,
-      reasoning: true,
-      contextWindow: 64_000,
-    });
     expect(settings("own")).toEqual({ images: false, reasoning: false });
     const dto = modelCredentialDto(row, serializeModelSecret(hosted));
-    for (const id of ["plain", "text-only", "own"]) {
+    for (const id of ["plain", "own"]) {
       const { images, reasoning } = settings(id);
       expect(credentialModelSettings(dto, id)).toMatchObject({ images, reasoning });
     }
-    // A listed limit is shown, not filled in, so saving the form keeps it the server's.
-    expect(credentialModelSettings(dto, "text-only").contextWindow).toBeUndefined();
   });
 
   it("keep thinking off where the whole connection turned it off", () => {
@@ -437,27 +326,6 @@ describe("compatible model defaults", () => {
     expect(credentialModelSettings(dto, "plain").reasoning).toBe(false);
   });
 
-  it("ask for the usual share of a listed output ceiling", () => {
-    const hosted = parseModelSecret(
-      JSON.stringify({
-        kind: "openai_compatible",
-        baseUrl: "https://models.example.test/v1",
-        listedModels: { big: { maxTokens: 128_000 }, small: { maxTokens: 16_000 } },
-      }),
-    );
-    expect(connectionModelSettings(hosted, row.provider, "big").maxTokens).toBe(32_768);
-    expect(connectionModelSettings(hosted, row.provider, "small").maxTokens).toBe(16_000);
-    const listedText = parseModelSecret(
-      JSON.stringify({
-        kind: "openai_compatible",
-        baseUrl: "https://models.example.test/v1",
-        listedModels: { big: { maxTokens: 128_000, reasoning: false } },
-        models: { big: { reasoning: true } },
-      }),
-    );
-    expect(connectionModelSettings(listedText, row.provider, "big").maxTokens).toBe(32_768);
-  });
-
   it("assume neither on a local server", () => {
     const local = secret("http://127.0.0.1:8000/v1");
     expect(connectionModelSettings(local, row.provider, "plain")).toEqual({});
@@ -465,31 +333,36 @@ describe("compatible model defaults", () => {
 });
 
 describe("listed-only models", () => {
-  it("read images and think as their settings say, at runtime and in the catalog", () => {
-    const unset = resolveRuntimeModel({ provider: "zai", id: LISTED_ONLY }).model;
+  it("read images and think as their settings say, at runtime and in the catalog", async () => {
+    const unset = (await modelEndpoint({ provider: "zai-coding-plan", id: LISTED_ONLY })).model;
     expect(unset?.input).toEqual(["text"]);
-    const set = resolveRuntimeModel({
-      provider: "zai",
-      id: LISTED_ONLY,
-      acceptsImages: true,
-      reasoning: true,
-    }).model;
+    const set = (
+      await modelEndpoint({
+        provider: "zai-coding-plan",
+        id: LISTED_ONLY,
+        acceptsImages: true,
+        reasoning: true,
+      })
+    ).model;
     expect(set).toMatchObject({ input: ["text", "image"], reasoning: true });
 
-    expect(liveCatalogEntry("zai", LISTED_ONLY)).toMatchObject({
+    expect(liveCatalogEntry("zai-coding-plan", LISTED_ONLY)).toMatchObject({
       images: false,
       thinkingLevels: ["off"],
     });
-    const entry = liveCatalogEntry("zai", LISTED_ONLY, { images: true, reasoning: true });
+    const entry = liveCatalogEntry("zai-coding-plan", LISTED_ONLY, {
+      images: true,
+      reasoning: true,
+    });
     expect(entry).toMatchObject({ images: true, reasoning: true });
     expect(entry?.thinkingLevels?.length).toBeGreaterThan(1);
   });
 
   it("show the serving connection's settings in the catalog, but never over an account's answer", () => {
-    const listed = liveCatalogEntry("zai", LISTED_ONLY)!;
+    const listed = liveCatalogEntry("zai-coding-plan", LISTED_ONLY)!;
     const account = { ...listed, provider: "openai-codex", images: false };
     const auth = {
-      secretIdByProvider: { zai: "secret-zai", "openai-codex": "secret-codex" },
+      secretIdByProvider: { "zai-coding-plan": "secret-zai", "openai-codex": "secret-codex" },
       secretIdByModel: {},
       modelSettingsBySecretId: {
         "secret-zai": { [LISTED_ONLY]: { images: true } },
@@ -507,10 +380,10 @@ describe("listed-only models", () => {
   });
 
   it("follow their setting for image input while known models follow the catalog", () => {
-    expect(modelAcceptsImageInput("zai", LISTED_ONLY)).toBe(false);
-    expect(modelAcceptsImageInput("zai", LISTED_ONLY, true)).toBe(true);
-    expect(modelAcceptsImageInput("zai", "glm-5.3", true)).toBe(false);
-    expect(modelAcceptsImageInput("zai", "glm-5.3-flash", false)).toBe(true);
+    expect(modelAcceptsImageInput("zai-coding-plan", LISTED_ONLY)).toBe(false);
+    expect(modelAcceptsImageInput("zai-coding-plan", LISTED_ONLY, true)).toBe(true);
+    expect(modelAcceptsImageInput("zai-coding-plan", "glm-5.3", true)).toBe(false);
+    expect(modelAcceptsImageInput("zai-coding-plan", "glm-5.3-flash", false)).toBe(true);
   });
 });
 

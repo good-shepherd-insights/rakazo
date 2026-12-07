@@ -15,7 +15,7 @@ import {
 import type { Run } from "@rakazo/db";
 import { storedMessageBlocks } from "@rakazo/db";
 import { USER_COMPUTER_SCREEN_TOOLS } from "../../computers/host/user-computer-tools.js";
-import { IMAGE_RETURNING_COMPUTER_TOOLS } from "../../models/model-vision.js";
+import { IMAGE_RETURNING_COMPUTER_TOOLS } from "../../runtime/tools/computer-mode.js";
 import type { ReplyState, RunContext } from "../assembly/run-context.js";
 import { publishMessage } from "../assembly/run-messages.js";
 import {

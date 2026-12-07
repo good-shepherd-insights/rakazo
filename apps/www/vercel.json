@@ -4,13 +4,27 @@
   "redirects": [
     {
       "source": "/",
-      "has": [{ "type": "host", "value": { "eq": "www.rakazo.com" } }],
+      "has": [
+        {
+          "type": "host",
+          "value": {
+            "eq": "www.rakazo.com"
+          }
+        }
+      ],
       "destination": "https://rakazo.com/",
       "statusCode": 301
     },
     {
       "source": "/:path*",
-      "has": [{ "type": "host", "value": { "eq": "www.rakazo.com" } }],
+      "has": [
+        {
+          "type": "host",
+          "value": {
+            "eq": "www.rakazo.com"
+          }
+        }
+      ],
       "destination": "https://rakazo.com/:path*",
       "statusCode": 301
     },
@@ -27,26 +41,6 @@
     {
       "source": "/github",
       "destination": "https://github.com/elie222/rakazo",
-      "permanent": false
-    },
-    {
-      "source": "/affiliates",
-      "destination": "https://partners.dub.co/inboxzero/rakazo",
-      "permanent": false
-    },
-    {
-      "source": "/supporter",
-      "destination": "https://buy.stripe.com/aFa8wQ4ACaY40Qr8rfcAo01",
-      "permanent": false
-    },
-    {
-      "source": "/priority-support",
-      "destination": "https://buy.stripe.com/4gM00kaZ08PW1Uv5f3cAo00",
-      "permanent": false
-    },
-    {
-      "source": "/managed-hosting",
-      "destination": "https://buy.stripe.com/dRm3cw6IK1nufLlbDrcAo02",
       "permanent": false
     },
     {

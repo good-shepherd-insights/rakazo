@@ -1,6 +1,5 @@
-import type { Route } from "@playwright/test";
 import { expect, test } from "@playwright/test";
-import type { BillingStatus, PlanLimits, UsageBreakdownInput } from "@rakazo/contracts";
+import type { PlanLimits, UsageBreakdownInput } from "@rakazo/contracts";
 import {
   captureScreenshot,
   chooseOption,
@@ -40,7 +39,6 @@ const summary = {
   inputTokens: 910_000,
   outputTokens: 86_000,
   totalTokens: 996_000,
-  costUsd: 4.2,
   modelCalls: 180,
   models: [
     {
@@ -49,7 +47,6 @@ const summary = {
       inputTokens: 910_000,
       outputTokens: 86_000,
       totalTokens: 996_000,
-      costUsd: 4.2,
       modelCalls: 180,
     },
   ],
@@ -66,7 +63,6 @@ const breakdown = {
       inputTokens: 910_000,
       outputTokens: 86_000,
       totalTokens: 996_000,
-      costUsd: 4.2,
       modelCalls: 180,
     },
   ],
@@ -80,7 +76,6 @@ const breakdown = {
     inputTokens: 910_000,
     outputTokens: 86_000,
     totalTokens: 996_000,
-    costUsd: 4.44,
     modelCalls: 186,
   },
   models: [
@@ -89,7 +84,6 @@ const breakdown = {
       inputTokens: model.inputTokens - 10,
       outputTokens: model.outputTokens - 2,
       totalTokens: model.totalTokens - 12,
-      costUsd: model.costUsd - 0.001,
       modelCalls: model.modelCalls - 1,
       cachedTokens: 0,
     })),
@@ -100,7 +94,6 @@ const breakdown = {
       inputTokens: null,
       outputTokens: null,
       totalTokens: null,
-      costUsd: 0.24,
       modelCalls: 6,
       cachedTokens: null,
     },
@@ -110,7 +103,6 @@ const breakdown = {
       inputTokens: 10,
       outputTokens: 2,
       totalTokens: 12,
-      costUsd: 0.001,
       modelCalls: 1,
       cachedTokens: 0,
     },
@@ -124,7 +116,6 @@ const breakdown = {
       inputTokens: 700_000,
       outputTokens: 60_000,
       totalTokens: 760_000,
-      costUsd: 3.2,
       modelCalls: 140,
     },
     {
@@ -135,7 +126,6 @@ const breakdown = {
       inputTokens: 210_000,
       outputTokens: 26_000,
       totalTokens: 236_000,
-      costUsd: 1.24,
       modelCalls: 46,
     },
   ],
@@ -146,7 +136,6 @@ const breakdown = {
       inputTokens: 310_000,
       outputTokens: 26_000,
       totalTokens: 336_000,
-      costUsd: 1.4,
       modelCalls: 60,
     },
     {
@@ -154,7 +143,6 @@ const breakdown = {
       inputTokens: 300_000,
       outputTokens: 30_000,
       totalTokens: 330_000,
-      costUsd: 1.4,
       modelCalls: 60,
     },
     {
@@ -162,7 +150,6 @@ const breakdown = {
       inputTokens: 300_000,
       outputTokens: 30_000,
       totalTokens: 330_000,
-      costUsd: 1.4,
       modelCalls: 60,
     },
   ],
@@ -176,38 +163,11 @@ const monthlyUsage = Array.from({ length: 30 }, (_, index) => {
     inputTokens: totalTokens * 0.9,
     outputTokens: totalTokens * 0.1,
     totalTokens,
-    costUsd: totalTokens / 237_000,
     modelCalls: 6,
   };
 });
 
-async function enableBilling(route: Route, path: "me" | "bootstrap") {
-  const response = await route.fetch();
-  const body = (await response.json()) as { json?: Record<string, unknown> };
-  const me = path === "me" ? body.json : (body.json?.me as Record<string, unknown> | undefined);
-  if (me) me.billingEnabled = true;
-  await route.fulfill({ response, json: body });
-}
-
-const creditStatus: BillingStatus = {
-  access: true,
-  canManage: true,
-  trialAvailable: false,
-  trialDays: 7,
-  state: "active",
-  price: null,
-  seats: 1,
-  trialEndsAt: null,
-  currentPeriodEndsAt: null,
-  cancelAtPeriodEnd: false,
-  hasCustomer: true,
-  funding: "credits",
-  balanceUsd: 12.5,
-};
-
-test("account menu shows the usage hint and Usage shows allowances and credits only when present", async ({
-  page,
-}, testInfo) => {
+test("account menu shows the usage hint and Usage shows allowances", async ({ page }, testInfo) => {
   await page.route("**/rpc/models/list", async (route) => {
     const response = await route.fetch();
     const body = (await response.json()) as { json: unknown[] };
@@ -221,7 +181,6 @@ test("account menu shows the usage hint and Usage shows allowances and credits o
             providerName: "Anthropic",
             id: "claude-sonnet-4-5",
             label: "Claude Sonnet 4.5",
-            billing: "subscription",
           },
         ],
       },
@@ -296,7 +255,6 @@ test("account menu shows the usage hint and Usage shows allowances and credits o
     "64",
   );
   await expect(cards.nth(1)).toContainText("work@example.com");
-  await expect(settings.getByTestId("credit-balance")).toHaveCount(0);
   await expect(settings.getByRole("cell", { name: /Claude Sonnet 4.5/ })).toBeVisible();
   await expect(settings.getByRole("cell", { name: /Claude Sonnet 4.5/ })).toContainText(
     "Anthropic",
@@ -304,7 +262,7 @@ test("account menu shows the usage hint and Usage shows allowances and credits o
   const unlisted = settings.getByRole("cell", { name: "Unlisted model", exact: true });
   await expect(unlisted).toBeVisible();
   await expect(settings.getByRole("row").filter({ hasText: "Gemini 2.5 Flash Image" })).toHaveText(
-    /Google: Gemini 2\.5 Flash ImageOpenRouter6—{3}\$0\.24/,
+    /Google: Gemini 2\.5 Flash ImageOpenRouter6—{3}$/,
   );
   await expect(settings).not.toContainText("opaque-legacy-id");
   await unlisted.scrollIntoViewIfNeeded();
@@ -312,7 +270,7 @@ test("account menu shows the usage hint and Usage shows allowances and credits o
   const routineUsage = settings.getByRole("table").filter({
     has: page.getByRole("columnheader", { name: "Routine" }),
   });
-  await expect(routineUsage.getByRole("row", { name: /Morning brief/ })).toContainText("$3.20");
+  await expect(routineUsage.getByRole("row", { name: /Morning brief/ })).toBeVisible();
   await expect(routineUsage.getByRole("row", { name: /Chats and other work/ })).toBeVisible();
   await routineUsage.scrollIntoViewIfNeeded();
   await captureScreenshot(page, testInfo, "usage-by-routine");
@@ -351,50 +309,22 @@ test("account menu shows the usage hint and Usage shows allowances and credits o
   // One call in this range reported no token count, so the total is marked as a lower bound.
   await expect(totals).toContainText("330,000+");
   await captureScreenshot(page, testInfo, "usage-tokens-partial");
-  await expect(totals).toContainText("$1.40");
   await expect(settings.getByRole("row").filter({ hasText: "Claude Sonnet 4.5" })).toContainText(
     "300,000",
   );
-  await expect(settings.getByRole("button", { name: "Nov 12: 330,000 tokens, $1.40" })).toHaveCount(
-    1,
-  );
+  await expect(settings.getByRole("button", { name: "Nov 12: 330,000 tokens" })).toHaveCount(1);
   await captureScreenshot(page, testInfo, "usage-limits-settings-filtered");
   await settings.getByRole("cell", { name: /Claude Sonnet 4.5/ }).scrollIntoViewIfNeeded();
-  const bar = settings.getByRole("button", { name: "Nov 12: 330,000 tokens, $1.40" });
+  const bar = settings.getByRole("button", { name: "Nov 12: 330,000 tokens" });
   await bar.focus();
   await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("Tab");
   await expect(bar).toBeFocused();
   const tooltip = page.locator('[data-slot="tooltip-content"]');
   await expect(tooltip).toBeVisible();
-  await expect(tooltip).toContainText("Nov 12: 330,000 tokens, $1.40");
+  await expect(tooltip).toContainText("Nov 12: 330,000 tokens");
   await page.keyboard.press("Escape");
   await captureScreenshot(page, testInfo, "usage-limits-chart");
-
-  await page.route("**/api/auth/capabilities", async (route) => {
-    const response = await route.fetch();
-    await route.fulfill({ response, json: { ...(await response.json()), billing: true } });
-  });
-  await page.route("**/rpc/me", (route) => enableBilling(route, "me"));
-  await page.route("**/rpc/bootstrap", (route) => enableBilling(route, "bootstrap"));
-  await page.route("**/rpc/billing/status", (route) =>
-    route.fulfill({ json: { json: creditStatus } }),
-  );
-  await page.reload();
-  await openUserSettings(page, "usage");
-  await expect(page.getByTestId("credit-balance")).toContainText("$12.50 left");
-  await captureScreenshot(page, testInfo, "usage-limits-settings-credits");
-
-  // A paid plan's media balance sits beside credits, apart from computer hours.
-  await page.route("**/rpc/billing/status", (route) =>
-    route.fulfill({
-      json: { json: { ...creditStatus, media: { leftCents: 62, limitCents: 100 } } },
-    }),
-  );
-  await page.reload();
-  await openUserSettings(page, "usage");
-  await expect(page.getByTestId("media-balance")).toContainText("$0.62 of $1.00 left");
-  await captureScreenshot(page, testInfo, "usage-media-balance");
 });
 
 test("Usage adds up every Space, and breaks it down by Space once there are two", async ({

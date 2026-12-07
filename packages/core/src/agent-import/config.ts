@@ -60,7 +60,7 @@ export const AGENT_IMPORT_PROVIDER_KEYS: Readonly<Record<string, string>> = {
   DEEPSEEK_API_KEY: "deepseek",
   XAI_API_KEY: "xai",
   MINIMAX_API_KEY: "minimax",
-  KIMI_API_KEY: "kimi-coding",
+  KIMI_API_KEY: "kimi-code-plan-cn",
   MOONSHOT_API_KEY: "moonshotai",
   MISTRAL_API_KEY: "mistral",
   GROQ_API_KEY: "groq",
@@ -86,10 +86,10 @@ const PROVIDER_ALIASES: Readonly<Record<string, string>> = {
   claude: "anthropic",
   "x-ai": "xai",
   grok: "xai",
-  kimi: "kimi-coding",
+  kimi: "kimi-code-plan-cn",
   moonshot: "moonshotai",
-  "z-ai": "zai",
-  zhipu: "zai",
+  "z-ai": "zai-coding-plan",
+  zhipu: "zai-coding-plan",
 };
 
 export function normalizeImportProvider(provider: string): string {

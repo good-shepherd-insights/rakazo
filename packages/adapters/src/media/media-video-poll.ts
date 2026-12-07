@@ -1,18 +1,14 @@
 import type { AdapterContext, ArtifactStore, JobPublisher } from "@rakazo/adapter-kit";
 import { mediaPollJob } from "@rakazo/adapter-kit";
 import type { Prisma, PrismaClient, ThreadEvents } from "@rakazo/db";
-import { chargeMedia } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
 import { persistMessageInTransaction } from "../runs/assembly/run-messages.js";
 import { wakeRun } from "../runs/wakeups/wake-run.js";
 import { mediaVideoWakePrompt } from "../runs/wakeups/wakes.prompt.js";
 import { attachWorkspaceFileToThread } from "../storage/thread-artifacts.js";
-import type { StoredMediaCharge } from "./media-generation-tools.js";
 import { generateMediaFromTool, MEDIA_JOB_KIND } from "./media-generation-tools.js";
 import type { MediaSourceDeps } from "./media-sources.js";
 import { mediaVideoProviderForSource, readMediaJobSource } from "./media-sources.js";
-import type { OwnKeyMediaSpend } from "./media-spend.js";
-import { recordOwnKeyMediaSpend } from "./media-spend.js";
 
 /** A short video takes minutes; one still unfinished after this is reported as failed. */
 export const MEDIA_POLL_DEADLINE_MS = 60 * 60_000;
@@ -75,12 +71,7 @@ export function mediaDelivery(
     attach: (
       output: { bytes: Uint8Array },
       fileName: string,
-      job: {
-        id: string;
-        result: { provider: string; jobId?: string };
-        charge?: StoredMediaCharge;
-        spend?: OwnKeyMediaSpend;
-      },
+      job: { id: string; result: { provider: string; jobId?: string } },
     ) =>
       attachWorkspaceFileToThread(
         {
@@ -111,8 +102,6 @@ export function mediaDelivery(
               },
             });
             if (!checkpointed.count) throw new Error("Media attachment was already checkpointed");
-            if (job.charge) await chargeMedia(tx, { ...job.charge, source: `media:${job.id}` });
-            if (job.spend) await recordOwnKeyMediaSpend(tx, run, job.id, job.spend);
           },
         },
       ),

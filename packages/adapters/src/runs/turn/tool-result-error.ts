@@ -5,7 +5,7 @@ export function isFailedToolResult(value: unknown): value is { error: unknown } 
 }
 
 /**
- * Tools can return an `error` or MCP `isError: true` instead of throwing. Pi keeps that
+ * Tools can return an `error` or MCP `isError: true` instead of throwing. The runtime keeps that
  * result in `details` without populating `completion.error`. Read the failure for auditing
  * without changing the result that reaches the model and lets it react to the failure.
  */

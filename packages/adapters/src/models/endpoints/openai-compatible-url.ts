@@ -1,4 +1,3 @@
-import type { CompatibleEndpointPreset } from "@rakazo/contracts";
 import {
   ConnectionSetupError,
   ipVersion,
@@ -6,62 +5,12 @@ import {
   isLinkLocalAddress,
   isLoopbackHost,
   isNonPublicAddress,
-  matchCompatibleEndpointPreset,
   normalizeHost,
   normalizeOpenAiCompatibleBaseUrl,
-  OPENAI_COMPATIBLE_PROVIDER_ID,
 } from "@rakazo/contracts";
 import { parseEnvFlag } from "@rakazo/core";
-import { modelProviderAllowlist } from "../model-provider-allowlist.js";
 
-export { normalizeOpenAiCompatibleBaseUrl, OPENAI_COMPATIBLE_PROVIDER_ID };
-
-/** Hosted compatible services the catalog offers by name. Each one needs a key. */
-export const COMPATIBLE_ENDPOINT_PRESETS: CompatibleEndpointPreset[] = [
-  { id: "ollama-cloud", name: "Ollama Cloud", baseUrl: "https://ollama.com/v1" },
-  {
-    id: "concentrate",
-    name: "Concentrate AI",
-    baseUrl: "https://api.concentrate.ai/v1",
-    publicModels: true,
-    apiProtocol: "responses",
-  },
-  { id: "deepinfra", name: "DeepInfra", baseUrl: "https://api.deepinfra.com/v1/openai" },
-];
-
-const BUILT_IN_PUBLIC_MODEL_HOSTS = presetHosts(COMPATIBLE_ENDPOINT_PRESETS);
-
-function presetHosts(presets: CompatibleEndpointPreset[]): ReadonlySet<string> {
-  return new Set(presets.map((preset) => normalizeHost(new URL(preset.baseUrl).hostname)));
-}
-
-/**
- * Public hosts still exempt from RAKAZO_OPENAI_COMPAT_ALLOW_PUBLIC=0: unset keeps the
- * built-in set; set keeps only the hosts of presets the allowlist still offers.
- */
-function builtInPublicModelHosts(): ReadonlySet<string> {
-  const allowlist = modelProviderAllowlist();
-  if (allowlist === null) return BUILT_IN_PUBLIC_MODEL_HOSTS;
-  return presetHosts(compatibleEndpointPresetsFor(allowlist));
-}
-
-/**
- * The presets a deployment allowlist still offers. A preset needs the id the list names to
- * stay; one the list leaves out also loses its host exemption below.
- */
-export function compatibleEndpointPresetsFor(
-  allowlist: ReadonlySet<string> | null,
-): CompatibleEndpointPreset[] {
-  if (allowlist === null) return COMPATIBLE_ENDPOINT_PRESETS;
-  return COMPATIBLE_ENDPOINT_PRESETS.filter(
-    (preset) => preset.id !== undefined && allowlist.has(preset.id),
-  );
-}
-
-export function compatibleEndpointPreset(baseUrl: string | undefined) {
-  return matchCompatibleEndpointPreset(COMPATIBLE_ENDPOINT_PRESETS, baseUrl);
-}
-
+// hand-rolled: HR-95 UNAPPROVED (awaiting owner approval)
 export function openAiCompatAllowPublicHosts(
   source: { RAKAZO_OPENAI_COMPAT_ALLOW_PUBLIC?: string } = process.env,
 ): boolean {
@@ -87,18 +36,6 @@ export function isPrivateOpenAiCompatibleHostname(hostname: string): boolean {
   return (process.env.RAKAZO_OPENAI_COMPAT_PRIVATE_HOSTS ?? "")
     .split(",")
     .some((entry) => entry.trim() !== "" && normalizeHost(entry.trim()) === normalized);
-}
-
-/**
- * Inside a container, loopback is the container itself, so a server the person runs
- * on their own computer is reached through the host address the deployment names.
- */
-export function loopbackOnHost(url: URL): URL {
-  const host = process.env.RAKAZO_LOOPBACK_HOST?.trim();
-  if (!host || !isLoopbackHost(normalizeHost(url.hostname))) return url;
-  const target = new URL(url);
-  target.hostname = host;
-  return target;
 }
 
 function isBlockedHostname(hostname: string): boolean {
@@ -167,14 +104,11 @@ export function assertAllowedOpenAiCompatibleRequestUrl(
   if (isBlockedHostname(hostname)) {
     throw new ConnectionSetupError("Base URL targets a blocked metadata or link-local host");
   }
-  const allowPublic = opts?.allowPublic ?? openAiCompatAllowPublicHosts();
   if (isPrivateOpenAiCompatibleHostname(hostname)) {
     if (opts?.allowPrivate !== true) throw new ConnectionSetupError(PRIVATE_MODEL_ENDPOINT_MESSAGE);
     return url;
   }
-  const builtInPublicHost =
-    url.protocol === "https:" && url.port === "" && builtInPublicModelHosts().has(url.hostname);
-  if (!allowPublic && !builtInPublicHost) {
+  if (!(opts?.allowPublic ?? openAiCompatAllowPublicHosts())) {
     throw new ConnectionSetupError("Public model endpoints are disabled on this server.");
   }
   return url;

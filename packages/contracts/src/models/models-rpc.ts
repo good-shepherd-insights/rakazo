@@ -14,7 +14,6 @@ import {
   MediaModelsViewSchema,
 } from "./media-models.js";
 import {
-  ModelApiProtocolSchema,
   ModelCatalogEntrySchema,
   ModelConnectInputSchema,
   ModelConnectionLabelSchema,
@@ -27,7 +26,6 @@ import {
   OPENAI_COMPATIBLE_PROVIDER_ID,
   OrganizationModelConnectInputSchema,
 } from "./model-connections.js";
-import { ModelHeadersSchema } from "./model-headers.js";
 import {
   ModelRoleChoiceSchema,
   ModelRoleSchema,
@@ -116,25 +114,6 @@ export const modelsRpc = {
         ),
       )
       .output(ModelCredentialSchema),
-    probeOpenAiCompatible: oc
-      .input(
-        z.object({
-          baseUrl: z.string(),
-          credentialId: z.string().optional(),
-          headers: ModelHeadersSchema.optional(),
-          apiKey: z.string().optional(),
-          apiProtocol: ModelApiProtocolSchema.optional(),
-        }),
-      )
-      .output(z.object({ models: z.array(z.string()) })),
-    probeCatalog: oc
-      .input(
-        z.object({
-          provider: z.string().trim().min(1),
-          apiKey: z.string().trim().min(8),
-        }),
-      )
-      .output(z.object({ models: z.array(z.string()) })),
     beginOAuth: oc
       .input(
         z.object({

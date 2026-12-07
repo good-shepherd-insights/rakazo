@@ -1,4 +1,3 @@
-import type { OAuthCredential } from "@earendil-works/pi-ai";
 import type { SecretStore } from "@rakazo/adapter-kit";
 import type { PlanLimits, PlanLimitWindow } from "@rakazo/contracts";
 import { readBoundedJsonResponse } from "@rakazo/core";
@@ -8,12 +7,13 @@ import {
   modelProviderAllowed,
   modelProviderAllowlist,
 } from "../models/model-provider-allowlist.js";
+import type { OAuthCredential } from "../models/model-secret.js";
 import { parseModelSecret } from "../models/model-secret.js";
 import {
   ANTHROPIC_OAUTH_PROVIDER,
   CHATGPT_OAUTH_PROVIDER,
-  oauthCredentialAccountId,
-} from "../runtime/pi/models/pi-oauth.js";
+} from "../models/sign-in/sign-in-session.js";
+import { oauthCredentialAccountId } from "../providers/model/openai-codex/codex-claims.js";
 
 const MAX_BYTES = 64 * 1024;
 const TIMEOUT_MS = 10_000;

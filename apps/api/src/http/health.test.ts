@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { infisicalFake } from "../../../../packages/adapters/src/secrets/secret-store-fake.js";
 import { DATABASE_CHECK_TIMEOUT_MS, healthRoutes } from "./health.js";
 
-const app = healthRoutes(() => ({ runtime: "pi", sandbox: "docker", revision: "abc123" }));
+const app = healthRoutes(() => ({ runtime: "mastra", sandbox: "docker", revision: "abc123" }));
 
 describe("health routes", () => {
   it("reports degraded readiness during a store outage and recovers on later reads", async () => {
@@ -82,7 +82,7 @@ describe("health routes", () => {
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({
       ok: true,
-      runtime: "pi",
+      runtime: "mastra",
       sandbox: "docker",
       revision: "abc123",
       // Log sink health is process-wide, so other suites in this worker may have moved it.

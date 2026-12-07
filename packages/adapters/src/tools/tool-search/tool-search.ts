@@ -84,10 +84,12 @@ function hitScore(hit: ToolSearchHit, query: string) {
 export function shownToolSearchHit(
   hit: ToolSearchHit,
 ): { next: ToolSearchHit["next"] } & Record<string, unknown> {
-  const argument = { use_tool: "name", connect_app: "app", service_call: "service" }[hit.next];
+  const argument =
+    { use_tool: "name", connect_app: "app", service_call: "service" }[hit.next] ?? "id";
   return {
     next: hit.next,
-    [argument]: hit.id,
+    // A listed tool is its own next step.
+    ...(hit.next !== hit.id && { [argument]: hit.id }),
     ...(hit.name !== hit.id ? { title: hit.name } : {}),
     ...(hit.description ? { description: hit.description } : {}),
     ...(hit.inputSchema ? { inputSchema: hit.inputSchema } : {}),

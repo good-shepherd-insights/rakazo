@@ -174,8 +174,7 @@ API から返されることはありません。
 
 有料データサービス（地図の店舗情報、検索結果、勤務先メールアドレス、プロフィール、SEO データ）も任意です。
 `PAID_SERVICES_PROVIDER=treg` と、組織用の [Treg](https://treg.to) トークンを入れた `PAID_SERVICES_API_KEY` を設定すると、
-ボットがデプロイ側のアカウントでそれらを検索して呼び出せます。モデルクレジットが有効な場合、各呼び出しは
-提供元の費用に 20% を加えた額が組織のクレジットから差し引かれます。
+ボットがデプロイ側のアカウントでそれらを検索して呼び出せます。
 
 ```bash
 docker compose --env-file .env \
@@ -345,7 +344,7 @@ pnpm test:e2e
 - PostgreSQL、Prisma
 - Better Auth
 - Graphile Worker
-- Pi
+- Mastra and the AI SDK
 - Docker、E2B、Daytona、CreateOS、Boat
 - Composio、Pipedream Connect、MCP、OpenAPI 連携
 

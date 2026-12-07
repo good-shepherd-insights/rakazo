@@ -21,8 +21,8 @@ class OrganizationModelConnectionNotFoundError extends ClientError {
   }
 }
 
-export function organizationModelConnectionRoutes({ deps, authed, codexCatalog }: RouterContext) {
-  const { verifyModelConnection } = createModelConnector(deps, codexCatalog);
+export function organizationModelConnectionRoutes({ deps, authed }: RouterContext) {
+  const { verifyModelConnection } = createModelConnector(deps);
   const procedures = authed.models.organizationConnections;
 
   const membershipKey = (actor: { spaceId: string; userId: string }) => ({

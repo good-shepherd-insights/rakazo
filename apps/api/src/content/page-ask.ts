@@ -1,4 +1,3 @@
-import type { CodexLiveCatalog } from "@rakazo/adapters";
 import { readPublicTask } from "@rakazo/adapters";
 import type { Actor, PageAskEvent, PageAskInput, PublicTask } from "@rakazo/contracts";
 import { AI_CONSENT_REQUIRED, PAGE_ANSWER_MAX_LENGTH, taskSettled } from "@rakazo/contracts";
@@ -26,7 +25,7 @@ export class PageAskNotAllowedError extends ClientError {
  * runs; the last event is the answer or why there is none.
  */
 export async function* askFromPage(
-  deps: RouterDeps & { codexCatalog?: CodexLiveCatalog },
+  deps: RouterDeps,
   actor: Actor,
   input: PageAskInput & { pageId: string },
   signal?: AbortSignal,

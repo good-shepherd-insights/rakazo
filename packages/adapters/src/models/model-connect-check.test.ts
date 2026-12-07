@@ -50,7 +50,7 @@ describe("connect-time model check", () => {
     expect(requestBody(fetchImpl)).toMatchObject({
       model: "openai/gpt-oss-120b",
       // Small output ceiling: providers reserve credit against it.
-      max_completion_tokens: 1024,
+      max_tokens: 1024,
       tools: [expect.objectContaining({ function: expect.objectContaining({ name: "noop" }) })],
     });
   });
@@ -219,7 +219,7 @@ describe("connect-time model check", () => {
   it("skips a model the catalog cannot resolve", async () => {
     const fetchImpl = vi.fn<typeof fetch>();
     await verifyModelServesAgents(
-      { provider: "anthropic", id: "fixture-unknown-model", apiKey },
+      { provider: "anthropic", id: "fixture-image-model", apiKey },
       { fetch: fetchImpl },
     );
     expect(fetchImpl).not.toHaveBeenCalled();

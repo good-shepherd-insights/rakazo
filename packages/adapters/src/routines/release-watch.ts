@@ -1,4 +1,5 @@
 /** Provider-neutral helpers for the release-watch routine eval; offline pieces run in normal CI. */
+import { defaultModelId } from "../models/default-model-env.js";
 
 export const RELEASE_WATCH_EVAL_MODEL_LABEL = "GPT 5.6 Luna";
 
@@ -63,7 +64,7 @@ export function resolveReleaseWatchEvalModelId(env: NodeJS.ProcessEnv = process.
 } {
   const modelId =
     env.RELEASE_WATCH_EVAL_MODEL?.trim() ||
-    env.PI_DEFAULT_MODEL?.trim() ||
+    defaultModelId(env) ||
     RELEASE_WATCH_EVAL_DEFAULT_MODEL_ID;
   return { label: RELEASE_WATCH_EVAL_MODEL_LABEL, modelId };
 }

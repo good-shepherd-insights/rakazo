@@ -1,5 +1,4 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { isUnlistedCompatibleModel } from "@rakazo/core";
 import {
   Button,
   Disclosure,
@@ -12,13 +11,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@rakazo/ui-web";
-import { FoundModelPicker } from "../../components/models/FoundModelPicker";
 import { ModelHeadersEditor } from "../../components/models/ModelHeadersEditor";
 import { SubscriptionSignInSteps } from "../../components/models/SubscriptionSignInSteps";
 import { CompatibleKeyField } from "../model-settings/compatible-key-field";
 import type { OnboardingModel } from "./use-onboarding-model";
 
-const CUSTOM_MODEL_OPTION = "__rakazo_custom_model__";
+/** The select value that opens the model id field. */
+const OTHER_MODEL = "__other__";
 
 export function ModelStep({ model, fieldId }: { model: OnboardingModel; fieldId: string }) {
   const { t } = useLingui();
@@ -30,10 +29,8 @@ export function ModelStep({ model, fieldId }: { model: OnboardingModel; fieldId:
     canSaveModel,
     compatibleKeyRequired,
     chooseProvider,
-    credits,
     endpointPreset,
     error,
-    fundWithCredits,
     gatewayId,
     projectId,
     region,
@@ -50,7 +47,6 @@ export function ModelStep({ model, fieldId }: { model: OnboardingModel; fieldId:
     providerOptions,
     providerValue,
     saveModel,
-    selected,
     setAccountId,
     setGatewayId,
     setProjectId,
@@ -58,8 +54,10 @@ export function ModelStep({ model, fieldId }: { model: OnboardingModel; fieldId:
     setModelId,
     setThinkingLevel,
     subscriptionSignIn,
-    updateApiKey,
+    setApiKey,
   } = model;
+  // A provider's listed models; a typed id is entered in the field "Other model…" opens.
+  const listedModels = modelsForProvider.filter((entry) => !entry.placeholder);
 
   return (
     <div>
@@ -155,7 +153,7 @@ export function ModelStep({ model, fieldId }: { model: OnboardingModel; fieldId:
                 <Input
                   aria-label={t`API key`}
                   value={apiKey}
-                  onChange={(e) => updateApiKey(e.target.value)}
+                  onChange={(e) => setApiKey(e.target.value)}
                   required={compatibleKeyRequired}
                   placeholder={compatibleKeyRequired ? undefined : t`Optional`}
                   type="password"
@@ -172,7 +170,7 @@ export function ModelStep({ model, fieldId }: { model: OnboardingModel; fieldId:
                 <Input
                   id={`${fieldId}-api-key`}
                   value={apiKey}
-                  onChange={(e) => updateApiKey(e.target.value)}
+                  onChange={(e) => setApiKey(e.target.value)}
                   placeholder="sk-…"
                   type="password"
                   autoComplete="new-password"
@@ -182,35 +180,54 @@ export function ModelStep({ model, fieldId }: { model: OnboardingModel; fieldId:
             )
           ) : null}
           {isOpenAiCompatible ? <CompatibleModelSelection model={model} /> : null}
-          {!isOpenAiCompatible && acceptsKey && modelItems.length ? (
+          {!isOpenAiCompatible && acceptsKey && modelsForProvider.length ? (
             <div className="mt-6 block text-body text-foreground">
               <span className="font-medium">
                 <Trans>Model</Trans>
               </span>
-              <Select
-                value={selected?.id ?? modelId}
-                onValueChange={(value) => {
-                  if (typeof value !== "string" || !value) return;
-                  if (value === modelId) return;
-                  cancelOAuthAttempt("replaced");
-                  setModelId(value);
-                  setThinkingLevel(null);
-                }}
-                items={modelItems}
-              >
-                <SelectTrigger aria-label={t`Model`} className="mt-2 w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    {modelsForProvider.map((entry) => (
-                      <SelectItem key={`${entry.provider}:${entry.id}`} value={entry.id}>
-                        {entry.label}
+              {listedModels.some((entry) => entry.id === modelId) ? (
+                <Select
+                  value={modelId}
+                  onValueChange={(value) => {
+                    if (typeof value !== "string" || value === modelId) return;
+                    cancelOAuthAttempt("replaced");
+                    setModelId(value === OTHER_MODEL ? "" : value);
+                    setThinkingLevel(null);
+                  }}
+                  items={[...modelItems, { value: OTHER_MODEL, label: t`Other model…` }]}
+                >
+                  <SelectTrigger aria-label={t`Model`} className="mt-2 w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {listedModels.map((entry) => (
+                        <SelectItem key={`${entry.provider}:${entry.id}`} value={entry.id}>
+                          {entry.label}
+                        </SelectItem>
+                      ))}
+                      <SelectItem value={OTHER_MODEL}>
+                        <Trans>Other model…</Trans>
                       </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              ) : (
+                <Input
+                  aria-label={t`Model id`}
+                  value={modelId}
+                  onChange={(event) => {
+                    cancelOAuthAttempt("replaced");
+                    setModelId(event.target.value.trim());
+                    setThinkingLevel(null);
+                  }}
+                  placeholder="exact-model-id"
+                  autoComplete="off"
+                  spellCheck={false}
+                  size="lg"
+                  className="mt-2 text-foreground"
+                />
+              )}
             </div>
           ) : null}
         </>
@@ -221,11 +238,7 @@ export function ModelStep({ model, fieldId }: { model: OnboardingModel; fieldId:
         </p>
       ) : null}
       {error ? <p className="mt-3 text-body text-destructive">{error}</p> : null}
-      <Button
-        className="mt-6"
-        disabled={!credits && !canSaveModel}
-        onClick={() => void (credits ? fundWithCredits() : saveModel())}
-      >
+      <Button className="mt-6" disabled={!canSaveModel} onClick={() => void saveModel()}>
         <Trans>Continue</Trans>
       </Button>
     </div>
@@ -255,20 +268,7 @@ function CompatibleServerUrl({ model, fieldId }: { model: OnboardingModel; field
 
 function CompatibleModelSelection({ model }: { model: OnboardingModel }) {
   const { t } = useLingui();
-  const {
-    endpointPreset,
-    headerRows,
-    manualModelId,
-    modelId,
-    discoverModels,
-    probeError,
-    probeModels,
-    probing,
-    resetOpenAiCompatibleProbe,
-    setHeaderRows,
-    setManualModelId,
-    setModelId,
-  } = model;
+  const { endpointPreset, headerRows, modelId, setHeaderRows, setModelId } = model;
 
   return (
     <div className="mt-4 block text-body text-foreground">
@@ -276,71 +276,17 @@ function CompatibleModelSelection({ model }: { model: OnboardingModel }) {
         <span className="font-medium">
           <Trans>Model</Trans>
         </span>
-        {probeModels.length && !manualModelId ? (
-          <FoundModelPicker
-            models={probeModels}
-            value={modelId}
-            onChange={(next) => {
-              setManualModelId(next === CUSTOM_MODEL_OPTION);
-              setModelId(next === CUSTOM_MODEL_OPTION ? "" : next);
-            }}
-            otherValue={CUSTOM_MODEL_OPTION}
-          />
-        ) : (
-          <Input
-            value={modelId}
-            onChange={(e) => {
-              setManualModelId(true);
-              setModelId(e.target.value);
-            }}
-            aria-label={t`Model id`}
-            placeholder="exact-model-id"
-            className="mt-2"
-          />
-        )}
-        {probeModels.length && manualModelId ? (
-          <Button
-            variant="link"
-            size="xs"
-            className="mt-2 px-0 text-muted-foreground"
-            onClick={() => {
-              setManualModelId(false);
-              setModelId(probeModels[0] ?? "");
-            }}
-          >
-            <Trans>Use a found model</Trans>
-          </Button>
-        ) : null}
+        <Input
+          value={modelId}
+          onChange={(e) => setModelId(e.target.value)}
+          aria-label={t`Model id`}
+          placeholder="exact-model-id"
+          className="mt-2"
+        />
       </div>
-      {isUnlistedCompatibleModel(modelId, probeModels) ? (
-        <p className="mt-2 text-muted-foreground" role="status">
-          <Trans>The server didn’t list this model.</Trans>
-        </p>
-      ) : null}
-      {probing ? (
-        <p className="mt-2 text-muted-foreground" role="status">
-          <Trans>Finding…</Trans>
-        </p>
-      ) : null}
-      {probeError ? (
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <p className="text-destructive" role="status">
-            {probeError}
-          </p>
-          <Button type="button" variant="outline" size="xs" onClick={discoverModels}>
-            <Trans>Try again</Trans>
-          </Button>
-        </div>
-      ) : null}
       {endpointPreset ? null : (
         <Disclosure className="mt-4 text-body text-muted-foreground" summary={t`Advanced`}>
-          <ModelHeadersEditor
-            rows={headerRows}
-            onChange={(rows) => {
-              setHeaderRows(rows);
-              resetOpenAiCompatibleProbe();
-            }}
-          />
+          <ModelHeadersEditor rows={headerRows} onChange={setHeaderRows} />
         </Disclosure>
       )}
     </div>

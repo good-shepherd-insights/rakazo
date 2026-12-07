@@ -33,7 +33,6 @@ import {
   resolveCatalogCall,
 } from "../../tools/lazy-tool-catalog.js";
 import type { TurnCheckpoint } from "../turn/turn-checkpoint.js";
-import { serializeTurnCheckpoint } from "../turn/turn-checkpoint.js";
 import { createRunExecutor } from "./executor.js";
 
 vi.mock("../../computers/computer-lifecycle.js", async (importOriginal) => ({
@@ -500,7 +499,6 @@ function fixture({
       createMany: vi.fn(async () => ({ count: 1 })),
       updateMany: vi.fn(async () => ({ count: 1 })),
     },
-    modelCreditEntry: { findUnique: vi.fn(async () => null), count: vi.fn(async () => 0) },
     deploymentSettings: {
       findUnique: vi.fn(async () => ({
         defaultModelProvider: "openrouter",
@@ -621,7 +619,7 @@ function fixture({
       const pending = checkpointCapture;
       await request.onCheckpoint?.(
         () =>
-          serializeTurnCheckpoint({
+          JSON.stringify({
             ...(pending.checkpoint as TurnCheckpoint),
             provider: request.model.provider,
             model: request.model.id,
@@ -922,8 +920,6 @@ describe("text written before an approval card", () => {
       version: 1,
       systemPrompt: "You are Assistant.",
       pendingToolCallId: "call-1",
-      executionMode: "sequential",
-      messages: [],
     });
     await f.run();
     expect(f.pauseRunForInput).toHaveBeenCalledOnce();
@@ -957,8 +953,6 @@ describe("text written before an approval card", () => {
       version: 1,
       systemPrompt: "You are Assistant.",
       pendingToolCallId: "call-1",
-      executionMode: "sequential",
-      messages: [],
     });
     await f.run();
     expect(f.pauseRunForInput).toHaveBeenCalledOnce();
@@ -2149,18 +2143,9 @@ describe("own instructions through update_bot", () => {
     });
     expect(f.instructionState.instructionHistory).toHaveLength(0);
   });
-  /** A saved turn whose pending tool the run no longer offers cannot be restored. */
-  function retireSavedTurnTool(checkpoint: { result: string }) {
-    const saved = JSON.parse(checkpoint.result) as {
-      messages: { content: string | Array<{ type: string; name?: string }> }[];
-    };
-    for (const message of saved.messages) {
-      if (typeof message.content === "string") continue;
-      for (const call of message.content) {
-        if (call.type === "toolCall") call.name = "retired_tool";
-      }
-    }
-    checkpoint.result = JSON.stringify(saved);
+  /** A saved turn this release cannot read is not restored. */
+  function makeSavedTurnUnreadable(checkpoint: { result: string }) {
+    checkpoint.result = JSON.stringify({ ...JSON.parse(checkpoint.result), version: 0 });
   }
   /** A turn that pauses mid-approval, saved as the real runtime serializes it. */
   function savedTurn(): Omit<TurnCheckpoint, "provider" | "model"> {
@@ -2168,22 +2153,6 @@ describe("own instructions through update_bot", () => {
       version: 1,
       systemPrompt: "You are Assistant. Draft only.",
       pendingToolCallId: "call-1",
-      executionMode: "sequential",
-      messages: [
-        { role: "user", content: "Update your instructions", timestamp: new Date(0) },
-        {
-          role: "assistant",
-          content: [
-            {
-              type: "toolCall",
-              id: "call-1",
-              name: "update_bot",
-              arguments: { instructions: first },
-            },
-          ],
-          stopReason: "toolUse",
-        },
-      ] as never,
     };
   }
   it("guards a resumed rewrite on the instructions its restored prompt was built from", async () => {
@@ -2317,12 +2286,12 @@ describe("own instructions through update_bot", () => {
     f.setCalls([{ args: { instructions: first }, executionId: "call-1" }]);
     f.pauseWithTurnCheckpoint("call-1", savedTurn());
     await f.run();
-    // As above, but the resume falls back to the canonical replay: the saved turn names a
-    // tool the run no longer offers, so no restoration can bring the baseline back either.
+    // As above, but the resume falls back to the canonical replay: the saved turn cannot be
+    // read, so no restoration can bring the baseline back either.
     const saved = JSON.parse(f.turnCheckpoints[0]!.result) as Record<string, unknown>;
     delete saved.ownInstructionsBaseline;
     f.turnCheckpoints[0]!.result = JSON.stringify(saved);
-    retireSavedTurnTool(f.turnCheckpoints[0]!);
+    makeSavedTurnUnreadable(f.turnCheckpoints[0]!);
     f.effects[0]!.request = {
       instructions: first,
       reason: "Set in chat",
@@ -2344,7 +2313,7 @@ describe("own instructions through update_bot", () => {
     f.setCalls([{ args: { instructions: first }, executionId: "call-1" }]);
     f.pauseWithTurnCheckpoint("call-1", savedTurn());
     await f.run();
-    retireSavedTurnTool(f.turnCheckpoints[0]!);
+    makeSavedTurnUnreadable(f.turnCheckpoints[0]!);
     f.effects[0]!.status = "approved";
     f.setCalls([{ args: { instructions: first }, executionId: "call-2" }]);
     await f.run();
@@ -4365,7 +4334,7 @@ describe("selected approval decision model execution", () => {
             id: "fake-decision-request",
             model: "typesafe/jev-1.14",
             answers: { decision: { type: "choice", choice, confidence: 0.99 } },
-            usage: { input_tokens: 50, output_tokens: 5, cost: 0.0000021 },
+            usage: { input_tokens: 50, output_tokens: 5 },
           }),
         ),
       );
@@ -4400,7 +4369,7 @@ describe("selected approval decision model execution", () => {
               expect.objectContaining({
                 operationId: "auto-review:run-1:effect-1",
                 model: "typesafe/jev-1.14",
-                costUsd: 0.0000021,
+                inputTokens: 50,
               }),
             ],
           }),
@@ -4470,7 +4439,7 @@ it("asks instead of using deployment credentials after a selected approval conne
 });
 
 it("uses the OpenRouter environment key for a decision checker on another deployment provider", async () => {
-  vi.stubEnv("PI_DEFAULT_PROVIDER", "anthropic");
+  vi.stubEnv("DEFAULT_MODEL_PROVIDER", "anthropic");
   vi.stubEnv("RAKAZO_AUTO_REVIEW_PROVIDER", "openrouter");
   vi.stubEnv("RAKAZO_AUTO_REVIEW_MODEL", "typesafe/jev-1.14");
   vi.stubEnv("OPENROUTER_API_KEY", "fake-environment-review-key");
@@ -4504,9 +4473,7 @@ it("uses the OpenRouter environment key for a decision checker on another deploy
       expect.objectContaining({
         data: [
           expect.objectContaining({
-            fundingSource: "customer",
             usageSource: "response",
-            pricingVersion: "decision-pricing-2026-11-17",
           }),
         ],
       }),
@@ -4636,7 +4603,7 @@ describe("user_computer_shell", () => {
           yield { app: "Finder", title: "Backups", tree: '- [0] AXWindow "Backups"' } as T;
           return;
         }
-        yield { type: "stdout", data: "pi.local\n" } as T;
+        yield { type: "stdout", data: "host.local\n" } as T;
         yield { type: "exit", code: 0 } as T;
       },
     } satisfies UserDeviceGateway;
@@ -5127,7 +5094,7 @@ describe("user_computer_shell", () => {
   it("refuses a call from a run that may not reach the device without an approval card", async () => {
     const { gateway, requests } = devices();
     const f = fixture({ ...ownRun, trigger: "webhook", userDevices: gateway });
-    f.setCalls([call("ssh pi.local hostname")]);
+    f.setCalls([call("ssh host.local hostname")]);
     await f.run();
     expect(f.results).toEqual([{ error: "The user's computer is not available in this run." }]);
     expect(f.pauseRunForInput).not.toHaveBeenCalled();
@@ -5138,7 +5105,7 @@ describe("user_computer_shell", () => {
   it("runs at once in Never ask, since pairing the computer was the consent", async () => {
     const { gateway, requests } = devices();
     const f = fixture({ ...ownRun, userDevices: gateway, skipApprovals: true });
-    f.setCalls([call("ssh pi.local hostname")]);
+    f.setCalls([call("ssh host.local hostname")]);
     await f.run();
     expect(f.pauseRunForInput).not.toHaveBeenCalled();
     expect(requests.map(({ request }) => request.method)).toContain("execute");
@@ -5151,7 +5118,7 @@ describe("user_computer_shell", () => {
       userDevices: gateway,
       rules: [{ effect: "always_allow", matchKind: "tool", matchValue: "user_computer_shell" }],
     });
-    f.setCalls([call("ssh pi.local hostname")]);
+    f.setCalls([call("ssh host.local hostname")]);
     await f.run();
     expect(isApprovalPausedResult(f.results[0])).toBe(true);
     expect(requests).toEqual([]);
@@ -5162,7 +5129,7 @@ describe("user_computer_shell", () => {
           expect.objectContaining({
             kind: "ask",
             text: "Run on your computer?",
-            detail: "ssh pi.local hostname",
+            detail: "ssh host.local hostname",
             actions: [
               { id: "allow", label: "Allow in this space" },
               { id: "deny", label: "Deny" },
@@ -5174,7 +5141,7 @@ describe("user_computer_shell", () => {
 
     f.effects[0]!.status = "approved";
     await f.run();
-    expect(f.results.at(-1)).toEqual({ stdout: "pi.local\n", stderr: "", code: 0 });
+    expect(f.results.at(-1)).toEqual({ stdout: "host.local\n", stderr: "", code: 0 });
     expect(requests.map(({ userId, request }) => [userId, request.method])).toEqual([
       ["user-1", "provision"],
       ["user-1", "environment"],
@@ -5183,10 +5150,10 @@ describe("user_computer_shell", () => {
     expect(requests[2]!.request).toMatchObject({
       botId: "bot-1",
       runId: "run-1",
-      command: { argv: ["/bin/zsh", "-lc", "ssh pi.local hostname"], cwd: "/Users/fake" },
+      command: { argv: ["/bin/zsh", "-lc", "ssh host.local hostname"], cwd: "/Users/fake" },
     });
 
-    f.setCalls([call("ssh pi.local uptime", "call-2")]);
+    f.setCalls([call("ssh host.local uptime", "call-2")]);
     await f.run();
     expect(f.pauseRunForInput).toHaveBeenCalledOnce();
     // Any chat of this user in this space counts, not just this one.
@@ -5200,7 +5167,7 @@ describe("user_computer_shell", () => {
       },
       select: { id: true },
     });
-    expect(f.results.at(-1)).toEqual({ stdout: "pi.local\n", stderr: "", code: 0 });
+    expect(f.results.at(-1)).toEqual({ stdout: "host.local\n", stderr: "", code: 0 });
     expect(f.effects.map((effect) => effect.status)).toEqual(["completed", "completed"]);
   });
 
@@ -5235,64 +5202,8 @@ describe("user_computer_shell", () => {
   });
 
   function savedObserveTurn(): Omit<TurnCheckpoint, "provider" | "model"> {
-    return {
-      version: 1,
-      systemPrompt: "You are Assistant.",
-      pendingToolCallId: "call-1",
-      messages: [
-        { role: "user", content: "List my files", timestamp: new Date(0) },
-        {
-          role: "assistant",
-          content: [
-            {
-              type: "toolCall",
-              id: "call-1",
-              name: "use_tool",
-              arguments: { name: "user_computer_observe", arguments: { app: "Finder" } },
-            },
-          ],
-          stopReason: "toolUse",
-        },
-      ] as never,
-    };
+    return { version: 1, systemPrompt: "You are Assistant.", pendingToolCallId: "call-1" };
   }
-
-  it("does not resume a paused call while its paired computer is offline", async () => {
-    const { gateway, requests } = devices(true, true);
-    const f = fixture({ ...ownRun, userDevices: gateway });
-    f.setCalls([call("ls")]);
-    f.pauseWithTurnCheckpoint("call-1", savedObserveTurn());
-    await f.run();
-    expect(f.turnCheckpoints).toHaveLength(1);
-    f.effects[0]!.status = "approved";
-    gateway.connected.mockResolvedValue(null);
-    gateway.list = async () => [{ ...device, connected: false }];
-    f.setCalls([]);
-    // A turn pinned to a computer model retries setup instead; this one replays the approval.
-    await f.run(true);
-    expect(f.runtimeRun.mock.calls.at(-1)?.[0].turnCheckpoint).toBeUndefined();
-    expect(requests).toEqual([]);
-  });
-
-  it("does not resume a paused screen call while only a computer without screen control is connected", async () => {
-    const { gateway, requests } = devices(true, true);
-    const f = fixture({ ...ownRun, userDevices: gateway });
-    f.setCalls([call("ls")]);
-    f.pauseWithTurnCheckpoint("call-1", savedObserveTurn());
-    await f.run();
-    expect(f.turnCheckpoints).toHaveLength(1);
-    f.effects[0]!.status = "approved";
-    const linux = { deviceId: "device-2", name: "Server", platform: "linux" };
-    gateway.connected.mockResolvedValue(linux);
-    gateway.list = async () => [
-      { ...device, connected: false },
-      { ...linux, connected: true, bound: true },
-    ];
-    f.setCalls([]);
-    await f.run(true);
-    expect(f.runtimeRun.mock.calls.at(-1)?.[0].turnCheckpoint).toBeUndefined();
-    expect(requests).toEqual([]);
-  });
 
   it("resumes a paused screen call while a connected computer with screen control is not the bound one", async () => {
     const { gateway, requests } = devices(true, true);

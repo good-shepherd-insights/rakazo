@@ -21,7 +21,6 @@ it("localizes descriptor subscription names and leaves API names alone", () => {
     auth: "both" as const,
     id: "model",
     label: "Model",
-    billing: "",
   };
   expect(providerDisplayName(localizeModelEntry(entry), "oauth")).toBe("Example Abonnement");
   expect(providerDisplayName(localizeModelEntry(entry), "api_key")).toBe("Example");
@@ -55,7 +54,6 @@ it("refreshes subscription names and chat choices when the language changes", ()
     auth: "both" as const,
     id: "model",
     label: "Model",
-    billing: "",
   };
   const credentials = [
     {
@@ -113,7 +111,6 @@ it("labels chat choices by the serving credential regardless of list order", () 
     auth: "both" as const,
     id: "model",
     label: "Model",
-    billing: "",
   };
   const oauth = {
     id: "oauth",
@@ -186,7 +183,6 @@ it("keeps custom connection labels for enabled catalog models", () => {
     auth: "both" as const,
     id: "model",
     label: "Model",
-    billing: "",
   };
   const credential = {
     id: "work",
@@ -208,7 +204,6 @@ it("leaves managed choices neutral while naming the member's own subscription", 
     auth: "both" as const,
     id: "funded",
     label: "Funded model",
-    billing: "",
     managed: true,
   };
   const credential = {
@@ -243,7 +238,6 @@ it("keeps managed OAuth-only role names neutral until a sign-in is explicit", ()
     managed: true,
     id: "model",
     label: "Model",
-    billing: "",
   };
   expect(modelConnectionNames(localizeModelEntry(entry)).providerName).toBe("Example");
   expect(providerDisplayName(localizeModelEntry(entry))).toBe("Example subscription");

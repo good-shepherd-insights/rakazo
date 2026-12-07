@@ -23,7 +23,6 @@ export const PL_MESSAGES: Record<string, string> = {
   "Enter this code in Rakazo to confirm it's you:":
     "Wpisz ten kod w Rakazo, aby potwierdzić tożsamość:",
   Unsubscribe: "Zrezygnuj z otrzymywania wiadomości",
-  "Open Rakazo": "Otwórz Rakazo",
   "We received your Rakazo plugin": "Otrzymaliśmy Twoją wtyczkę do Rakazo",
   "Thanks for submitting a plugin to the Rakazo marketplace.":
     "Dziękujemy za zgłoszenie wtyczki do katalogu Rakazo.",
@@ -48,11 +47,6 @@ export const PL_MESSAGES: Record<string, string> = {
     "Twoje zmiany na stronie {name} zostały zatwierdzone.",
   "We couldn't approve your changes to the {name} page.":
     "Nie mogliśmy zatwierdzić Twoich zmian na stronie {name}.",
-  "Your saved computer files will be deleted": "Zapisane pliki komputera zostaną usunięte",
-  "Your saved computer files will be deleted on {date} unless you resubscribe.":
-    "Zapisane pliki komputera zostaną usunięte {date}, jeśli nie wznowisz subskrypcji.",
-  "Your saved computer files will be deleted on {date} unless you choose a plan.":
-    "Zapisane pliki komputera zostaną usunięte {date}, jeśli nie wybierzesz planu.",
   "{inviter} invited you to {organization} on Rakazo":
     "{inviter} zaprasza Cię do {organization} w Rakazo",
   "{inviter} invited you to join {organization} on Rakazo.":

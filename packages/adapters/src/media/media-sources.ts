@@ -214,3 +214,12 @@ export async function resolveRunMediaSources(
   };
   return { image: source("image", image), video: source("video", video) };
 }
+
+/** Whether this member's bots can make images, as a run would resolve them. */
+export async function imageGenerationAvailable(
+  deps: MediaSourceDeps,
+  scope: { userId: string; spaceId: string },
+): Promise<boolean> {
+  const image = (await resolveRunMediaSources(deps, scope)).image;
+  return Boolean(await image?.());
+}

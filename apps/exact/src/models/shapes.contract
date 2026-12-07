@@ -103,12 +103,6 @@ shape ConnectionForm
   models: Choice[]
   ownModels: Choice[]
 
-// The models a compatible server lists, for the address and key they were asked with.
-shape Probe
-  asked: string
-  models: string[]
-  error: string
-
 // A save that may have made a connection: `credentialId` is the one saved. `ended` is a
 // sign-in the server stopped, which must start over; `loginId` the sign-in it answers, "" for a key.
 shape Connected

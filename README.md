@@ -179,9 +179,7 @@ returned by the API.
 
 Paid data services (map places, search results, work emails, profiles, SEO data) are optional too.
 Set `PAID_SERVICES_PROVIDER=treg` and `PAID_SERVICES_API_KEY` to an org-scoped
-[Treg](https://treg.to) token, and bots can find and call them on the deployment's account. When
-model credits are on, each call is charged to the organization's credits at the provider's cost
-plus 20%.
+[Treg](https://treg.to) token, and bots can find and call them on the deployment's account.
 
 ```bash
 pnpm install
@@ -366,7 +364,6 @@ Chinese guides cover [self-hosting](./docs/zh-CN/self-host.md), [models](./docs/
 - [Logs and monitoring](./docs/self-host-observability.md)
 - [Audit log](./docs/self-host-audit-log.md)
 - [Apps and clients](./docs/self-host-clients.md)
-- [Billing](./docs/self-host-billing.md)
 - [Computer runtime and isolation](./docs/computer-runtime.md)
 - [Desktop releases](./docs/desktop-release.md)
 - [Mobile releases](./docs/mobile-release.md)
@@ -404,7 +401,7 @@ Chinese guides cover [self-hosting](./docs/zh-CN/self-host.md), [models](./docs/
 - PostgreSQL and Prisma
 - Better Auth
 - Graphile Worker
-- Pi
+- Mastra and the AI SDK
 - Docker, E2B, Daytona, CreateOS, and Boat
 - Composio, Pipedream Connect, MCP, and OpenAPI integrations
 

@@ -5,7 +5,6 @@ import { Alert } from "react-native";
 import type { MobileBot } from "../../lib/api/mobile-types";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
-import { useReferral } from "../../lib/billing/referral";
 import { restoreArchivedBot } from "../../lib/bots/bot-lifecycle";
 import { notifyArchivedChatsChanged } from "../../lib/inbox/archived/archived-chats";
 import { useResolvedAppearance } from "../../lib/native/native";
@@ -15,11 +14,10 @@ import { threadEdgeOptions } from "../../lib/thread/scroll/thread-edges";
 import { trailingHeaderOptions } from "../native/sheet-header";
 import type { ChatTitle } from "./header/chat-header-title";
 import { publishChatTitle } from "./header/chat-header-title";
-import { openInvite, threadHeaderRight } from "./header/thread-header-right";
+import { threadHeaderRight } from "./header/thread-header-right";
 
 /**
- * The chat's navigation header: its title (which opens the bot's profile), the invite gift (or
- * group settings), the split-view inbox toggle, and Restore for an archived bot.
+ * The chat's navigation header: its title (which opens the bot's profile), group settings, the split-view inbox toggle, and Restore for an archived bot.
  */
 export function useThreadHeader({
   botId,
@@ -57,7 +55,6 @@ export function useThreadHeader({
   const route = useRoute();
   const router = useRouter();
   const [restoring, setRestoring] = useState(false);
-  const canInvite = Boolean(useReferral());
 
   const cleared = useRef(onCleared);
   cleared.current = onCleared;
@@ -106,7 +103,6 @@ export function useThreadHeader({
         color: tokens.foreground,
         onGroupSettings: () =>
           router.push({ pathname: "/group-settings", params: { groupId: groupId ?? "" } }),
-        onInvite: canInvite && botId ? () => openInvite(router) : undefined,
       }),
       ...(readOnly
         ? trailingHeaderOptions(t`Restore`, () => void restoreConversation(), restoring)
@@ -116,7 +112,6 @@ export function useThreadHeader({
     readOnly,
     restoring,
     botId,
-    canInvite,
     displayName,
     groupId,
     inGroup,

@@ -5,7 +5,7 @@ import {
   BotSectionName,
   CreateGroupInput,
   CreateRoutineInput,
-  canonicalPiProviderId,
+  canonicalProviderId,
   FLEET_WRITE_TOOL_NAMES,
   GROUP_MEMBER_MAX,
   GROUP_MEMBER_MIN,
@@ -39,6 +39,7 @@ import { createdByWhere, managedBotsWhere } from "../bots/child-bots.js";
 import { argumentGiven, parseUpdateBotPatch } from "../bots/update-bot-patch.js";
 import { stopCancelledGroupRuns } from "../computers/computer-idle.js";
 import { asRecord } from "../integrations/connector-http.js";
+import { listModelCatalog, scriptedCatalogEntry } from "../models/catalog/catalog-listing.js";
 import { resolveModelChoice } from "../models/model-choice.js";
 import type { BotModelChangeDeps } from "../models/model-selection.js";
 import { validateBotModelChange } from "../models/model-selection.js";
@@ -51,7 +52,6 @@ import {
   toolEventsFromArg,
 } from "../routines/routine-triggers.js";
 import type { ExecutorDeps } from "../runs/executor/executor-deps.js";
-import { listPiCatalog, scriptedCatalogEntry } from "../runtime/pi/models/pi-models.js";
 import type { ScheduleToolDeps } from "./schedule-tools.js";
 import {
   compactScheduleInput,
@@ -1315,8 +1315,8 @@ export function botModelLabel(
 
 export function modelLabel(provider: string | null, model: string | null): string {
   if (!provider || !model) return "Default model";
-  const catalog = [...listPiCatalog(), scriptedCatalogEntry];
-  const catalogProvider = canonicalPiProviderId(provider);
+  const catalog = [...listModelCatalog(), scriptedCatalogEntry];
+  const catalogProvider = canonicalProviderId(provider);
   const entry = catalog.find((item) => item.provider === catalogProvider && item.id === model);
   const providerName =
     catalog.find((item) => item.provider === catalogProvider)?.providerName ?? provider;

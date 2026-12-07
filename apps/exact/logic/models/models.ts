@@ -43,7 +43,6 @@ type RoleList = Result<"models">["roles"][number];
 type MediaPick = Result<"models">["media"][number];
 
 const SCOPE = { scope: "account" } as const;
-const CREDITS = "Rakazo credits";
 const DEFAULT_KEY = "default";
 
 const ROLES: { role: ModelRole; title: string }[] = [
@@ -94,7 +93,6 @@ const listOf = (settings: ModelRoleSettings) =>
 const choiceOf = (option: ConnectedBackupOption): ModelRoleChoice => ({
   provider: option.provider,
   modelId: option.modelId,
-  ...(option.creditOfferingId ? { creditOfferingId: option.creditOfferingId } : {}),
   ...(option.credentialId ? { credentialId: option.credentialId } : {}),
 });
 
@@ -119,8 +117,7 @@ function roleList(
       },
       choice.credentialId ? connectionFor(choice) : undefined,
     );
-  const connectionName = (choice: ModelRoleChoice) =>
-    choice.creditOfferingId ? CREDITS : names(choice).connectionName;
+  const connectionName = (choice: ModelRoleChoice) => names(choice).connectionName;
 
   const rows = listOf(view);
   const primary = view.primary;
@@ -133,7 +130,6 @@ function roleList(
   const thinking = primary?.thinkingLevel ?? "";
   const deployment = view.deploymentPrimary ?? null;
   const deploymentName = deployment ? modelLabel(deployment) : "";
-  const included = view.deploymentIncluded ? "Included" : "";
   const fallbackLabel =
     spec.role === "computer"
       ? mainSeesImages
@@ -142,9 +138,7 @@ function roleList(
       : "Choose a model";
   // A row that names no connection runs on its provider's, so its model is taken too.
   const taken = new Set(
-    rows.map((row) =>
-      row.credentialId || row.creditOfferingId ? modelRoleChoiceKey(row) : backupChoiceKey(row),
-    ),
+    rows.map((row) => (row.credentialId ? modelRoleChoiceKey(row) : backupChoiceKey(row))),
   );
   const choice = (option: ConnectedBackupOption) => ({
     key: modelRoleChoiceKey(option),
@@ -154,7 +148,7 @@ function roleList(
     role: spec.role,
     title: spec.title,
     empty: deploymentName || fallbackLabel,
-    emptyDetail: deployment ? included || names(deployment).providerName : "",
+    emptyDetail: deployment ? names(deployment).providerName : "",
     primaryKey: primary ? modelRoleChoiceKey(primary) : "",
     rows: rows.map((row, index) => {
       const connection = connectionFor(row);
@@ -178,7 +172,7 @@ function roleList(
         ? [
             {
               key: DEFAULT_KEY,
-              title: included ? withConnectionName(deploymentName, included) : deploymentName,
+              title: deploymentName,
             },
           ]
         : []),

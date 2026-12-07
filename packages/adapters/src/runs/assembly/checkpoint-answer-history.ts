@@ -19,6 +19,7 @@ export async function checkpointAnswerHistory(
   const cards = await prisma.message.findMany({
     where: { runId: run.id, threadId: run.threadId, botId: run.botId, role: "bot" },
     select: { id: true, blocks: true },
+    orderBy: { seq: "asc" },
   });
   const answers = new Map<
     string,
@@ -29,8 +30,12 @@ export async function checkpointAnswerHistory(
     }
   >();
   const cardIds = new Set<string>();
+  // The message holding the answer to the newest question, which the resumed pause asked.
+  let answerMessageId: string | undefined;
   for (const card of cards) {
     for (const block of storedMessageBlocks(card)) {
+      if (block.kind === "ask" && isQuestionAskBlock(block) && block.status === "answered")
+        answerMessageId = block.answerMessageId;
       if (
         block.kind !== "ask" ||
         !isQuestionAskBlock(block) ||
@@ -106,5 +111,5 @@ export async function checkpointAnswerHistory(
     }
     return [{ ...entry, content }];
   });
-  return { history: projected, representedMessageIds, answerReplyContexts };
+  return { history: projected, representedMessageIds, answerReplyContexts, answerMessageId };
 }

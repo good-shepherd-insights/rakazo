@@ -23,7 +23,6 @@ export function SpaceSettingsPanel({
   onLeft,
   onClose,
   onBusyChange,
-  onUpgrade,
 }: {
   space: SettingsSpace;
   /** The only Space follows the account, so its overrides show only once one was customized. */
@@ -34,8 +33,6 @@ export function SpaceSettingsPanel({
   onLeft: (activeSpaceId: string) => void;
   onClose: () => void;
   onBusyChange?: (busy: boolean) => void;
-  /** Opens billing, offered when a size above the plan is picked. */
-  onUpgrade?: () => void;
 }) {
   const { t } = useLingui();
   const nameId = useId();
@@ -112,7 +109,6 @@ export function SpaceSettingsPanel({
       <SpaceMembersSettings space={space} onLeft={onLeft} />
       <SpaceSettingOverrides
         hideUntilCustomized={lone}
-        onUpgrade={onUpgrade}
         ownsSpace={space.canRename}
         onClose={onClose}
         onBusyChange={setOverridesBusy}

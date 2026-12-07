@@ -23,7 +23,6 @@ import type * as RunLifecycleModule from "../runs/lifecycle/run-lifecycle.js";
 import { gateToolCall } from "../runs/tools/run-tool-gate.js";
 import type { ToolRequest } from "../runs/tools/run-tool-request.js";
 import { prepareToolRequest } from "../runs/tools/run-tool-request.js";
-import { BUILTIN_AGENT_TOOL_NAMES } from "../runs/tools/run-tool-selection.js";
 import { applyTool } from "../runs/tools/run-tools.js";
 import { pageBrowserTool } from "../runs/tools/run-tools-computer.js";
 import { memoryTools } from "../runs/tools/run-tools-memory.js";
@@ -37,6 +36,7 @@ import {
   storeBotSecret,
 } from "../secrets/bot-secrets.js";
 import { EncryptedSecretStore } from "../secrets/secrets.js";
+import { BUILTIN_AGENT_TOOL_NAMES } from "../tools/builtin.tool-definition.js";
 import { createConnection, saveAttestation, saveConnection } from "./credential-provider-store.js";
 import { NO_AUTHENTICATOR_KEY, PROVIDER_FILL_FAILED } from "./external-login.prompt.js";
 import {

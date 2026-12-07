@@ -2,7 +2,7 @@
 
 Many installs run on a private network (a tailnet, a LAN or a VPN), so `API_URL` is not reachable
 from the internet. Outside services then cannot deliver to Rakazo: bot webhooks, Git events,
-messaging apps, phone calls, meeting and calendar events, inbound email relays and billing.
+messaging apps, phone calls, meeting and calendar events, and inbound email relays.
 
 Rakazo can publish only those inbound routes at a separate public address, while sign-in, the web
 app and the API stay private. It is off unless you turn it on.
