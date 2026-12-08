@@ -12,13 +12,13 @@ import {
   AuditOutcomeSchema,
 } from "@rakazo/contracts";
 import { getLogger } from "@rakazo/logging";
-import { GUEST_ROLE, ownedOrganizationId } from "../billing/billing.js";
 import type { Prisma, PrismaClient } from "../database/client.js";
 import { JsonObject, readJsonColumn, warnJsonColumnOnce } from "../database/json-column.js";
 import { runAsSystem } from "../database/row-security.js";
 import { IsolationError } from "../database/scope.js";
 import { parseRetentionDays } from "../history/retention-days.js";
 import { organizationRole } from "../spaces/organization-members.js";
+import { GUEST_ROLE, ownedOrganizationId } from "../spaces/organization-roles.js";
 import { securityEventMetadata, securityRequestCaller } from "./security-events.js";
 
 type AuditEventDb = Pick<PrismaClient, "auditEvent" | "space" | "user" | "member">;

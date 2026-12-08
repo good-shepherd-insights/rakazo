@@ -140,7 +140,7 @@ export class MeetingService {
           const now = new Date();
           const atLimit = await runAsSystemInTransaction(
             tx,
-            "count meetings against Space allowance",
+            "count meetings against the Space daily limit",
             async () =>
               (await countSpaceMeetingsForDay(tx, actor.spaceId, now)) >= MEETING_DAILY_LIMIT ||
               (await countSpaceMeetingsInPastDay(tx, actor.spaceId, now)) >= MEETING_DAILY_LIMIT,
@@ -340,7 +340,6 @@ export class MeetingService {
     tx: Prisma.TransactionClient,
     bot: { spaceId: string; id: string },
   ): Promise<Job[]> {
-    await keepDeletedBotMeetingsCounted(tx, bot);
     if (!this.providerId) return [];
     const sessions = await runAsSystemInTransaction(
       tx,
@@ -776,13 +775,13 @@ function nextObservation(
   };
 }
 
-type MeetingQuotaReader = Pick<Prisma.TransactionClient, "meetingSession" | "meetingAllowanceUse">;
+type MeetingQuotaReader = Pick<Prisma.TransactionClient, "meetingSession">;
 
 export function meetingUtcDayStart(timestamp: number) {
   return Math.floor(timestamp / DAY_MS) * DAY_MS;
 }
 
-/** Count paid usage and outstanding reservations together on the same UTC day. */
+/** Count held meetings and outstanding reservations together on the same UTC day. */
 export function countSpaceMeetingsForDay(prisma: MeetingQuotaReader, spaceId: string, date: Date) {
   const start = meetingUtcDayStart(date.getTime());
   return countSpaceMeetings(prisma, spaceId, {
@@ -815,48 +814,6 @@ function countedMeetings(time: MeetingTime) {
   ] satisfies Prisma.MeetingSessionWhereInput[];
 }
 
-async function countSpaceMeetings(prisma: MeetingQuotaReader, spaceId: string, time: MeetingTime) {
-  const sessions = await prisma.meetingSession.count({
-    where: { spaceId, OR: countedMeetings(time) },
-  });
-  const deletedBotUses = await prisma.meetingAllowanceUse.count({
-    where: { spaceId, countedAt: time },
-  });
-  return sessions + deletedBotUses;
-}
-
-/**
- * Deleting a bot deletes its meetings, so the ones the allowance still counts are kept as uses.
- * Its upcoming reservations are not, unless the meeting already started early.
- */
-export async function keepDeletedBotMeetingsCounted(
-  tx: Prisma.TransactionClient,
-  bot: { spaceId: string; id: string },
-  now = new Date(),
-) {
-  // Both counters look back at most to the start of the previous UTC day.
-  const since = new Date(meetingUtcDayStart(now.getTime()) - DAY_MS);
-  await runAsSystemInTransaction(tx, "keep deleted bot meetings counted", async () => {
-    const used = await tx.meetingSession.findMany({
-      where: {
-        botId: bot.id,
-        spaceId: bot.spaceId,
-        OR: [
-          ...countedMeetings({ gte: since, lte: now }),
-          { scheduledFor: { gt: now }, receivedAt: { not: null } },
-        ],
-      },
-      select: { createdAt: true, scheduledFor: true },
-    });
-    await tx.meetingAllowanceUse.deleteMany({
-      where: { spaceId: bot.spaceId, countedAt: { lt: since } },
-    });
-    if (used.length === 0) return;
-    await tx.meetingAllowanceUse.createMany({
-      data: used.map((row) => ({
-        spaceId: bot.spaceId,
-        countedAt: row.scheduledFor ?? row.createdAt,
-      })),
-    });
-  });
+function countSpaceMeetings(prisma: MeetingQuotaReader, spaceId: string, time: MeetingTime) {
+  return prisma.meetingSession.count({ where: { spaceId, OR: countedMeetings(time) } });
 }

@@ -3,7 +3,6 @@ import type { BotSecretDestination } from "@rakazo/contracts";
 import type { PrismaClient } from "@rakazo/db";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildApprovalAskBlock } from "../approvals/approval-ask.js";
-import { redactToolArgsForReview } from "../approvals/auto-review.js";
 import {
   redactConnectorPayload,
   sanitizeConnectorError,
@@ -14,6 +13,7 @@ import { oauthMaterialSecrets } from "../mcp/mcp-oauth-secrets.js";
 import * as remoteMcp from "../mcp/remote-mcp.js";
 import { sanitizeIntegrationError } from "../providers/integration/composio/composio-connector.js";
 import { PipedreamConnector } from "../providers/integration/pipedream/pipedream-connector.js";
+import { redactToolArgsForReview } from "../runtime/transcript/kept-text.js";
 import { requestWithBotSecret } from "./bot-secrets.js";
 import { EncryptedSecretStore } from "./secrets.js";
 

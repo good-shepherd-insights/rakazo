@@ -26,15 +26,12 @@ export function SpaceSettingOverrides({
   onClose,
   onBusyChange,
   hideUntilCustomized = false,
-  onUpgrade,
   ownsSpace = false,
 }: {
   onClose: () => void;
   onBusyChange?: (busy: boolean) => void;
   /** Shows nothing while the Space follows every account setting. */
   hideUntilCustomized?: boolean;
-  /** Opens billing, offered when a size above the plan is picked. */
-  onUpgrade?: () => void;
   /** The memory provider is the whole Space's, so only its owner customizes it. */
   ownsSpace?: boolean;
 }) {
@@ -190,7 +187,7 @@ export function SpaceSettingOverrides({
           </div>
         ) : null}
         {computerSize.data ? (
-          <ComputerSizeRow scope="space" setting={computerSize.data} onUpgrade={onUpgrade} />
+          <ComputerSizeRow scope="space" setting={computerSize.data} />
         ) : computerSize.isError ? (
           <SettingsRow
             label={<p>{t`Computer size`}</p>}

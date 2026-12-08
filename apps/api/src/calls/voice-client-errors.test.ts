@@ -12,12 +12,7 @@ import {
 import { Hono } from "hono";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { VoiceDeps } from "./voice.js";
-import {
-  mountVoiceHttpRoutes,
-  persistVoiceCredential,
-  voiceCredentialPlaintext,
-  withVoiceConnection,
-} from "./voice.js";
+import { mountVoiceHttpRoutes, persistVoiceCredential, withVoiceConnection } from "./voice.js";
 
 const actor = { userId: "user-1", spaceId: "space-1" } as Actor;
 const voiceOriginEnv = {
@@ -42,6 +37,7 @@ describe("voice HTTP routes answering a typed client error", () => {
     const refusal = new ClientError(kind, "Written for the person", code);
     const deps = {
       prisma: { spaceSettingOverride: { findUnique: vi.fn().mockRejectedValue(refusal) } },
+      env: { agentRuntime: "mastra" },
     } as unknown as VoiceDeps;
     const app = new Hono();
     mountVoiceHttpRoutes(app, deps, async () => actor, voiceOriginEnv);
@@ -68,6 +64,7 @@ describe("voice HTTP routes reporting what they answer", () => {
     installLogger(createLogger({ service: "rakazo-api", sinks: [sink] }));
     const deps = {
       prisma: { spaceSettingOverride: { findUnique: vi.fn().mockRejectedValue(refusal) } },
+      env: { agentRuntime: "mastra" },
     } as unknown as VoiceDeps;
     const app = new Hono();
     mountVoiceHttpRoutes(app, deps, async () => actor, voiceOriginEnv);
@@ -97,55 +94,15 @@ describe("voice HTTP routes reporting what they answer", () => {
   });
 });
 
-describe("a self-hosted voice server's form", () => {
-  const form = { provider: "openai-compatible", allowPrivateEndpoint: true, plaintext: "" };
-
-  it("refuses an address that is not a URL as a bad request, in the same words", () => {
-    expect(() => voiceCredentialPlaintext({ ...form, baseUrl: "not a url" })).toThrow(
-      expect.objectContaining({
-        code: "BAD_REQUEST",
-        message: "Base URL must be an absolute HTTP(S) URL",
-      }),
-    );
-  });
-
-  it("names the transcription server when its address is the one refused", () => {
-    expect(() =>
-      voiceCredentialPlaintext({
-        ...form,
-        baseUrl: "http://100.64.0.10:8810",
-        sttBaseUrl: "ftp://100.64.0.11",
-      }),
-    ).toThrow(
-      expect.objectContaining({
-        code: "BAD_REQUEST",
-        message: "Transcription server URL: Base URL must use http or https",
-      }),
-    );
-  });
-
-  it("lets a failure that is not about the form through as a fault", () => {
-    const fault = new Error("stored settings could not be merged");
-    vi.spyOn(adapters, "serializeOpenAiCompatibleVoiceSecret").mockImplementation(() => {
-      throw fault;
-    });
-
-    let thrown: unknown;
-    try {
-      voiceCredentialPlaintext({ ...form, baseUrl: "http://100.64.0.10:8810" });
-    } catch (error) {
-      thrown = error;
-    }
-
-    expect(thrown).toBe(fault);
-  });
-});
-
 describe("saving a voice connection linked to the model connection", () => {
   const save = (failure: unknown) => {
     vi.spyOn(adapters, "createVoiceProvider").mockReturnValue({ verify: vi.fn() } as never);
     vi.spyOn(adapters, "resolveVoiceKey").mockRejectedValueOnce(failure);
-    const deps = { prisma: {}, secrets: {} } as unknown as VoiceDeps;
+    const deps = {
+      prisma: {},
+      secrets: {},
+      env: { agentRuntime: "mastra" },
+    } as unknown as VoiceDeps;
     return persistVoiceCredential(deps, actor, { provider: "xai", plaintext: "" });
   };
 

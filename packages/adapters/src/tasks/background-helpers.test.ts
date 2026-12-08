@@ -108,7 +108,6 @@ function harness(
       events: { notify: vi.fn(async () => undefined) },
       jobs: { enqueue },
       secretStore: { load: vi.fn(async () => "fake-api-key") },
-      billingEnabled: false,
     },
     run: { id: "run-1", spaceId: "space", userId: "user", trigger: overrides.trigger ?? "user" },
     runId: "run-1",

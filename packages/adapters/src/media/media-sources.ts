@@ -14,10 +14,14 @@ import {
   modelProviderAllowed,
   modelProviderAllowlist,
 } from "../models/model-provider-allowlist.js";
-import type { ModelProviderDefinition } from "../models/model-provider-registry.js";
-import { modelProviderDefinition, modelProviders } from "../models/model-provider-registry.js";
-import { parseModelSecret } from "../models/model-secret.js";
-import type { MediaKind } from "./media-models.js";
+import { loadStoredModelSecret } from "../models/model-selection.js";
+import {
+  OPENAI_IMAGE_MODELS,
+  OpenAIMediaGenerationProvider,
+} from "../providers/media/openai/openai-media.js";
+import { OpenRouterMediaGenerationProvider } from "../providers/media/openrouter/openrouter-media.js";
+import { openRouterMediaModels } from "../providers/media/openrouter/openrouter-media-models.js";
+import type { MediaKind, MediaModelList } from "./media-models.js";
 
 /**
  * What made a generation, saved on its job: the run owner's own model connection, which costs
@@ -80,11 +84,58 @@ export interface MediaSourceDeps {
   mediaGeneration?: MediaGenerationProvider;
 }
 
-type ConnectionMedia = NonNullable<ModelProviderDefinition["media"]>;
+/** What an API key connection to a provider can also generate, which bots then use instead of the hosted provider. */
+interface ConnectionMedia {
+  images?: MediaModelList;
+  video?: MediaModelList;
+  /** A model left out is the list's default. */
+  create(connection: {
+    apiKey: string;
+    imageModel?: string;
+    videoModel?: string;
+  }): MediaGenerationProvider;
+}
+
+const openAIImages: MediaModelList = {
+  defaultModel: OPENAI_IMAGE_MODELS[0]!,
+  models: async () => OPENAI_IMAGE_MODELS.map(({ id, label }) => ({ id, label })),
+};
+const openRouterImages: MediaModelList = {
+  defaultModel: { id: "openai/gpt-image-2", label: "OpenAI: GPT Image 2" },
+  models: () => openRouterMediaModels("images"),
+};
+const openRouterVideo: MediaModelList = {
+  defaultModel: { id: "google/veo-3.1-lite", label: "Google: Veo 3.1 Lite" },
+  models: () => openRouterMediaModels("video"),
+};
+
+/** The model providers whose connections also make media, by provider id. */
+const connectionMediaProviders: Record<string, ConnectionMedia> = {
+  openai: {
+    images: openAIImages,
+    create: ({ apiKey, imageModel }) =>
+      new OpenAIMediaGenerationProvider({
+        apiKey,
+        imageModel: imageModel ?? openAIImages.defaultModel.id,
+      }),
+  },
+  openrouter: {
+    images: openRouterImages,
+    video: openRouterVideo,
+    create: ({ apiKey, imageModel, videoModel }) =>
+      new OpenRouterMediaGenerationProvider({
+        apiKey,
+        imageModel: imageModel ?? openRouterImages.defaultModel.id,
+        videoModel: videoModel ?? openRouterVideo.defaultModel.id,
+      }),
+  },
+};
 
 export function connectionMedia(provider: string): ConnectionMedia | undefined {
   if (!modelProviderAllowed(modelProviderAllowlist(), provider)) return undefined;
-  return modelProviderDefinition(provider)?.media;
+  return Object.hasOwn(connectionMediaProviders, provider)
+    ? connectionMediaProviders[provider]
+    : undefined;
 }
 
 export const ROLE_KIND = { image: "images", video: "video" } as const satisfies Record<
@@ -98,7 +149,10 @@ export async function mediaConnections(
   userId: string,
 ) {
   const connections = await prisma.userModelCredential.findMany({
-    where: { userId, provider: { in: Object.keys(modelProviders).filter(connectionMedia) } },
+    where: {
+      userId,
+      provider: { in: Object.keys(connectionMediaProviders).filter(connectionMedia) },
+    },
     orderBy: newestModelCredentialOrder,
     select: { id: true, provider: true, label: true },
   });
@@ -138,22 +192,18 @@ async function connectionProvider(
   });
   const media = connection && connectionMedia(connection.provider);
   if (!media) return undefined;
-  const row = await deps.prisma.secret.findFirst({
-    where: { id: connection.secretId, userId, spaceId: null },
-  });
-  if (!row) return undefined;
-  const plaintext = await deps.secretStore.load(row.ciphertext, row.id);
-  let secret: ReturnType<typeof parseModelSecret>;
-  try {
-    secret = parseModelSecret(plaintext);
-  } catch {
-    // A secret that decrypts but does not parse is as unusable as a removed connection.
+  const secret = await loadStoredModelSecret(
+    deps.prisma,
+    deps.secretStore,
+    userId,
+    connection.secretId,
+  );
+  if (secret.status === "missing") return undefined;
+  if (secret.status === "unreadable") {
     getLogger().warn("media.connection_secret_unreadable", { "media.connection_id": connectionId });
     return undefined;
   }
-  return secret.kind === "api_key"
-    ? media.create({ apiKey: secret.key, zeroDataRetention: secret.zeroDataRetention, ...models })
-    : undefined;
+  return media.create({ apiKey: secret.plaintext, ...models });
 }
 
 /** The provider that made, or will keep checking, a video job saved with this source. */
@@ -213,4 +263,13 @@ export async function resolveRunMediaSources(
     };
   };
   return { image: source("image", image), video: source("video", video) };
+}
+
+/** Whether this member's bots can make images, as a run would resolve them. */
+export async function imageGenerationAvailable(
+  deps: MediaSourceDeps,
+  scope: { userId: string; spaceId: string },
+): Promise<boolean> {
+  const image = (await resolveRunMediaSources(deps, scope)).image;
+  return Boolean(await image?.());
 }

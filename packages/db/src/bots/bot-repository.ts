@@ -8,7 +8,7 @@ import type {
   SpaceBot,
 } from "@rakazo/contracts";
 import {
-  canonicalPiProviderId,
+  canonicalProviderId,
   DEFAULT_NEW_BOT_AVATAR_SET,
   disabledBuiltinToolSet,
   InstructionVersionSchema,
@@ -144,7 +144,7 @@ function mapBot(
     updatedAt: updatedAt.toISOString(),
     voiceId: bot.voiceId ?? null,
     autoSpeak: bot.autoSpeak ?? false,
-    modelProvider: bot.modelProvider ? canonicalPiProviderId(bot.modelProvider) : null,
+    modelProvider: bot.modelProvider ? canonicalProviderId(bot.modelProvider) : null,
     modelId: bot.modelId ?? null,
     modelCredentialId: bot.modelCredentialId ?? null,
     thinkingLevel: (bot.thinkingLevel as Bot["thinkingLevel"]) ?? null,

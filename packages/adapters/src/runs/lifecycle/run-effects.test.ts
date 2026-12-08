@@ -3,7 +3,7 @@ import { RunHistoryWriteError } from "@rakazo/db";
 import { describe, expect, it, vi } from "vitest";
 import {
   buildApprovalContinuation,
-  legacyPiToolCallId,
+  legacyToolCallId,
   recordEffect,
   runScopedToolExecutionId,
 } from "./run-effects.js";
@@ -249,7 +249,7 @@ describe("executor tool effect ownership", () => {
     expect(runScopedToolExecutionId("a:b", "c")).not.toBe(runScopedToolExecutionId("a", "b:c"));
   });
   it.each(["main", JSON.stringify(["pi-tool", "main", "delegate-a"])])(
-    "stops an upgraded Pi retry when old raw IDs cannot prove agent ownership",
+    "stops an upgraded retry when old raw IDs cannot prove agent ownership",
     async (namespace) => {
       const f = fixture([effect("call_1", "one")]);
       const id = JSON.stringify(["pi-tool", namespace, "call_1"]);
@@ -268,7 +268,7 @@ describe("executor tool effect ownership", () => {
     },
   );
   it.each([run("foreign"), run("one", "foreign-space")])(
-    "ignores foreign pre-upgrade raw Pi records",
+    "ignores foreign pre-upgrade raw records",
     async (foreign) => {
       const f = fixture([effect("call_1", foreign.id, foreign.spaceId)]);
       const id = JSON.stringify(["pi-tool", "main", "call_1"]);
@@ -286,8 +286,8 @@ describe("executor tool effect ownership", () => {
       expect(f.append).not.toHaveBeenCalled();
     },
   );
-  it("decodes only the exact Pi backend tuple shape", () => {
-    expect(legacyPiToolCallId(JSON.stringify(["pi-tool", "main", "call_1"]))).toBe("call_1");
+  it("decodes only the exact old backend tuple shape", () => {
+    expect(legacyToolCallId(JSON.stringify(["pi-tool", "main", "call_1"]))).toBe("call_1");
     for (const invalid of [
       "call_1",
       ["other", "main", "call_1"],
@@ -296,7 +296,7 @@ describe("executor tool effect ownership", () => {
       ["pi-tool", "main", 1],
     ]) {
       expect(
-        legacyPiToolCallId(typeof invalid === "string" ? invalid : JSON.stringify(invalid)),
+        legacyToolCallId(typeof invalid === "string" ? invalid : JSON.stringify(invalid)),
       ).toBeUndefined();
     }
   });

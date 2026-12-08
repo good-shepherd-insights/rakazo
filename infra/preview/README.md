@@ -5,7 +5,7 @@ linked from a comment on the pull request and updated on each push. Sign in with
 `preview@example.com` / `rakazo-preview-demo` (the sign-in page has a button for it), or sign up.
 
 A preview is one Fly.io machine holding Postgres and the whole app, with every outside service
-emulated: scripted model replies, fake computers, and emulated billing and cloud agents. Fly's
+emulated: scripted model replies, fake computers, and emulated cloud agents. Fly's
 proxy suspends the machine a few minutes after the last visit and resumes it on the next one.
 Resuming normally avoids restarting the app. A new image or a lost snapshot needs a cold start;
 migrations and demo-account setup run once per image on each database. Data survives sleeps and

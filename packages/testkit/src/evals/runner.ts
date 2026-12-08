@@ -39,7 +39,7 @@ import { EvalFailure, judgeOutcome, observe, settle, withinDeadline } from "./gr
 import type { HistoryMessage } from "./history-fixtures.js";
 import type { DiagnosticToolObservation, HistoryDiagnostic } from "./history-observer.js";
 import type { EvalJudge } from "./judge.js";
-import type { CacheDecisionMeasurement, EvalPricing } from "./measurement.js";
+import type { EvalPricing } from "./measurement.js";
 import { measureCalls } from "./measurement.js";
 import type { FailureCategory, TrialResult } from "./report.js";
 import { emptyTrial, evidenceSnapshot, redact } from "./report.js";
@@ -63,7 +63,6 @@ export type EvalApp = {
   harnessIssues?: readonly string[];
   awaitIdle?: () => Promise<void>;
   finalizeBackground?: () => Promise<void>;
-  cacheDecisions?: readonly CacheDecisionMeasurement[];
   historyDiagnostics?: readonly HistoryDiagnostic[];
   toolLoopDiagnostics?: readonly DiagnosticToolObservation[];
   toolCallObservations?: readonly ObservedToolCall[];
@@ -151,7 +150,7 @@ export async function runTrial(
   let walletCookie: string | undefined;
   let messagingAddress = "";
   let messagingOriginThreadId: string | null = null;
-  const secrets = [options.connection.apiKey ?? "", options.connection.baseUrl ?? ""];
+  const secrets = [options.connection.apiKey ?? ""];
   // The deployment's own model already serves every bot that names none.
   const botModel = options.deploymentModel
     ? {}
@@ -1526,21 +1525,15 @@ export async function runTrial(
         : undefined;
       Object.assign(
         result,
-        measureCalls(
-          [...seenUsage.values()],
-          options.pricing,
-          options.connection.cacheCapabilities?.minimumTokens,
-          pricedModel,
-        ),
+        measureCalls([...seenUsage.values()], options.pricing, undefined, pricedModel),
       );
       result.stepAccounting = measureWorkflowSteps(
         [...seenUsage.values()],
         runSteps,
         options.pricing,
-        options.connection.cacheCapabilities?.minimumTokens,
+        undefined,
         pricedModel,
       );
-      result.cacheDecisions = handles.cacheDecisions ? [...handles.cacheDecisions] : [];
       result.historyDiagnostics = handles.historyDiagnostics ? [...handles.historyDiagnostics] : [];
       result.toolLoopDiagnostics = handles.toolLoopDiagnostics
         ? [...handles.toolLoopDiagnostics]

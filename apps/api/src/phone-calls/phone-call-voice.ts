@@ -1,13 +1,9 @@
 import type { RealtimeVoiceSession, RealtimeVoiceSessionRequest } from "@rakazo/adapter-kit";
 import type { PhoneCallOwner } from "@rakazo/adapters";
+import { createVoiceProvider } from "@rakazo/adapters";
 import { runAsTenant } from "@rakazo/db";
 import type { VoiceDeps } from "../calls/voice.js";
-import {
-  loadDefaultVoiceCredential,
-  voiceContext,
-  voiceProviderFor,
-  withVoiceConnection,
-} from "../calls/voice.js";
+import { loadDefaultVoiceCredential, voiceContext, withVoiceConnection } from "../calls/voice.js";
 import { hasCredentialVoiceConsent } from "../voice/credential-consent.js";
 
 /**
@@ -21,16 +17,12 @@ export async function openPhoneCallRealtime(
 ): Promise<RealtimeVoiceSession> {
   const actor = { userId: owner.userId, spaceId: owner.spaceId };
   return runAsTenant(actor, async () => {
-    const loaded = await loadDefaultVoiceCredential(deps, actor, undefined, request.signal);
+    const loaded = await loadDefaultVoiceCredential(deps, actor);
     if (!loaded || loaded.deployment) throw new Error("No voice connection of the user's own");
     const { provider: providerId } = loaded.cred;
-    const consents = await Promise.all(
-      (["synthesize", "transcribe"] as const).map((operation) =>
-        hasCredentialVoiceConsent(deps.prisma, actor, providerId, loaded.apiKey, operation),
-      ),
-    );
-    if (!consents.every(Boolean)) throw new Error("The user has not allowed this voice provider");
-    const provider = await voiceProviderFor(deps, providerId);
+    if (!(await hasCredentialVoiceConsent(deps.prisma, actor, providerId)))
+      throw new Error("The user has not allowed this voice provider");
+    const provider = createVoiceProvider(providerId);
     if (!provider.openRealtimeSession) throw new Error("The voice provider has no live sessions");
     return withVoiceConnection(providerId, loaded.linked, () =>
       provider.openRealtimeSession!(

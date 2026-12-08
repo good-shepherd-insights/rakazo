@@ -45,7 +45,6 @@ export const AUDITED_PROCEDURES: Record<string, AuditedProcedure> = {
     kind: "organization_login_session",
     fields: ["loginId"],
   },
-  "models.finishOAuth": { type: "credential.created", kind: "model" },
   "models.disconnect": { type: "credential.deleted", kind: "model", fields: ["provider"] },
   "mcp.servers.create": { type: "credential.created", kind: "mcp" },
   "mcp.servers.createForBots": { type: "credential.created", kind: "mcp" },

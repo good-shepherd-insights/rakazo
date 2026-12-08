@@ -1,6 +1,7 @@
 /** Offline provider HTTP; the public catalog deliberately accepts rejected keys. */
 export function createModelConnectionFixtureFetch(
-  catalog: ReadonlyArray<{ provider: string; id: string }>,
+  /** The ids OpenRouter's model list returns. */
+  openRouterModels: readonly string[],
 ): typeof fetch {
   return async (input, init) => {
     const request = new Request(input, init);
@@ -16,9 +17,7 @@ export function createModelConnectionFixtureFetch(
     }
     if (request.url === "https://openrouter.ai/api/v1/models") {
       return Response.json({
-        data: catalog
-          .filter((model) => model.provider === "openrouter")
-          .map((model) => ({ id: model.id })),
+        data: openRouterModels.map((id) => ({ id })),
       });
     }
     if (request.url === "https://ollama.com/v1/models") {

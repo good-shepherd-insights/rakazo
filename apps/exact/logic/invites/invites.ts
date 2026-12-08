@@ -1,15 +1,11 @@
-import { formatMinorAmount } from "@rakazo/core/spending";
 import type { Result, Sources } from "../../app.contract.d.ts";
-import { ApiError, auth, KEPT, reply, rethrowBake, rpc } from "../api/client.ts";
-import { issuedToken } from "../auth/session.ts";
+import { ApiError, rethrowBake, rpc } from "../api/client.ts";
 
 type Preview = Result<"spaceInvite">;
 
 // An invite names its own Space, so a remembered one that is no longer available must not send the
 // request through the Space it names and away from the invite.
 const NO_SPACE = { space: null } as const;
-
-const UNVERIFIED = "CREDIT_CODE_EMAIL_UNVERIFIED";
 
 /** The server refusing the request: used, expired or unknown, or meant for another address. */
 function refused(error: unknown): error is ApiError {
@@ -40,7 +36,7 @@ async function joined(
 // Only "not found" means an invitation is gone; any other refusal says why in its own words.
 const invitationReason = (error: ApiError) => (error.status === 404 ? "" : error.message);
 
-/** Where a pasted invite, invitation or code link opens in the app, "" for none of them. */
+/** Where a pasted invite or invitation link opens in the app, "" for none of them. */
 export function invitePath(text: string): string {
   let url: URL;
   try {
@@ -57,7 +53,6 @@ export function invitePath(text: string): string {
   if (rest.length > 0) return "";
   if ((kind === "invite" || kind === "join") && value)
     return `/${kind}/${encodeURIComponent(value)}`;
-  if (kind === "redeem") return value ? `/redeem/${encodeURIComponent(value)}` : "/redeem";
   return "";
 }
 
@@ -67,8 +62,6 @@ export const inviteSources: Pick<
   | "acceptSpaceInvite"
   | "organizationInvitation"
   | "acceptOrganizationInvitation"
-  | "redeemCode"
-  | "sendVerificationCode"
   | "openInviteLink"
 > = {
   spaceInvite: async ([token], store) => {
@@ -118,40 +111,6 @@ export const inviteSources: Pick<
       () => rpc(store, "organizations/invitations/accept", { invitationId }, NO_SPACE),
       invitationReason,
     ),
-
-  // Redeeming needs a confirmed email address. Signing in with an emailed code confirms it, so a
-  // code typed in comes first; the session it starts replaces this one, for the same account.
-  redeemCode: async ([code, otp, email], store) => {
-    const none: Result<"redeemCode"> = { error: "", unverified: false, verified: false, added: "" };
-    try {
-      if (otp) {
-        const answer = await auth<{ token?: string | null }>(store, "sign-in/email-otp", {
-          method: "POST",
-          body: { email, otp },
-        });
-        const token = issuedToken(answer);
-        if (token) store.set(KEPT.token, token);
-        none.verified = true;
-      }
-      const { creditCents } = await rpc(store, "billing/redeemCreditCode", { code: code.trim() });
-      return {
-        ...none,
-        added: formatMinorAmount(creditCents, "USD", undefined, { wholeWithoutCents: true }),
-      };
-    } catch (error) {
-      if (error instanceof ApiError && error.code === UNVERIFIED)
-        return { ...none, error: error.message, unverified: true };
-      return { ...none, error: failure(error) };
-    }
-  },
-
-  sendVerificationCode: ([email], store) =>
-    reply(async () => {
-      await auth(store, "email-otp/send-verification-otp", {
-        method: "POST",
-        body: { email, type: "sign-in" },
-      });
-    }),
 
   openInviteLink: async ([text]) => {
     const path = invitePath(text);

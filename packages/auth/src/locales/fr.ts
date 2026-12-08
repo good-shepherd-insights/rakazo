@@ -24,7 +24,6 @@ export const FR_MESSAGES: Record<string, string> = {
   "Enter this code in Rakazo to confirm it's you:":
     "Saisissez ce code dans Rakazo pour confirmer que c’est bien vous :",
   Unsubscribe: "Se désabonner",
-  "Open Rakazo": "Ouvrez Rakazo",
   "We received your Rakazo plugin": "Nous avons reçu votre plugin Rakazo",
   "Thanks for submitting a plugin to the Rakazo marketplace.":
     "Merci d’avoir proposé un plugin sur la marketplace Rakazo.",
@@ -49,12 +48,6 @@ export const FR_MESSAGES: Record<string, string> = {
     "Vos modifications de la page {name} sont approuvées.",
   "We couldn't approve your changes to the {name} page.":
     "Nous n'avons pas pu approuver vos modifications de la page {name}.",
-  "Your saved computer files will be deleted":
-    "Les fichiers enregistrés de votre ordinateur vont être supprimés",
-  "Your saved computer files will be deleted on {date} unless you resubscribe.":
-    "Les fichiers enregistrés de votre ordinateur seront supprimés le {date}, sauf si vous vous réabonnez.",
-  "Your saved computer files will be deleted on {date} unless you choose a plan.":
-    "Les fichiers enregistrés de votre ordinateur seront supprimés le {date}, sauf si vous choisissez une offre.",
   "{inviter} invited you to {organization} on Rakazo":
     "{inviter} vous a invité à rejoindre {organization} sur Rakazo",
   "{inviter} invited you to join {organization} on Rakazo.":

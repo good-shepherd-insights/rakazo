@@ -20,8 +20,6 @@ const result: FlowResult = {
   toolCalls: 3,
   toolCounts: {},
   durationMs: 10_000,
-  botCostUsd: 0.01,
-  harnessCostUsd: null,
   harnessTokens: { input: 0, output: 0 },
 };
 

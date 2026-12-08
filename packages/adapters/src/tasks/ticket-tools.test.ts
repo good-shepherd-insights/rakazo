@@ -4,7 +4,7 @@ import {
   TICKET_TITLE_MAX_LENGTH,
 } from "@rakazo/contracts";
 import { describe, expect, it, vi } from "vitest";
-import { TOOL_RESULT_TEXT_LIMIT } from "../runtime/pi/pi-runtime-limits.js";
+import { TOOL_RESULT_TEXT_LIMIT } from "../runtime/tools/tool-results.js";
 import {
   commentTicket,
   createTicket,

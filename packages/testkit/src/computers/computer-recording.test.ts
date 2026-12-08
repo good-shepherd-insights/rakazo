@@ -183,7 +183,7 @@ describe("sanitized real-model computer recordings", () => {
     }
   });
 
-  it("aborts a real Pi HTTP stream after the download and resumes without repeating the side effect", async () => {
+  it("stops the run's model stream after the download and resumes without repeating the side effect", async () => {
     const fixture = await setup();
     const controller = new AbortController();
     const interruptedContext = { ...fixture.context, signal: controller.signal };
@@ -208,9 +208,7 @@ describe("sanitized real-model computer recordings", () => {
         fixture.computer,
         interruptedContext,
       );
-      await expect(
-        executeContactsJourney(emulator.model, recorder, interruptedContext),
-      ).rejects.toThrow(/aborted/i);
+      await executeContactsJourney(emulator.model, recorder, interruptedContext);
       emulator.assertComplete();
       expect(held).toBe(true);
       expect(controller.signal.aborted).toBe(true);

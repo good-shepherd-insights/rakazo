@@ -1,11 +1,6 @@
 import { expect, it } from "vitest";
 import { gradeHistory, historyFixture } from "./history-fixtures.js";
-import {
-  measureCalls,
-  SpendBudget,
-  summarizeCacheDecisions,
-  validatePricing,
-} from "./measurement.js";
+import { measureCalls, SpendBudget, validatePricing } from "./measurement.js";
 
 const pricing = {
   source: "fixture",
@@ -86,7 +81,7 @@ it("settles a bounded reservation at the call's own reported or catalog-estimate
     inputTokens: 10,
     outputTokens: 4,
     costUsd: 0.02,
-    costSource: "pi-catalog-estimate",
+    costSource: "provider-reported",
   });
   expect(budget.usedUsd).toBeCloseTo(0.022);
 });
@@ -104,7 +99,7 @@ it("keeps eval-model reservations working after a bounded call reports one-hour 
   expect(budget.usedUsd).toBeCloseTo(0.01);
   expect(() => budget.reserve(100, 10)).not.toThrow();
 });
-it("prices another model's reported call at its own charge when the pricing covers the eval model", () => {
+it("prices another model's provider-reported call at its own charge when the pricing covers the eval model", () => {
   const evalModel = { provider: "compatible", modelId: "cheap-eval-model" };
   const catalogued = measureCalls(
     [
@@ -124,7 +119,7 @@ it("prices another model's reported call at its own charge when the pricing cove
         inputTokens: 10,
         outputTokens: 4,
         costUsd: 0.36,
-        costSource: "pi-catalog-estimate",
+        costSource: "provider-reported",
       },
     ],
     pricing,
@@ -132,7 +127,7 @@ it("prices another model's reported call at its own charge when the pricing cove
     evalModel,
   );
   expect(catalogued.costUsd).toBeCloseTo(0.001 + 0.36);
-  expect(catalogued.costSources).toEqual(["explicit-pricing-estimate", "pi-catalog-estimate"]);
+  expect(catalogued.costSources).toEqual(["explicit-pricing-estimate", "provider-reported"]);
   expect(
     measureCalls(
       [
@@ -184,25 +179,6 @@ it("uses long-context rates and bounds missing cache classifications", () => {
   const id = budget.reserve(100, 10);
   budget.settleUsage(id, { inputTokens: 50, outputTokens: 10, totalTokens: 110 });
   expect(budget.usedUsd).toBeCloseTo(0.00044);
-});
-
-it("cache telemetry compares predictions only against known observations", () => {
-  const base = {
-    estimatedInputTokens: 100,
-    droppedMessages: 2,
-    truncatedToolResults: 1,
-    costUsd: 0.01,
-    cacheReadTokens: 50,
-  };
-  const telemetry = summarizeCacheDecisions([
-    { ...base, predictedCache: "likely-warm", observedReuse: true },
-    { ...base, predictedCache: "likely-cold", observedReuse: true },
-    { ...base, predictedCache: "unknown", observedReuse: null },
-  ]);
-  expect(telemetry.observedHits).toBe(2);
-  expect(telemetry.unavailableObservations).toBe(1);
-  expect(telemetry.predictionAccuracy).toBe(0.5);
-  expect(telemetry.byPrediction["likely-warm"]!.costUsd).toBe(0.01);
 });
 
 it("prices one-hour writes as a subset without charging them twice", () => {

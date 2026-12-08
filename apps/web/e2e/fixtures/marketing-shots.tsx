@@ -1,5 +1,5 @@
 import { I18nProvider } from "@lingui/react";
-import type { Bot, Me, ModelCatalogEntry } from "@rakazo/contracts";
+import type { Bot } from "@rakazo/contracts";
 import { defaultCronPreset } from "@rakazo/core";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -7,10 +7,8 @@ import { createRoot } from "react-dom/client";
 import { AskCard } from "../../src/components/messages/AskCard";
 import { bootstrapI18n, i18n } from "../../src/lib/locale/i18n";
 import { queryClient } from "../../src/lib/query/query";
-import { rpc } from "../../src/lib/query/rpc";
 import type { RoutineDraftState } from "../../src/lib/routines/routine-draft";
 import { RoutineEditor } from "../../src/pages/routines/RoutineEditor";
-import { SettingsOverlay } from "../../src/pages/settings/SettingsOverlay";
 import { BotSettings } from "../../src/pages/shell/bots/bot-panel";
 import { CreateBotDialog } from "../../src/pages/shell/bots/create-bot-dialog";
 import "../../src/styles.css";
@@ -33,14 +31,12 @@ const demoRpc: Record<string, unknown> = {
       providerName: "OpenAI",
       id: "gpt-4.1",
       label: "GPT-4.1",
-      billing: "",
     },
     {
       provider: "openai",
       providerName: "OpenAI",
       id: "gpt-4.1-mini",
       label: "GPT-4.1 mini",
-      billing: "",
     },
   ],
   me: null,
@@ -240,119 +236,7 @@ function ApprovalShot() {
   );
 }
 
-const subscriptionMe: Me = {
-  labs: [],
-  ticketBoardEnabled: false,
-  labsAvailable: [],
-  navLinks: [],
-  phoneCallsEnabled: false,
-  userId: "user-demo",
-  email: "ada@example.test",
-  name: "Ada",
-  spaceId: "space-demo",
-  isDeploymentOwner: true,
-  isAdmin: false,
-  needsModel: false,
-  defaultProvider: "anthropic",
-  defaultModel: "claude-sonnet-5-5",
-  hostCredentialProvider: null,
-  hostCredentialSource: null,
-  computerHost: "docker",
-  canChooseHostComputer: true,
-  sandboxProvider: "docker",
-  mcpStdioEnabled: false,
-  avatarStyle: "organic",
-  billingEnabled: false,
-};
-
-const subscriptionCatalog: ModelCatalogEntry[] = [
-  {
-    provider: "anthropic",
-    providerName: "Anthropic",
-    id: "claude-sonnet-5-5",
-    label: "Claude Sonnet 5.5",
-    billing: "",
-    auth: "both",
-    oauthLabel: "Sign in with Claude",
-    authHint: "Claude Pro/Max / key",
-    subscription: true,
-    signIn: "auth-url",
-    reasoning: true,
-    thinkingLevels: ["low", "medium", "high", "xhigh", "max"],
-  },
-  {
-    provider: "openai-codex",
-    providerName: "OpenAI Codex",
-    id: "gpt-6.1-sol",
-    label: "GPT-6.1 Sol",
-    billing:
-      "Sign in with ChatGPT Plus or Pro. Uses your OpenAI subscription. Rakazo does not pay.",
-    auth: "oauth",
-    oauthLabel: "Sign in with ChatGPT",
-    authHint: "ChatGPT Plus/Pro",
-    subscription: true,
-    signIn: "device-code",
-    reasoning: true,
-    thinkingLevels: ["low", "medium", "high", "xhigh", "max"],
-  },
-  {
-    provider: "xai",
-    providerName: "xAI",
-    id: "grok-4.6",
-    label: "grok-4.6",
-    billing: "Sign in with SuperGrok or X Premium, or paste an xAI API key. Rakazo does not pay.",
-    auth: "both",
-    oauthLabel: "Sign in with SuperGrok or X Premium",
-    authHint: "SuperGrok / key",
-    subscription: true,
-    signIn: "device-code",
-    reasoning: true,
-    thinkingLevels: ["low", "medium", "high", "xhigh"],
-  },
-];
-
-function SubscriptionShot() {
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      const text = document.body.textContent ?? "";
-      if (text.includes("Sign in with Claude") && text.includes("Claude Sonnet 5.5")) {
-        setReady(true);
-        window.clearInterval(timer);
-      }
-    }, 50);
-    return () => window.clearInterval(timer);
-  }, []);
-  return (
-    <main
-      data-ready={ready ? "true" : "false"}
-      className="min-h-screen bg-background text-foreground"
-    >
-      <SettingsOverlay
-        shellRpc={rpc}
-        email="ada@example.test"
-        name="Ada"
-        section="models"
-        onSectionChange={() => undefined}
-        timezone="UTC"
-        onTimezoneChange={async () => undefined}
-        labs={[]}
-        labsAvailable={[]}
-        onLabsChange={async () => undefined}
-        onClose={() => undefined}
-      />
-    </main>
-  );
-}
-
 const view = new URLSearchParams(location.search).get("view") ?? "create";
-
-if (view === "subscription") {
-  demoRpc.me = subscriptionMe;
-  demoRpc["models/list"] = subscriptionCatalog;
-  demoRpc["models/credentials"] = [];
-  demoRpc["models/backups"] = [];
-}
 
 void bootstrapI18n("en").then(() => {
   const shot =
@@ -362,8 +246,6 @@ void bootstrapI18n("en").then(() => {
       <RoutineShot />
     ) : view === "approval" ? (
       <ApprovalShot />
-    ) : view === "subscription" ? (
-      <SubscriptionShot />
     ) : (
       <CreateShot />
     );

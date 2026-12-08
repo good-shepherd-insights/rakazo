@@ -7,6 +7,7 @@ import type {
 import type { PrismaClient, ThreadEvents } from "@rakazo/db";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { updateChildBot } from "../bots/child-bot-settings.js";
+import { getProviderConfig } from "../providers/agent-runtime/mastra/mastra-model-registry.js";
 import {
   ROUTINE_CHAT_TRIGGER_NOTE,
   ROUTINE_WEBHOOK_SETUP_NOTE,
@@ -170,7 +171,6 @@ function fakeFleet(input: {
     prisma: prisma as unknown as PrismaClient,
     modelChange: {
       secretStore: { load: vi.fn() },
-      refreshExpiredCredential: vi.fn(),
       defaultModel: async () => ({ provider: null, model: null }),
     },
   };
@@ -478,10 +478,12 @@ describe("prepareFleetRequest set_child_bot_model", () => {
     });
   });
 
-  it("uses catalog display names on the card", async () => {
+  it("names the provider as Mastra's registry does on the card", async () => {
+    const config = getProviderConfig("anthropic")!;
+    const modelId = config.models[0]!;
     const { deps } = fakeFleet({
       bots: fleet.bots.map((bot) =>
-        bot.id === "bot-scout" ? { ...bot, modelProvider: "scripted", modelId: "scripted" } : bot,
+        bot.id === "bot-scout" ? { ...bot, modelProvider: "anthropic", modelId } : bot,
       ),
     });
     const prepared = await prepareFleetRequest(deps, run, "set_child_bot_model", {
@@ -491,7 +493,7 @@ describe("prepareFleetRequest set_child_bot_model", () => {
     expect(prepared).toMatchObject({
       ok: true,
       summary: {
-        lines: ["From: Scripted: Scripted runtime (local verification)", "To: Default model"],
+        lines: [`From: ${config.name}: ${modelId}`, "To: Default model"],
       },
     });
   });
@@ -563,7 +565,7 @@ describe("prepareFleetRequest set_child_bot_model", () => {
       }),
     ).toEqual({
       ok: false,
-      error: "Thinking level must be one of: off, minimal, low, medium, high, xhigh, max",
+      error: "Thinking level must be one of: off, low, medium, high, xhigh, max",
     });
   });
 

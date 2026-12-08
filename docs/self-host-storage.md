@@ -20,7 +20,6 @@ survive a restart, so each API and worker replica can use its own scratch direct
 | `staging/`                                     | Scratch for saves, removed at startup. It needs free space for the largest home you want saved.                                             |
 | `mcp-packages/`                                | Packages each process installs on first use; set `MCP_PACKAGES_DIR` to put them elsewhere.                                                  |
 | `artifacts/`, `push-tokens/`                   | Nothing new. Only an install that started without object storage has files here; see [shared storage migration](#shared-storage-migration). |
-| `pi-sessions/`                                 | Only with `PI_SESSION_RECORDING=true`. Each process keeps its own files, so leave it off or share the directory.                            |
 
 Docker computers mount their cached home straight from the Docker host's `DATA_DIR/homes`, so the
 API and worker that start them need that directory on the same host. Remote computer providers,

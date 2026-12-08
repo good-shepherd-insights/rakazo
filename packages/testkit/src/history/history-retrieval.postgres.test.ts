@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { ComposioConnector, FakeComposioClient } from "@rakazo/adapters";
+import { ComposioConnector, estimateTextTokens, FakeComposioClient } from "@rakazo/adapters";
 import type { PrismaClient } from "@rakazo/db";
 import { describe, expect, it } from "vitest";
 import { discardBotIntroRun } from "../discard-bot-intro.js";
@@ -27,7 +27,10 @@ describe.skipIf(!enabled)("history retrieval through executor", () => {
       const serialized = JSON.stringify(request.messages);
       expect(serialized).toContain("Aurora batch size must remain 37");
       expect(serialized).toContain("Approval pending: only prepare a proposal");
-      expect(serialized).not.toContain("old-filler-1:");
+      // Mastra replays the chat while it fits the model's window, dropping the oldest messages
+      // that do not (behavior-differences.md, "Context fitting").
+      expect(serialized).toContain("old-filler-100:");
+      expect(estimateTextTokens(serialized)).toBeLessThan(160_000 - 4096);
     };
     const assertRedacted = (request: ModelEmulatorRequest) => {
       assertActiveState(request);
@@ -217,7 +220,7 @@ describe.skipIf(!enabled)("history retrieval through executor", () => {
         webOrigin: origin,
         dataDir,
         sandboxProvider: "fake",
-        agentRuntime: "pi",
+        agentRuntime: "mastra",
         wakeupDriver: "memory",
         signupsEnabled: "true",
         composio: new ComposioConnector({ client: new FakeComposioClient() }),
@@ -257,8 +260,6 @@ describe.skipIf(!enabled)("history retrieval through executor", () => {
         baseUrl: model.baseUrl,
         // This fixture verifies long group paging, not the compatible-model
         // fallback window. Tiny-window metadata retry behavior has separate coverage.
-        contextWindow: 160_000,
-        maxTokens: 4096,
       });
       const bot = await rpc<{ id: string }>("bots/create", {
         name: "History fixture",

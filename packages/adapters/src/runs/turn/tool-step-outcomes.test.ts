@@ -3,6 +3,11 @@ import { RUN_TRIGGERS } from "@rakazo/contracts";
 import { appendToolCallSegment } from "@rakazo/core";
 import { getLogger } from "@rakazo/logging";
 import { describe, expect, it, vi } from "vitest";
+import {
+  keptToolResult,
+  TOOL_CALL_TEXT_MAX_CHARS,
+  TOOL_REPLY_RESULTS_MAX_CHARS,
+} from "../../runtime/transcript/kept-text.js";
 import type { ReplyState, RunContext } from "../assembly/run-context.js";
 import { redactBlocks } from "../assembly/run-messages.js";
 import { withReplyToolOutcomes } from "../lifecycle/run-progress.js";
@@ -12,11 +17,8 @@ import {
   IMAGE_NOT_KEPT,
   keepToolStepResult,
   keptToolArguments,
-  keptToolResult,
   runReplaysToolHistory,
   saveLatestStepScreenshot,
-  TOOL_CALL_TEXT_MAX_CHARS,
-  TOOL_REPLY_RESULTS_MAX_CHARS,
 } from "./tool-step-calls.js";
 
 const base = { name: "shell", executionId: "call-1", durationMs: 5 };

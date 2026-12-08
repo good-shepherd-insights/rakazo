@@ -1,7 +1,4 @@
-import {
-  OrganizationModelConnectInputSchema,
-  organizationModelProviders,
-} from "@rakazo/contracts/model-connections";
+import { OrganizationModelConnectInputSchema } from "@rakazo/contracts/model-connections";
 import { sanitizeModelConnectionError } from "@rakazo/core/model-connection-error";
 import type { Sources } from "../../app.contract.d.ts";
 import { ApiError, Refusal, reply, rpc } from "../api/client.ts";
@@ -20,30 +17,18 @@ export const organizationModelSources: Pick<
     const data = await rpc(store, "models/organizationConnections/available", undefined, request);
     const catalog = data.canManage ? await rpc(store, "models/list", undefined, request) : [];
     const providers = connectableProviders(catalog);
-    const customEndpoints = new Set(
-      catalog.filter((entry) => entry.endpointPresets !== undefined).map((entry) => entry.provider),
-    );
     return {
       scope,
       loaded: true,
       canManage: data.canManage,
       connections: data.connections.map(({ id, label }) => ({ key: id, title: label })),
-      providers: organizationModelProviders(
-        providers.map((provider) => ({ ...provider, id: provider.provider })),
-      ).map(({ id, name }) => ({
-        key: id,
-        title: name,
-        customEndpoint: customEndpoints.has(id),
-      })),
+      providers: providers.map(({ provider, name }) => ({ key: provider, title: name })),
     };
   },
   addOrganizationModel: async ([scope, draft], store) => {
     const result = await reply(async () => {
       const request = organizationRequest(store, scope);
-      const form = OrganizationModelConnectInputSchema.safeParse({
-        ...draft,
-        baseUrl: draft.baseUrl.trim() || undefined,
-      });
+      const form = OrganizationModelConnectInputSchema.safeParse(draft);
       if (!form.success) throw new Refusal("Check the model settings and try again.");
       try {
         await rpc(store, "models/organizationConnections/create", form.data, {

@@ -2,7 +2,6 @@ import type { AdapterContext } from "@rakazo/adapter-kit";
 import {
   computerControlExpireJobKey,
   isSandboxProviderOutage,
-  SandboxAllowanceUsedError,
   SandboxUnavailableError,
   SandboxUnresponsiveError,
   WorkspaceTooLargeError,
@@ -629,10 +628,7 @@ export async function performComputerUpdate(deps: Deps, updateId: string) {
         ))
           ? error
           : undefined;
-      const expected =
-        error instanceof SandboxAllowanceUsedError || isSandboxProviderOutage(error)
-          ? error
-          : keptUnsaved;
+      const expected = isSandboxProviderOutage(error) ? error : keptUnsaved;
       // Background operations retry, but this requested maintenance ends as failed below.
       const failedProviderOperation =
         error instanceof SandboxUnavailableError || error instanceof SandboxUnresponsiveError;

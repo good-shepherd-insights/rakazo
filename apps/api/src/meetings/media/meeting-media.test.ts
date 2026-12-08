@@ -1,6 +1,10 @@
 import type { AgentRunRequest, AgentRuntime, VoiceProvider } from "@rakazo/adapter-kit";
 import { ModelAccountError, VoiceAccountError } from "@rakazo/adapter-kit";
-import { NoVoiceConfigured, UnavailableModelForAuthError } from "@rakazo/adapters";
+import {
+  createVoiceProvider,
+  NoVoiceConfigured,
+  UnavailableModelForAuthError,
+} from "@rakazo/adapters";
 import { MEETING_MEDIA_PATH } from "@rakazo/adapters/meeting-media";
 import { MISSING_MODEL_RUN_ERROR } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
@@ -13,7 +17,6 @@ import {
   resolveVoiceTarget,
   synthesizeVoice,
   transcribeVoice,
-  voiceProviderFor,
 } from "../../calls/voice.js";
 import { hasCredentialVoiceConsent } from "../../voice/credential-consent.js";
 import type { DeploymentVoice } from "../../voice/deployment-config.js";
@@ -27,16 +30,15 @@ vi.mock("../../calls/voice.js", () => ({
   resolveVoiceTarget: vi.fn(),
   transcribeVoice: vi.fn(),
   synthesizeVoice: vi.fn(),
-  voiceProviderFor: vi.fn(),
 }));
 vi.mock("../../voice/deployment-consent.js", () => ({ hasDeploymentVoiceConsent: vi.fn() }));
 vi.mock("../../voice/credential-consent.js", () => ({
   hasCredentialVoiceConsent: vi.fn(),
 }));
 vi.mock("@rakazo/adapters", () => ({
+  createVoiceProvider: vi.fn(),
   NoVoiceConfigured: class extends Error {},
   UnavailableModelForAuthError: class extends Error {},
-  isRetiredModelCredentialError: () => false,
 }));
 vi.mock("@rakazo/db", () => ({
   LeaseHeldError: class extends Error {},
@@ -57,9 +59,10 @@ const actor = {
   isDeploymentOwner: false,
 };
 
-const voiceDeps = {
+const voiceDeps: VoiceDeps = {
   prisma: {} as PrismaClient,
   secrets: {} as VoiceDeps["secrets"],
+  env: { agentRuntime: "mastra" },
 };
 
 function fixture(modelText: string) {
@@ -143,7 +146,7 @@ describe("live meeting voice", () => {
     expect(transcribeVoice).toHaveBeenCalledWith(
       expect.anything(),
       actor,
-      expect.objectContaining({ mimeType: "audio/wav", callId: "joined-session" }),
+      expect.objectContaining({ mimeType: "audio/wav" }),
     );
     const [request, context] = run.mock.calls[0]!;
     expect(context).toMatchObject(actorForRun());
@@ -262,7 +265,7 @@ describe("meeting microphone readiness", () => {
     deployment: false,
   };
   const deploymentVoice = {} as DeploymentVoice;
-  const deployed = { ...voiceDeps, env: { deploymentVoice } };
+  const deployed = { ...voiceDeps, env: { ...voiceDeps.env, deploymentVoice } };
 
   beforeEach(() => {
     vi.resetAllMocks();
@@ -274,7 +277,7 @@ describe("meeting microphone readiness", () => {
       personal as Awaited<ReturnType<typeof loadDefaultVoiceCredential>>,
     );
     vi.mocked(hasCredentialVoiceConsent).mockResolvedValue(true);
-    vi.mocked(voiceProviderFor).mockResolvedValue({
+    vi.mocked(createVoiceProvider).mockReturnValue({
       transcribe: vi.fn(),
     } as unknown as VoiceProvider);
   });
@@ -292,16 +295,13 @@ describe("meeting microphone readiness", () => {
     expect(await meetingVoiceReady(voiceDeps, actor, "emulator-bot")).toBe(false);
   });
 
-  it("reports the meeting microphone unavailable without personal transcription consent", async () => {
-    vi.mocked(hasCredentialVoiceConsent).mockImplementation(
-      async (_db, _actor, _provider, _key, operation) => operation === "synthesize",
-    );
+  it("reports the meeting microphone unavailable without personal voice consent", async () => {
+    vi.mocked(hasCredentialVoiceConsent).mockResolvedValue(false);
     expect(await meetingVoiceReady(voiceDeps, actor, "emulator-bot")).toBe(false);
     expect(hasCredentialVoiceConsent).toHaveBeenCalledWith(
       voiceDeps.prisma,
       actor,
       personal.cred.provider,
-      personal.apiKey,
     );
   });
 

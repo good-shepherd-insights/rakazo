@@ -16,10 +16,10 @@ import { describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { createRouter } from "../router.js";
 
-// The plan's size is read from billing, which these Prisma doubles do not model.
+// The chosen size is read from tables these Prisma doubles do not model.
 vi.mock("@rakazo/db", async (importOriginal) => ({
   ...(await importOriginal<typeof Db>()),
-  planComputerSize: vi.fn(async () => "standard"),
+  computerStartSize: vi.fn(async () => "standard"),
 }));
 
 describe("Stop during a computer reconnect", () => {

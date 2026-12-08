@@ -4,7 +4,6 @@ import { publicSignInProviders } from "@rakazo/auth";
 import type { AuthCapabilities } from "@rakazo/contracts";
 import type { Db } from "@rakazo/db";
 import type { Hono } from "hono";
-import type { BillingService } from "../billing/billing.js";
 import type { AppEnv } from "../env.js";
 import { nativePasskeys } from "../http/app-association.js";
 import { mountFirstAccount } from "./first-account.js";
@@ -17,13 +16,11 @@ export function mountAuthCapabilities(
     env,
     auth,
     email,
-    billing,
     prisma,
   }: {
     env: AppEnv;
     auth: Auth;
     email: TransactionalEmailProvider | undefined;
-    billing: BillingService | undefined;
     prisma: Db;
   },
 ) {
@@ -44,10 +41,8 @@ export function mountAuthCapabilities(
       emailCode: auth.emailCodeSignIn,
       registrationOpen: env.firstAccountSetup ? false : registrationOpen,
       firstAccountSetup: env.firstAccountSetup ? await setupAvailability.read() : undefined,
-      billing: Boolean(billing),
       passkeyRpId: auth.passkeyRpId,
       nativePasskeys: nativePasskeys(env, auth.passkeyRpId),
-      crispWebsiteId: billing ? (env.crispWebsiteId ?? null) : null,
       demoAccount: env.demoAccount ?? null,
     } satisfies AuthCapabilities);
   });

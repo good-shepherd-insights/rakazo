@@ -1,4 +1,3 @@
-import { PRICE_OFFERS } from "./pricing";
 import { DISCORD_URL, GITHUB_URL, SITE_NAME, SITE_URL, X_URL } from "./site";
 
 export type FaqItem = {
@@ -104,42 +103,6 @@ export function articleStructuredData(input: ArticleInput, ...nodes: readonly ob
   ]);
 }
 
-function usd(cents: number): string {
-  return String(cents / 100);
-}
-
-/** Offers built from the plans the pricing page shows. */
-export function priceOffers() {
-  return PRICE_OFFERS.map((offer) => {
-    const base = { "@type": "Offer", name: offer.name, url: `${SITE_URL}/pricing/` };
-    if ("fromMonthlyCents" in offer) {
-      return {
-        ...base,
-        description: offer.description,
-        priceSpecification: {
-          "@type": "UnitPriceSpecification",
-          minPrice: usd(offer.fromMonthlyCents),
-          priceCurrency: "USD",
-          billingDuration: "P1M",
-          unitCode: "MON",
-        },
-      };
-    }
-    const price = { price: usd(offer.monthlyCents), priceCurrency: "USD" };
-    if (offer.monthlyCents === 0) return { ...base, ...price };
-    return {
-      ...base,
-      ...price,
-      priceSpecification: {
-        "@type": "UnitPriceSpecification",
-        ...price,
-        billingDuration: "P1M",
-        unitCode: "MON",
-      },
-    };
-  });
-}
-
 function softwareApplicationNode(extra: object) {
   return {
     "@type": "SoftwareApplication",
@@ -152,13 +115,8 @@ function softwareApplicationNode(extra: object) {
     codeRepository: GITHUB_URL,
     license: `${GITHUB_URL}/blob/main/LICENSE`,
     provider: ORGANIZATION,
-    offers: priceOffers(),
     ...extra,
   };
-}
-
-export function pricingStructuredData() {
-  return graph([softwareApplicationNode({})]);
 }
 
 /** Each platform the download page links to, with the address of its download. */

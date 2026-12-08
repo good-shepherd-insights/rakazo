@@ -160,8 +160,8 @@ function world(printed = "") {
         },
         deploymentSettings: {
           findUnique: async () => ({
-            defaultModelProvider: "local",
-            defaultModelId: "local-model",
+            defaultModelProvider: "openrouter",
+            defaultModelId: "openai/gpt-4o",
           }),
         },
         actionAutoReviewPreference: {

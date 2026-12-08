@@ -75,7 +75,7 @@ describe.skipIf(!enabled)("earlier files through history tools", () => {
         webOrigin: origin,
         dataDir,
         sandboxProvider: "fake",
-        agentRuntime: "pi",
+        agentRuntime: "mastra",
         wakeupDriver: "memory",
         signupsEnabled: "true",
         composio: new ComposioConnector({ client: new FakeComposioClient() }),
@@ -109,8 +109,6 @@ describe.skipIf(!enabled)("earlier files through history tools", () => {
         provider: model.model.provider,
         modelId: model.model.id,
         baseUrl: model.baseUrl,
-        contextWindow: 160_000,
-        maxTokens: 4096,
       });
       const bot = await rpc<{ id: string }>("bots/create", {
         name: "Files fixture",

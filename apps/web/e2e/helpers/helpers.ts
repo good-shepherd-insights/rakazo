@@ -175,27 +175,6 @@ export async function openBotSettings(page: Page) {
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
 }
 
-/** Waits for fold-outs to settle before clicking or dragging their contents. */
-async function waitForTransitions(element: Locator) {
-  // Base UI starts a fold a frame after the toggle.
-  await element.evaluate(
-    () =>
-      new Promise((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve(undefined))),
-      ),
-  );
-  await expect
-    .poll(() =>
-      element.evaluate(
-        (node) =>
-          node
-            .getAnimations({ subtree: true })
-            .filter((animation) => animation instanceof CSSTransition).length,
-      ),
-    )
-    .toBe(0);
-}
-
 /**
  * A card inside the fit-content bubble frame fills its fixed width and shrinks only to the
  * frame's cap. A percentage width would resolve against the card's own content instead.
@@ -261,7 +240,6 @@ export async function openUserSettings(
     | "wallet"
     | "usage"
     | "computer"
-    | "billing"
     | "organization"
     | "labs"
     | "updates",
@@ -284,7 +262,7 @@ export async function openUserSettings(
 }
 
 /** The connection page for a provider, titled "Connect X" until it is connected and "X" after. */
-export function modelConnectionDialog(page: Page, provider: string) {
+function modelConnectionDialog(page: Page, provider: string) {
   const name = provider.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return page
     .getByTestId("model-connection")
@@ -339,26 +317,6 @@ export async function pickReopenedModel(page: Page, model?: string) {
       .first()
       .click();
   await expect(search).toBeHidden();
-}
-
-/** Opens the page of the connection that runs a role's row, through the row's menu. */
-export async function manageModelConnection(
-  page: Page,
-  provider: string,
-  { role = "main", row = 1 }: { role?: "main" | "approval"; row?: number } = {},
-) {
-  await page
-    .getByTestId(`model-role-${role}`)
-    .getByTestId(`model-role-row-${row}`)
-    .getByRole("button", { name: / options$/ })
-    .click();
-  await page.getByRole("menuitem", { name: "Manage provider", exact: true }).click();
-  const name = provider.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const connection = page
-    .getByTestId("model-provider-page")
-    .filter({ has: page.getByRole("heading", { name: new RegExp(`^${name}`) }) });
-  await expect(connection).toBeVisible();
-  return connection;
 }
 
 export async function createNamedBot(

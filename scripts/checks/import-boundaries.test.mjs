@@ -2,7 +2,7 @@
 // that predate a rule are frozen in import-boundaries.allowlist.json; anything new fails.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { builtinModules } from "node:module";
 import path from "node:path";
 import { test } from "node:test";
@@ -348,13 +348,14 @@ function findViolations(sources, workspaces) {
 
 const entry = ({ file, specifier }) => `${file} -> ${specifier}`;
 
+// Tracked files still in the working tree.
 const tracked = execFileSync("git", ["ls-files", "-z"], {
   cwd: root,
   encoding: "utf8",
   maxBuffer: 64 << 20,
 })
   .split("\0")
-  .filter(Boolean);
+  .filter((file) => file && existsSync(path.join(root, file)));
 const sources = tracked
   .filter((file) => SOURCE_FILE.test(file))
   .map((file) => {

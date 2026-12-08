@@ -206,12 +206,9 @@ test("routine editing updates in place, preserves timezone, deletion persists, a
     thinkingLevel: null,
   });
   await rpc(page, "models/connect", {
-    provider: "openai-compatible",
+    provider: "groq",
     apiKey: "fake-routine-model-key",
-    modelId: "llama-3.3-70b",
-    baseUrl: "http://127.0.0.1:8090/v1",
-    thinkingLevel: "low",
-    reasoning: true,
+    modelId: "llama-3.3-70b-versatile",
   });
   await page.getByRole("button", { name: /Model check/ }).click();
   await page.getByRole("button", { name: "Advanced", exact: true }).click();
@@ -219,12 +216,12 @@ test("routine editing updates in place, preserves timezone, deletion persists, a
   await page.getByRole("switch", { name: "Use my computer" }).click();
   await captureScreenshot(page, testInfo, "routine-use-my-computer");
   await modelSelect.click();
-  // The option reads "llama-3.3-70b (<connection name>)".
+  // The option reads "llama-3.3-70b-versatile (<connection name>)".
   await page.getByRole("option", { name: /^llama-3\.3-70b\b/ }).click();
   await page.keyboard.press("Escape");
   expect(await saveAndReturn(page, "routines/update")).toMatchObject({
-    modelProvider: "openai-compatible",
-    modelId: "llama-3.3-70b",
+    modelProvider: "groq",
+    modelId: "llama-3.3-70b-versatile",
     thinkingLevel: null,
     useComputer: true,
   });

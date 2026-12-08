@@ -1,19 +1,7 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { ModelSignInCancelReason, SettingsScope } from "@rakazo/contracts";
-import {
-  modelConnectionNames,
-  modelRoleChoiceKey,
-  OPENAI_COMPATIBLE_PROVIDER_ID,
-  savedCompatibleEndpointMatches,
-} from "@rakazo/contracts";
-import {
-  catalogEntryFor,
-  connectionModels,
-  connectionServesModel,
-  isFirstModelConnection,
-  popularModelProvidersFirst,
-} from "@rakazo/core";
-import { localizeModelEntry } from "@rakazo/i18n/model-provider";
+import type { ModelCredential, SettingsScope } from "@rakazo/contracts";
+import { modelConnectionNames, modelRoleChoiceKey } from "@rakazo/contracts";
+import { isFirstModelConnection, popularModelProvidersFirst } from "@rakazo/core";
 import {
   Button,
   Dialog,
@@ -31,26 +19,20 @@ import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { Notice } from "../../components/Notice";
-import { SettingsPageHeader } from "../../components/settings/SettingsPageHeader";
 import { SettingsCard } from "../../components/settings/SettingsRows";
-import type { ModelCredential } from "../../lib/models/model-auth";
 import { useSpaceQueries } from "../../lib/query/query";
-import { CompatibleModelFields } from "./compatible-model-fields";
-import { CompatibleKeyInput, ConnectionControls } from "./connection-controls";
+import { ConnectionControls } from "./connection-controls";
 import type { ModelRoleConnectIntent } from "./ModelRoleSettings";
 import { ModelRoleSettings, useModelRole } from "./ModelRoleSettings";
 import { MediaModelSettings } from "./media-model-settings";
-import { ModelSettingsPanel } from "./model-settings-panel";
 import { ProviderPage } from "./provider-page";
 import { ConnectionNameField, ProvidersSection } from "./providers-section";
 import type { ConnectableProvider } from "./role-model-picker";
 import { SpaceBotsModelButton } from "./space-bots-model";
 import { useModelSettings } from "./use-model-settings";
 
-/** A connection's page, or a model's, with where its Back returns. */
-type SettingsPage =
-  | { kind: "provider"; credentialId: string }
-  | { kind: "model"; credentialId: string; modelId: string; back: SettingsPage | null };
+/** A connection's page. */
+type SettingsPage = { kind: "provider"; credentialId: string };
 
 export function ModelSettingsOverlay({
   onClose,
@@ -69,12 +51,9 @@ export function ModelSettingsOverlay({
   const { t } = useLingui();
   const model = useModelSettings(onClose, scope);
   const {
-    baseUrl,
     busy,
     catalog,
-    cancelOAuthAttempt,
     confirmDisconnect,
-    connectKey,
     credential,
     credentialByProvider,
     credentials,
@@ -82,13 +61,11 @@ export function ModelSettingsOverlay({
     disconnectName,
     disconnectPreviewLoading,
     disconnectWarning,
-    endpointPresets,
     error,
     groups,
     handleClose,
     hostCredentialSource,
     intentRef,
-    isOpenAiCompatible,
     loading,
     me,
     pending,
@@ -98,7 +75,6 @@ export function ModelSettingsOverlay({
     selectedConnectionName,
     selectedProviderName,
     setConfirmDisconnect,
-    settingsDirty,
   } = model;
   // Where a new connection's form opens: under a role's list, or at the end of Providers.
   // The rest of the page stays where it was.
@@ -107,7 +83,7 @@ export function ModelSettingsOverlay({
   useEffect(() => {
     panelRef.current?.scrollIntoView?.({ block: "nearest" });
   }, [connectionAt]);
-  // A connection's or a model's own page, opened in place of the lists.
+  // A connection's own page, opened in place of the lists.
   const [page, setPage] = useState<SettingsPage | null>(null);
   const pageRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -116,38 +92,17 @@ export function ModelSettingsOverlay({
 
   // Adding another account is open to every provider, connected or not.
   const allProviders = popularModelProvidersFirst<ConnectableProvider>(
-    [
-      ...groups.map((group) => ({ id: group.id, name: group.name })),
-      ...(groups.some((group) => group.id === OPENAI_COMPATIBLE_PROVIDER_ID)
-        ? endpointPresets.map((preset) => ({
-            id: OPENAI_COMPATIBLE_PROVIDER_ID,
-            name: preset.name,
-            baseUrl: preset.baseUrl,
-          }))
-        : []),
-    ],
+    groups.map((group) => ({ id: group.id, name: group.name })),
     (entry) => entry.id,
     (entry) => entry.name,
   );
-  const providers = allProviders.filter((entry) =>
-    entry.baseUrl
-      ? !savedCompatibleEndpointMatches(
-          credentialByProvider.get(OPENAI_COMPATIBLE_PROVIDER_ID)?.baseUrl ?? "",
-          entry.baseUrl,
-        )
-      : !credentialByProvider.has(entry.id),
-  );
+  const providers = allProviders.filter((entry) => !credentialByProvider.has(entry.id));
   const connectionName = (entry: ModelCredential) => {
     const group = groups.find((item) => item.id === entry.provider);
-    return modelConnectionNames(
-      localizeModelEntry(group?.entries[0] ?? { provider: entry.provider }),
-      entry,
-    ).connectionName;
+    return modelConnectionNames(group?.entries[0] ?? { provider: entry.provider }, entry)
+      .connectionName;
   };
-  const providerLabel = (id: string) =>
-    credentialByProvider.get(id)?.endpointName ??
-    groups.find((group) => group.id === id)?.name ??
-    id;
+  const providerLabel = (id: string) => groups.find((group) => group.id === id)?.name ?? id;
   // The approval model only judges actions in Auto, so it shows only then. A Space may
   // inherit Approvals from the account, so its page asks for whichever copy applies there.
   const queries = useSpaceQueries();
@@ -168,12 +123,6 @@ export function ModelSettingsOverlay({
     !mainSeesImages ||
     Boolean(computerRole?.primary || computerRole?.backups.length);
 
-  // A hosted preset shares the compatible provider id with a saved local server.
-  const connected = Boolean(
-    credential &&
-      (!isOpenAiCompatible || savedCompatibleEndpointMatches(baseUrl, credential.baseUrl)),
-  );
-
   /** Opens a connection by id, or connects a new one for the provider. */
   function openConnection(
     next: ConnectableProvider,
@@ -182,7 +131,7 @@ export function ModelSettingsOverlay({
     at: string,
   ) {
     setPage(null);
-    model.chooseProvider(next.id, next.baseUrl, credentialId);
+    model.chooseProvider(next.id, credentialId);
     intentRef.current = {
       makeDefault: intent?.makeDefault ?? false,
       onConnected: async (choice) => {
@@ -194,8 +143,7 @@ export function ModelSettingsOverlay({
     setConnectionAt(at);
   }
 
-  function closeConnection(reason: ModelSignInCancelReason = "left") {
-    cancelOAuthAttempt(reason);
+  function closeConnection() {
     intentRef.current = null;
     setConnectionAt(null);
   }
@@ -203,70 +151,31 @@ export function ModelSettingsOverlay({
   function openProvider(credentialId: string) {
     const target = credentials.find((entry) => entry.id === credentialId);
     if (!target) return;
-    closeConnection("replaced");
-    model.chooseProvider(target.provider, undefined, target.id);
+    closeConnection();
+    model.chooseProvider(target.provider, target.id);
     setPage({ kind: "provider", credentialId });
   }
 
-  function openModel(credentialId: string, modelId: string, back: SettingsPage | null) {
-    closeConnection("replaced");
-    setPage({ kind: "model", credentialId, modelId, back });
-  }
-
-  const providerModels = (entry: ModelCredential) => connectionModels(entry, catalog);
-
-  const catalogEntry = (provider: string, modelId: string) =>
-    catalogEntryFor(catalog, provider, modelId);
-
   // Always the last thing on a connection's page.
-  const connectionFooter =
-    connected && credential ? (
-      <div className="mt-8 flex flex-wrap items-center gap-2 border-t border-border pt-4">
-        <ConnectionNameField key={credential.id} credential={credential} disabled={busy} />
-        <Button
-          type="button"
-          variant="destructive-secondary"
-          size="sm"
-          disabled={busy}
-          onClick={() => setConfirmDisconnect(true)}
-        >
-          <Unplug data-icon="inline-start" />
-          {pending === "disconnect" ? <Trans>Disconnecting…</Trans> : <Trans>Disconnect</Trans>}
-        </Button>
-      </div>
-    ) : null;
+  const connectionFooter = credential ? (
+    <div className="mt-8 flex flex-wrap items-center gap-2 border-t border-border pt-4">
+      <ConnectionNameField key={credential.id} credential={credential} disabled={busy} />
+      <Button
+        type="button"
+        variant="destructive-secondary"
+        size="sm"
+        disabled={busy}
+        onClick={() => setConfirmDisconnect(true)}
+      >
+        <Unplug data-icon="inline-start" />
+        {pending === "disconnect" ? <Trans>Disconnecting…</Trans> : <Trans>Disconnect</Trans>}
+      </Button>
+    </div>
+  ) : null;
 
   const connection = selected ? (
-    isOpenAiCompatible ? (
-      <>
-        <CompatibleModelFields {...model} keyField={<CompatibleKeyInput {...model} />} />
-        <Button
-          type="button"
-          variant="secondary"
-          className="mt-3"
-          size="sm"
-          disabled={busy || !model.openAiCompatibleReady}
-          onClick={() => void connectKey()}
-        >
-          {pending === "connect" ? <Trans>Saving…</Trans> : <Trans>Save</Trans>}
-        </Button>
-      </>
-    ) : credential ? (
-      <>
-        <ConnectionControls {...model} />
-        {settingsDirty ? (
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            className="mt-4"
-            disabled={busy}
-            onClick={() => void connectKey({ settingsOnly: true })}
-          >
-            {pending === "settings" ? <Trans>Saving…</Trans> : <Trans>Save</Trans>}
-          </Button>
-        ) : null}
-      </>
+    credential ? (
+      <ConnectionControls {...model} />
     ) : (
       <>
         {provider === me?.hostCredentialProvider ? (
@@ -334,7 +243,7 @@ export function ModelSettingsOverlay({
       testId: "model-connection",
       title: (
         <span className="truncate">
-          {connected ? selectedConnectionName : <Trans>Connect {selectedProviderName}</Trans>}
+          {credential ? selectedConnectionName : <Trans>Connect {selectedProviderName}</Trans>}
         </span>
       ),
       onClose: () => closeConnection(),
@@ -354,7 +263,7 @@ export function ModelSettingsOverlay({
         </Notice>
       ) : null}
       {/* Edits made while a save is in flight would be replaced by what it saved. */}
-      <fieldset className="contents" disabled={pending === "connect" || pending === "settings"}>
+      <fieldset className="contents" disabled={pending === "connect"}>
         {connection}
       </fieldset>
     </>
@@ -381,7 +290,6 @@ export function ModelSettingsOverlay({
             providerLabel={providerLabel}
             onConnect={(next, intent) => openConnection(next, intent, null, "main")}
             onManage={(_id, credentialId) => openProvider(credentialId)}
-            onManageModel={(choice) => openModel(choice.credentialId, choice.modelId, null)}
             panel={connectionAt === "main" ? panelFor(true) : null}
             thinking
             onChanged={() => void refresh()}
@@ -418,7 +326,6 @@ export function ModelSettingsOverlay({
               providerLabel={providerLabel}
               onConnect={(next, intent) => openConnection(next, intent, null, "approval")}
               onManage={(_id, credentialId) => openProvider(credentialId)}
-              onManageModel={(choice) => openModel(choice.credentialId, choice.modelId, null)}
               panel={connectionAt === "approval" ? panelFor(true) : null}
             />
           ) : null}
@@ -437,7 +344,6 @@ export function ModelSettingsOverlay({
               providerLabel={providerLabel}
               onConnect={(next, intent) => openConnection(next, intent, null, "computer")}
               onManage={(_id, credentialId) => openProvider(credentialId)}
-              onManageModel={(choice) => openModel(choice.credentialId, choice.modelId, null)}
               panel={connectionAt === "computer" ? panelFor(true) : null}
             />
           ) : null}
@@ -502,47 +408,15 @@ export function ModelSettingsOverlay({
   const pageCredential = page
     ? credentials.find((entry) => entry.id === page.credentialId)
     : undefined;
-  const modelRemoved =
-    page?.kind === "model" &&
-    pageCredential &&
-    !loading &&
-    !connectionServesModel(pageCredential, catalog, page.modelId);
-  useEffect(() => {
-    if (modelRemoved && page) setPage({ kind: "provider", credentialId: page.credentialId });
-  }, [modelRemoved, page]);
   const body =
     page && pageCredential ? (
       <div ref={pageRef}>
-        {page.kind === "provider" || modelRemoved ? (
-          <ProviderPage
-            title={connected ? selectedConnectionName : connectionName(pageCredential)}
-            connection={connectionPanel}
-            footer={connectionFooter}
-            models={providerModels(pageCredential)}
-            onBack={() => setPage(null)}
-            onOpenModel={(modelId) => openModel(pageCredential.id, modelId, page)}
-          />
-        ) : (
-          <div data-testid="model-settings-page">
-            <div className="mb-6">
-              <SettingsPageHeader
-                title={catalogEntry(pageCredential.provider, page.modelId)?.label ?? page.modelId}
-                subtitle={connectionName(pageCredential)}
-                onBack={() =>
-                  page.back?.kind === "provider"
-                    ? openProvider(page.back.credentialId)
-                    : setPage(page.back)
-                }
-              />
-            </div>
-            <ModelSettingsPanel
-              key={`${pageCredential.id}:${page.modelId}`}
-              credential={pageCredential}
-              modelId={page.modelId}
-              entry={catalogEntry(pageCredential.provider, page.modelId)}
-            />
-          </div>
-        )}
+        <ProviderPage
+          title={credential ? selectedConnectionName : connectionName(pageCredential)}
+          connection={connectionPanel}
+          footer={connectionFooter}
+          onBack={() => setPage(null)}
+        />
       </div>
     ) : (
       content

@@ -9,7 +9,7 @@ afterEach(async () => {
 async function post(server: Awaited<ReturnType<typeof startModelEmulator>>, overrides = {}) {
   return fetch(`${server.baseUrl}/chat/completions`, {
     method: "POST",
-    headers: { authorization: "Bearer local", "content-type": "application/json" },
+    headers: { "content-type": "application/json" },
     body: JSON.stringify({
       model: server.model.id,
       stream: true,

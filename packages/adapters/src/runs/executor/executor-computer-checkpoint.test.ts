@@ -1,21 +1,20 @@
-import type { AssistantMessage, Message, Model, ToolCall } from "@earendil-works/pi-ai";
-import { AssistantMessageEventStream } from "@earendil-works/pi-ai/utils/event-stream";
-import { AI_CONSENT_REQUIRED } from "@rakazo/contracts";
-import { createLogger, createTestSink, installLogger } from "@rakazo/logging";
+import type { AgentRunModel } from "@rakazo/adapter-kit";
 import { beforeEach, expect, it, vi } from "vitest";
 import type * as AutoReviewModule from "../../approvals/auto-review.js";
-import { ComputerBusyError } from "../../computers/computer-lifecycle.js";
 import { PINNED_COMPUTER_MODEL_LOST_RUN_ERROR } from "../../computers/computer-model-settings.js";
-import { aiRecipient } from "../../models/ai-consent.js";
 import type * as ModelRolesModule from "../../models/model-roles.js";
 import type * as ModelSelectionModule from "../../models/model-selection.js";
-import {
-  findConnectedModelCredential,
-  UnavailableModelForAuthError,
-} from "../../models/model-selection.js";
-import { PausedTurnModelUnlistedError } from "../lifecycle/run-lifecycle.js";
+import { createAgentRuntime } from "../../runtime/agent-runtime-factory.js";
+import { computerSelection } from "../../runtime/tools/computer-mode.js";
 import type * as RunModelModule from "../turn/run-model.js";
+import {
+  resolveConnectedModelKey,
+  resolveConnectedRunModel,
+  resolveModelKey,
+} from "../turn/run-model.js";
+import { buildTurnCheckpoint } from "../turn/turn-checkpoint.js";
 import { createRunExecutor } from "./executor.js";
+import { executorDeps, fakeRuntime } from "./executor.test-support.js";
 
 vi.mock("../../models/model-selection.js", async (importOriginal) => ({
   ...(await importOriginal<typeof ModelSelectionModule>()),
@@ -40,42 +39,7 @@ vi.mock("../../models/model-roles.js", async (importOriginal) => ({
   }),
 }));
 
-import { PiAgentRuntime } from "../../runtime/pi/pi-runtime.js";
-import {
-  resolveConnectedModelKey,
-  resolveConnectedRunModel,
-  resolveModelKey,
-} from "../turn/run-model.js";
-import { executorDeps, fakeRuntime } from "./executor.test-support.js";
-
-const fake = vi.hoisted(() => ({ stream: vi.fn(), unavailable: new Set<string>() }));
-const startComputer = vi.hoisted(() => vi.fn());
-vi.mock("@earendil-works/pi-ai/providers/all", () => ({
-  builtinModels: () => ({
-    getProviders: () => [],
-    getModel: (provider: string, id: string) => ({
-      provider,
-      id,
-      name: id,
-      api: "openai-completions",
-      baseUrl: "https://models.invalid/v1",
-      reasoning: true,
-      input: ["text", "image"],
-      contextWindow: 32768,
-      maxTokens: 4096,
-      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-    }),
-    streamSimple: (...args: unknown[]) => fake.stream(...args),
-  }),
-}));
-vi.mock("../../runtime/pi/models/pi-local-provider.js", () => ({
-  registerLocalProvider: (models: unknown) => models,
-}));
-vi.mock("../../runtime/pi/models/pi-openai-compatible-provider.js", () => ({
-  OPENAI_COMPATIBLE_PROVIDER_ID: "openai-compatible",
-  registerOpenAiCompatibleCatalog: (models: unknown) => models,
-  registerOpenAiCompatibleRuntime: (models: unknown) => models,
-}));
+const fake = vi.hoisted(() => ({ unavailable: new Set<string>() }));
 vi.mock("../turn/run-model.js", async (importOriginal) => ({
   ...(await importOriginal<typeof RunModelModule>()),
   resolveModelKey: vi.fn(async (_deps, _user, _space, _credential, _provider, id) => {
@@ -115,24 +79,11 @@ vi.mock("../../computers/computer-lifecycle.js", async (importOriginal) =>
   (await import("./executor.test-support.js")).fakeComputerLifecycle(importOriginal, {
     fenced: ["screen"],
     holdComputerExecutionLeaseForTakeover: async () => true,
-    provisionComputer: startComputer,
   }),
 );
 
-// Delivery is idempotent per effect key, like the recipient's (threadId, clientNonce) row.
-const delivered = vi.hoisted(() => new Map<string, string>());
-vi.mock("../../messaging/bot-messages.js", async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  messageBot: async (
-    _deps: unknown,
-    _run: unknown,
-    _sender: unknown,
-    input: { message: string; deliveryKey: string },
-  ) => {
-    if (!delivered.has(input.deliveryKey)) delivered.set(input.deliveryKey, input.message);
-    return { ok: true, botId: "bot-2", name: "Helper", note: "Sent." };
-  },
-}));
+/** The runtime the run resumes on, which a paused turn that cannot resume never reaches. */
+const runtime = await createAgentRuntime("mastra");
 
 vi.mock("../../approvals/auto-review.js", async (importOriginal) => ({
   ...(await importOriginal<typeof AutoReviewModule>()),
@@ -267,7 +218,6 @@ function fixture(runId = "run-1") {
     aiDataDecline: {
       findMany: vi.fn<() => Promise<{ recipientKey: string }[]>>().mockResolvedValue([]),
     },
-    modelCreditEntry: { findUnique: vi.fn(async () => null) },
     user: { findUnique: vi.fn(async () => null) },
     run: {
       findUnique: vi.fn(async () => run),
@@ -372,7 +322,6 @@ function fixture(runId = "run-1") {
     return true;
   });
   const finalizeRun = vi.fn(async () => ({ continuationRunId: null }));
-  const runtime = new PiAgentRuntime();
   const runtimeRun = vi.fn(runtime.run.bind(runtime));
   const browserAct = vi.fn(async () => ({ ok: true }));
   const browserPage = { available: true };
@@ -428,436 +377,95 @@ function fixture(runId = "run-1") {
   };
 }
 
-function respond(target: Model<"openai-completions">, calls: ToolCall[] = [], said?: string) {
-  const message: AssistantMessage = {
-    role: "assistant",
-    api: target.api,
-    provider: target.provider,
-    model: target.id,
-    content: calls.length
-      ? [...(said ? [{ type: "text" as const, text: said }] : []), ...calls]
-      : [{ type: "text", text: "Done" }],
-    stopReason: calls.length ? "toolUse" : "stop",
-    timestamp: 1,
-    usage: {
-      input: 4,
-      output: 2,
-      cacheRead: 0,
-      cacheWrite: 0,
-      totalTokens: 6,
-      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
-    },
+const mainA: AgentRunModel = {
+  provider: "openrouter",
+  id: "main-a",
+  connectionId: "main-account",
+  thinkingLevel: "high",
+};
+const computerC: AgentRunModel = {
+  provider: "anthropic",
+  id: "computer-c",
+  connectionId: "computer-account",
+};
+
+/** A run paused in computer mode on A and C, at an approved browser action. */
+function paused() {
+  const f = fixture();
+  const checkpoint = buildTurnCheckpoint({
+    pendingToolCallId: "click",
+    toolCallCount: 2,
+    provider: mainA.provider,
+    modelId: mainA.id,
+    systemPrompt: "Assistant",
+    representedHistoryIds: new Set(),
+  });
+  const computerMode = {
+    version: 1 as const,
+    mode: "computer" as const,
+    main: computerSelection(mainA),
+    computer: computerSelection(computerC),
   };
-  const stream = new AssistantMessageEventStream();
-  stream.push({ type: "done", reason: message.stopReason as "stop" | "toolUse", message });
-  stream.end(message);
-  return stream;
+  const saved = { ...checkpoint, computerMode, runtimeRunId: "run-1:paused" };
+  f.effects.push({
+    id: "effect-checkpoint",
+    spaceId: "space-1",
+    runId: "run-1",
+    kind: "runtime_checkpoint",
+    status: "runtime_checkpoint",
+    idempotencyKey: JSON.stringify(["runtime_checkpoint", "run-1"]),
+    request: {},
+    result: JSON.stringify(saved),
+  });
+  f.effects.push({
+    id: "effect-click",
+    spaceId: "space-1",
+    runId: "run-1",
+    kind: "browser_act",
+    idempotencyKey: "browser_act:click",
+    status: "approved",
+    request: { actions: [{ kind: "click", ref: "button-1" }] },
+  });
+  // The person's main model changed to B while the turn waited.
+  f.choice.modelId = "main-b";
+  return f;
 }
-const click = {
-  type: "toolCall" as const,
-  id: "click",
-  name: "browser_act",
-  arguments: { actions: [{ kind: "click", ref: "button-1" }] },
-};
-const leave = {
-  type: "toolCall" as const,
-  id: "leave",
-  name: "leave_computer_mode",
-  arguments: { summary: "Clicked" },
-};
-function script(tail: ToolCall[] = []) {
-  const steps = [
-    [
-      {
-        type: "toolCall" as const,
-        id: "enter",
-        name: "enter_computer_mode",
-        arguments: { goal: "Click" },
-      },
-    ],
-    [click, ...tail],
-  ];
-  fake.stream.mockImplementation((target: Model<"openai-completions">) =>
-    respond(target, steps.shift()),
-  );
-}
+
 beforeEach(() => {
-  fake.stream.mockReset();
-  startComputer.mockReset().mockResolvedValue({ id: "computer-1", kind: "desktop" });
-  delivered.clear();
   fake.unavailable.clear();
   vi.mocked(resolveModelKey).mockClear();
   vi.mocked(resolveConnectedModelKey).mockClear();
   vi.mocked(resolveConnectedRunModel).mockClear();
-  vi.mocked(findConnectedModelCredential).mockClear();
 });
 
-async function paused(tail: ToolCall[] = []) {
-  const f = fixture();
-  script(tail);
-  await f.run();
-  const effect = f.effects.find((entry) => entry.kind === "browser_act");
-  expect(effect?.status).toBe("intended");
-  expect(f.browserAct).not.toHaveBeenCalled();
-  const checkpoint = f.effects.find((entry) => entry.kind === "runtime_checkpoint");
-  expect(checkpoint?.result).toEqual(expect.any(String));
-  fake.stream.mockReset();
-  return { ...f, effect: effect!, checkpoint: checkpoint! };
-}
-it("keeps account backups disabled when a named bot connection resumes", async () => {
-  const f = fixture();
-  f.choice.credentialId = "main-account";
-  const readRole = f.prisma.userModelRoleChoice.findMany.getMockImplementation()!;
-  f.prisma.userModelRoleChoice.findMany.mockImplementation(async (query) =>
-    query.where.role === "main"
-      ? [
-          {
-            position: 1,
-            provider: "anthropic",
-            modelId: "backup-b",
-            credentialId: "backup-account",
-            thinkingLevel: null,
-          },
-        ]
-      : readRole(query),
-  );
-  script([leave]);
-  await f.run();
-  const action = f.effects.find((effect) => effect.kind === "browser_act")!;
-  expect(action.status).toBe("intended");
-  expect(f.runtimeRun.mock.calls[0]?.[0].fallbackModels).toEqual([]);
-
-  f.choice.credentialId = undefined;
-  action.status = "approved";
-  f.runtimeRun.mockClear();
-  fake.stream.mockImplementation((target: Model<"openai-completions">) => respond(target));
-  await f.run();
-
-  expect(f.browserAct).toHaveBeenCalledTimes(1);
-  expect(f.runtimeRun.mock.calls[0]?.[0].model.connectionId).toBe("main-account");
-  expect(f.runtimeRun.mock.calls[0]?.[0].fallbackModels).toEqual([]);
-});
-it("resumes an approved browser action followed by leave in the same assistant batch", async () => {
-  const f = await paused([leave]);
-  const key = f.effect.idempotencyKey;
-  f.effect.status = "approved";
-  fake.stream.mockImplementation((target: Model<"openai-completions">) => respond(target));
-  await f.run();
-  expect(f.finalizeRun).not.toHaveBeenCalledWith(expect.objectContaining({ outcome: "failed" }));
-  expect(f.browserAct).toHaveBeenCalledTimes(1);
-  expect(f.effect).toMatchObject({ status: "completed", idempotencyKey: key });
-  expect(f.effects.filter((entry) => entry.kind === "browser_act")).toHaveLength(1);
-  expect(fake.stream.mock.calls.map((call) => call[0].id)).toEqual(["main-a"]);
-});
-it("finishes the reply it had written before an approval, showing the approved step once", async () => {
-  const f = fixture();
-  const enter = {
-    type: "toolCall" as const,
-    id: "enter",
-    name: "enter_computer_mode",
-    arguments: { goal: "Click" },
-  };
-  const steps: Array<[ToolCall[], string?]> = [[[enter], "Opening the settings page."], [[click]]];
-  fake.stream.mockImplementation((target: Model<"openai-completions">) =>
-    respond(target, ...(steps.shift() ?? [[]])),
-  );
-  await f.run();
-  const checkpoint = f.effects.find((entry) => entry.kind === "runtime_checkpoint");
-  expect(JSON.parse(checkpoint!.result as string).reply).toMatchObject({
-    narrationSoFar: "Opening the settings page.",
-    toolCalls: [expect.objectContaining({ tool: "browser_act" })],
-  });
-  f.effects.find((entry) => entry.kind === "browser_act")!.status = "approved";
-  const resumed: ToolCall[][] = [[leave]];
-  fake.stream.mockImplementation((target: Model<"openai-completions">) =>
-    respond(target, resumed.shift()),
-  );
-  await f.run();
-  expect(f.browserAct).toHaveBeenCalledTimes(1);
-  expect(f.finalizeRun).toHaveBeenLastCalledWith(
-    expect.objectContaining({
-      outcome: "completed",
-      blocks: [
-        {
-          kind: "steps",
-          steps: [
-            expect.objectContaining({
-              label: "Browser act",
-              count: 1,
-              note: "Opening the settings page.",
-              outcomes: { succeeded: 1 },
-            }),
-          ],
-        },
-        { kind: "text", text: "Done" },
-      ],
-    }),
-  );
-});
-it("finishes the reply it had written before a takeover, showing the takeover step once", async () => {
-  const f = fixture();
-  const enter = {
-    type: "toolCall" as const,
-    id: "enter",
-    name: "enter_computer_mode",
-    arguments: { goal: "Sign in" },
-  };
-  const takeover = {
-    type: "toolCall" as const,
-    id: "takeover",
-    name: "request_takeover",
-    arguments: { reason: "Sign in" },
-  };
-  const steps: ToolCall[][] = [[enter], [click], [takeover]];
-  fake.stream.mockImplementation((target: Model<"openai-completions">) =>
-    respond(target, steps.shift()),
-  );
-  await f.run();
-  f.effects.find((entry) => entry.kind === "browser_act")!.status = "approved";
-  await f.run();
-  expect(f.pauseRunForTakeover).toHaveBeenCalledTimes(1);
-  const resumed: ToolCall[][] = [[leave]];
-  fake.stream.mockImplementation((target: Model<"openai-completions">) =>
-    respond(target, resumed.shift()),
-  );
-  await f.run();
-  expect(f.finalizeRun).toHaveBeenLastCalledWith(
-    expect.objectContaining({
-      outcome: "completed",
-      blocks: [
-        {
-          kind: "steps",
-          steps: [
-            expect.objectContaining({ label: "Browser act", count: 1 }),
-            expect.objectContaining({ label: "Request takeover", count: 1 }),
-          ],
-        },
-        { kind: "text", text: "Done" },
-      ],
-    }),
-  );
-});
-it("resolves saved A/C before unavailable current B and executes the pending effect once", async () => {
-  const f = await paused();
-  const key = f.effect.idempotencyKey;
-  f.effect.status = "approved";
-  f.choice.modelId = "main-b";
-  fake.unavailable.add("main-b");
-  vi.mocked(resolveModelKey).mockClear();
-  vi.mocked(resolveConnectedRunModel).mockClear();
-  vi.mocked(findConnectedModelCredential).mockClear();
-  fake.stream.mockImplementation((target: Model<"openai-completions">) =>
-    respond(target, target.id === "computer-c" ? [leave] : []),
-  );
-  await f.run();
-  expect(vi.mocked(resolveModelKey).mock.calls.some((call) => call[5] === "main-b")).toBe(false);
-  expect(f.browserAct).toHaveBeenCalledTimes(1);
-  expect(f.effect).toMatchObject({ status: "completed", idempotencyKey: key });
-  expect(f.effects.filter((entry) => entry.kind === "browser_act")).toHaveLength(1);
-  expect(fake.stream.mock.calls.map((call) => call[0].id)).toEqual(["computer-c", "main-a"]);
-  expect(findConnectedModelCredential).not.toHaveBeenCalled();
-  expect(
-    vi
-      .mocked(resolveConnectedRunModel)
-      .mock.calls.every((call) => ["main-a", "computer-c"].includes(call[3])),
-  ).toBe(true);
-  expect(f.runtimeRun.mock.calls.at(-1)?.[0].model).toMatchObject({
-    id: "main-a",
-    connectionId: "main-account",
-    thinkingLevel: "high",
-  });
-  expect(
-    f.prisma.usageRecord.createMany.mock.calls.slice(-2).map((call) => call[0].data[0]?.model),
-  ).toEqual(["computer-c", "main-a"]);
-});
-it.each(["openrouter", "anthropic"])(
-  "does not dispatch an approved action when the member declines %s while paused",
-  async (provider) => {
-    const f = await paused([leave]);
-    f.effect.status = "approved";
-    f.runtimeRun.mockClear();
-    const recipient = aiRecipient({ provider, use: "model" })!;
-    f.prisma.aiDataDecline.findMany.mockResolvedValue([{ recipientKey: recipient.key }]);
-
-    await f.run();
-
-    expect(f.browserAct).not.toHaveBeenCalled();
-    expect(f.finalizeRun).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        outcome: "failed",
-        error: AI_CONSENT_REQUIRED,
-      }),
-    );
-    expect(f.runtimeRun).not.toHaveBeenCalled();
-  },
-);
-it("resumes a denied browser action plus leave without dispatching the denied effect", async () => {
-  const f = await paused([leave]);
-  const key = f.effect.idempotencyKey;
-  f.effect.status = "rejected";
-  fake.stream.mockImplementation((target: Model<"openai-completions">) => respond(target));
-  await f.run();
-  expect(f.finalizeRun).not.toHaveBeenCalledWith(expect.objectContaining({ outcome: "failed" }));
-  expect(f.browserAct).not.toHaveBeenCalled();
-  expect(f.effect).toMatchObject({ status: "rejected", idempotencyKey: key });
-  expect(f.effects.filter((entry) => entry.kind === "browser_act")).toHaveLength(1);
-  expect(fake.stream.mock.calls.map((call) => call[0].id)).toEqual(["main-a"]);
-});
-it("does not dispatch an approved pending action or transition after cancellation", async () => {
-  const f = await paused([leave]);
-  f.effect.status = "approved";
-  f.shutdown.abort();
-  await f.run();
-  expect(f.browserAct).not.toHaveBeenCalled();
-  expect(fake.stream).not.toHaveBeenCalled();
-  expect(f.effect.status).toBe("approved");
-});
-it("retries without an error report while the paused action's tool is offline", async () => {
-  const f = await paused();
-  f.effect.status = "approved";
-  f.browserPage.available = false;
-  const sink = createTestSink();
-  installLogger(createLogger({ service: "test", sinks: [sink] }));
-  try {
-    await expect(f.run()).rejects.toMatchObject({
-      cause: { name: "PausedTurnToolsUnavailableError" },
-    });
-  } finally {
-    installLogger(createLogger({ service: "test", level: "off", sinks: [] }));
-  }
-  expect(sink.events.filter((event) => event.message === "run.setup_failed")).toEqual([
-    expect.objectContaining({ level: "warn" }),
-  ]);
-  expect(fake.stream).not.toHaveBeenCalled();
-  expect(f.browserAct).not.toHaveBeenCalled();
-});
-it.each([
-  { provider: "anthropic" },
-  { id: "other-model" },
-  { connectionId: "other-account" },
-  {
-    oauth: {
-      credential: { type: "oauth" as const, access: "fixture", refresh: "fixture", expires: 1 },
-    },
-  },
-])(
+it.each([{ provider: "google" }, { id: "other-model" }, { connectionId: "other-account" }])(
   "fails the run once for mismatched saved credentials %j without consulting current B",
   async (override) => {
-    const f = await paused();
-    f.effect.status = "approved";
-    f.choice.modelId = "main-b";
-    vi.mocked(resolveModelKey).mockClear();
+    const f = paused();
     vi.mocked(resolveConnectedRunModel).mockResolvedValueOnce({
-      provider: "openrouter",
-      id: "main-a",
-      connectionId: "main-account",
+      ...mainA,
       apiKey: "fixture-key",
       ...override,
-    });
+    } as never);
     await f.run();
+    expect(f.finalizeRun).toHaveBeenCalledOnce();
     expect(f.finalizeRun).toHaveBeenLastCalledWith(
       expect.objectContaining({ error: PINNED_COMPUTER_MODEL_LOST_RUN_ERROR }),
     );
     expect(resolveModelKey).not.toHaveBeenCalled();
-    expect(fake.stream).not.toHaveBeenCalled();
+    expect(f.runtimeRun).not.toHaveBeenCalled();
     expect(f.browserAct).not.toHaveBeenCalled();
   },
 );
-it("ends the paused turn when its saved model's provider is disconnected", async () => {
-  const f = await paused();
-  f.effect.status = "approved";
-  vi.mocked(resolveConnectedRunModel).mockRejectedValueOnce(
-    new Error("Connect that model provider first"),
-  );
-  await f.run();
-  expect(f.finalizeRun).toHaveBeenLastCalledWith(
-    expect.objectContaining({ error: PINNED_COMPUTER_MODEL_LOST_RUN_ERROR }),
-  );
-  expect(fake.stream).not.toHaveBeenCalled();
-  expect(f.browserAct).not.toHaveBeenCalled();
-});
-it("ends the paused turn with the unlisted-model message when the connection drops the model", async () => {
-  const f = await paused();
-  f.effect.status = "approved";
-  vi.mocked(resolveConnectedRunModel).mockRejectedValueOnce(
-    new UnavailableModelForAuthError("Unknown model for that provider"),
-  );
-  await f.run();
-  expect(f.finalizeRun).toHaveBeenLastCalledWith(
-    expect.objectContaining({ error: new PausedTurnModelUnlistedError().message }),
-  );
-  expect(fake.stream).not.toHaveBeenCalled();
-});
-it("retries without an error report while the saved model is not in its catalog", async () => {
-  const f = await paused();
-  f.effect.status = "approved";
-  vi.mocked(resolveConnectedRunModel).mockRejectedValueOnce(
-    new Error("Unknown model for that provider"),
-  );
-  const sink = createTestSink();
-  installLogger(createLogger({ service: "test", sinks: [sink] }));
-  try {
-    await expect(f.run()).rejects.toMatchObject({
-      cause: { name: "PausedTurnModelUnlistedError" },
-    });
-  } finally {
-    installLogger(createLogger({ service: "test", level: "off", sinks: [] }));
-  }
-  expect(sink.events.filter((event) => event.message === "run.setup_failed")).toEqual([
-    expect.objectContaining({ level: "warn" }),
-  ]);
-  expect(fake.stream).not.toHaveBeenCalled();
-  expect(f.browserAct).not.toHaveBeenCalled();
-});
+
 it.each(["main-a", "computer-c"])(
   "fails closed when saved %s is unavailable even though current B is valid",
   async (id) => {
-    const f = await paused();
-    f.effect.status = "approved";
-    f.choice.modelId = "main-b";
+    const f = paused();
     fake.unavailable.add(id);
-    vi.mocked(resolveModelKey).mockClear();
     await expect(f.run()).rejects.toMatchObject({ cause: { message: `Unavailable model ${id}` } });
     expect(vi.mocked(resolveModelKey).mock.calls.some((call) => call[5] === "main-b")).toBe(false);
-    expect(fake.stream).not.toHaveBeenCalled();
+    expect(f.runtimeRun).not.toHaveBeenCalled();
     expect(f.browserAct).not.toHaveBeenCalled();
   },
 );
-it("resumes at the call whose computer was busy instead of messaging the other bot again", async () => {
-  const f = fixture();
-  let asked = 0;
-  // Asked for the turn again, a model words the message differently, which is a new effect.
-  fake.stream.mockImplementation(
-    (target: Model<"openai-completions">, context: { messages: Message[] }) => {
-      const answered = new Set(
-        context.messages.flatMap((message) =>
-          message.role === "toolResult" ? [message.toolName] : [],
-        ),
-      );
-      if (!answered.has("message_bot"))
-        return respond(target, [
-          {
-            type: "toolCall",
-            id: `note-${++asked}`,
-            name: "message_bot",
-            arguments: { bot_id: "bot-2", message: `Please review draft ${asked}` },
-          },
-        ]);
-      if (!answered.has("shell"))
-        return respond(target, [
-          { type: "toolCall", id: "list", name: "shell", arguments: { command: "ls" } },
-        ]);
-      return respond(target);
-    },
-  );
-  f.prisma.bot.findMany.mockResolvedValue([
-    { id: "bot-2", name: "Helper", description: "Reviews drafts" },
-  ] as never);
-  startComputer.mockRejectedValueOnce(new ComputerBusyError());
-  await f.run().catch(() => undefined);
-  expect(f.finalizeRun).not.toHaveBeenCalled();
-  await f.run();
-  expect([...delivered.values()]).toEqual(["Please review draft 1"]);
-  expect(asked).toBe(1);
-  expect(startComputer).toHaveBeenCalledTimes(2);
-});

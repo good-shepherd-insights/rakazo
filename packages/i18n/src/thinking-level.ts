@@ -7,6 +7,5 @@ export function thinkingLevelLabel(level: ThinkingLevel): string {
   if (level === "low") return t`Low`;
   if (level === "medium") return t`Medium`;
   if (level === "high") return t`High`;
-  if (level === "minimal") return t`Minimal`;
   return t`Max`;
 }

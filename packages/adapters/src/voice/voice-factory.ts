@@ -1,14 +1,11 @@
-import type { VoiceProvider, VoiceUsage } from "@rakazo/adapter-kit";
+import type { VoiceProvider } from "@rakazo/adapter-kit";
 import type { VoiceCatalogEntry } from "@rakazo/contracts";
-import type { VoiceConnectionFields, VoiceProviderOptions } from "./voice-provider-descriptor.js";
 import type { VoiceProviderId } from "./voice-providers.js";
 import { knownVoiceProvider, voiceProviders } from "./voice-providers.js";
 
-export function listVoiceCatalog(options: VoiceProviderOptions = {}): VoiceCatalogEntry[] {
+export function listVoiceCatalog(): VoiceCatalogEntry[] {
   return Object.entries(voiceProviders).flatMap(([id, provider]) =>
-    (provider.available?.() ?? true) && (provider.listed?.(options) ?? true)
-      ? [{ id, ...provider.catalog }]
-      : [],
+    (provider.available?.() ?? true) ? [{ id, ...provider.catalog }] : [],
   );
 }
 
@@ -22,11 +19,8 @@ export function isVoiceProviderId(value: string): value is VoiceProviderId {
   return !!provider && (provider.available?.() ?? true);
 }
 
-export function createVoiceProvider(
-  kind: string,
-  options: VoiceProviderOptions = {},
-): VoiceProvider {
-  if (isVoiceProviderId(kind)) return voiceProviders[kind].create(options);
+export function createVoiceProvider(kind: string): VoiceProvider {
+  if (isVoiceProviderId(kind)) return voiceProviders[kind].create();
   throw new Error(
     `Unknown voice provider "${kind}". Use ${Object.keys(voiceProviders).filter(isVoiceProviderId).join(" | ")}.`,
   );
@@ -58,42 +52,4 @@ export function voiceDeploymentModelSupported(
   const fixed =
     operation === "synthesize" ? definition?.synthesisModel : definition?.transcriptionModel;
   return !!definition && (!fixed || fixed === model);
-}
-
-/** Endpoint fields must affect dispatch whenever consent uses them to identify a recipient. */
-export function voiceDeploymentConnectionSupported(
-  provider: string,
-  connection: VoiceConnectionFields,
-  options: VoiceProviderOptions = {},
-): boolean {
-  const definition = knownVoiceProvider(provider);
-  if (!definition || (connection.sttApiKey !== undefined && !connection.sttBaseUrl)) return false;
-  if (definition.customEndpoints) {
-    if (!connection.baseUrl) return false;
-  } else if (
-    [connection.baseUrl, connection.sttBaseUrl, connection.sttApiKey].some(
-      (value) => value !== undefined,
-    )
-  ) {
-    return false;
-  }
-  definition.validateConnection?.(connection, options);
-  return true;
-}
-
-/** Undefined requires explicit operator acceptance of manual cost reconciliation. */
-export function voiceTranscriptionUsageUnit(
-  provider: string,
-  model: string,
-): VoiceUsage["unit"] | undefined {
-  return knownVoiceProvider(provider)?.transcriptionUsageUnit?.(model);
-}
-
-/** A custom speech recipient, read from the credential about to be used. */
-export function voiceEndpoint(
-  provider: string,
-  credential: string,
-  operation: "synthesize" | "transcribe",
-): string | undefined {
-  return knownVoiceProvider(provider)?.endpoint?.(credential, operation);
 }

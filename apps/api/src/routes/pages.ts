@@ -27,7 +27,7 @@ import {
 import type { RouterContext } from "./context.js";
 
 export function pagesRoutes(ctx: RouterContext) {
-  const { deps, authed, codexCatalog } = ctx;
+  const { deps, authed } = ctx;
   const pageDeps = () => ({
     prisma: deps.prisma,
     secrets: deps.secrets,
@@ -115,13 +115,7 @@ export function pagesRoutes(ctx: RouterContext) {
         removePage(pageDeps(), context.actor, input.pageId),
       ),
       ask: authed.pages.ask.handler(async function* ({ context, input }) {
-        yield* askFromPage(
-          { ...deps, codexCatalog },
-          context.actor,
-          input,
-          context.signal,
-          context.stillAuthorized,
-        );
+        yield* askFromPage(deps, context.actor, input, context.signal, context.stillAuthorized);
       }),
     },
   };

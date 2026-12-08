@@ -8,9 +8,6 @@ import { ownedSources } from "./apps/owned.ts";
 import { pluginSources } from "./apps/plugins.ts";
 import { toolPermissionSources } from "./apps/tool-permissions.ts";
 import { sessionSources } from "./auth/session.ts";
-import { billingSources } from "./billing/billing.ts";
-import { referralSources } from "./billing/referral.ts";
-import { walletSources } from "./billing/wallet.ts";
 import { boardSources } from "./board/board.ts";
 import { agentImportSources } from "./bots/agent-import.ts";
 import { avatarSources } from "./bots/avatar.ts";
@@ -37,7 +34,6 @@ import { calendarSources } from "./meetings/calendar.ts";
 import { calendarSignInSources } from "./meetings/calendar-sign-in.ts";
 import { meetingSources } from "./meetings/meetings.ts";
 import { connectionSources } from "./models/connection.ts";
-import { modelOptionsSources } from "./models/model-options.ts";
 import { modelsSources } from "./models/models.ts";
 import { onboardingSources } from "./onboarding/onboarding.ts";
 import { organizationActivitySources } from "./organizations/activity.ts";
@@ -136,9 +132,6 @@ installConsoleLogger("exact");
 const sources: Sources = {
   appIconChoices,
   ...sessionSources,
-  ...billingSources,
-  ...walletSources,
-  ...referralSources,
   ...inboxSources,
   ...inviteSources,
   ...organizeSources,
@@ -209,7 +202,6 @@ const sources: Sources = {
   ...templateSources,
   ...modelsSources,
   ...connectionSources,
-  ...modelOptionsSources,
   ...pagesSources,
   ...pageViewSources,
   ...pagePreviewSources,

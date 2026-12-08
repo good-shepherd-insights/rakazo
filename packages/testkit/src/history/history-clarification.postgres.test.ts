@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { PiAgentRuntime } from "@rakazo/adapters";
+import { createAgentRuntime } from "@rakazo/adapters";
 import { describe, expect, it, vi } from "vitest";
 import { HISTORY_EVAL_CASES } from "../evals/cases.js";
 import type { EvalJudge } from "../evals/judge.js";
@@ -27,6 +27,7 @@ describe.skipIf(!enabled)("product history clarification eval boundary", () => {
   ])(
     "preserves the expected outcome for $id with choice labels $options",
     async (row) => {
+      const realRuntime = await createAgentRuntime("mastra");
       const scenario = HISTORY_EVAL_CASES.find((candidate) => candidate.id === row.id)!;
       const judge = vi.fn<EvalJudge>(async () => ({
         pass: true,
@@ -57,10 +58,7 @@ describe.skipIf(!enabled)("product history clarification eval boundary", () => {
           connection: {
             provider: model.model.provider,
             modelId: model.model.id,
-            baseUrl: model.baseUrl,
             apiKey: fixtureKey,
-            contextWindow: 1_000_000,
-            maxTokens: 4096,
           },
           timeoutMs: 30_000,
           maxToolCalls: 30,
@@ -73,8 +71,8 @@ describe.skipIf(!enabled)("product history clarification eval boundary", () => {
               webOrigin: "http://127.0.0.1:5173",
               dataDir,
               sandboxProvider: "fake",
-              agentRuntime: "pi",
-              runtime: new PiAgentRuntime(),
+              agentRuntime: "mastra",
+              runtime: realRuntime,
               contextStrategy: "snapshots",
               wakeupDriver: "memory",
               signupsEnabled: "true",

@@ -10,7 +10,6 @@ import {
   SCRATCHPAD_NOTES_MAX_LENGTH,
   SCRATCHPAD_TITLE_MAX_LENGTH,
 } from "../tasks/scratchpad-tools.js";
-import { SCHEDULE_TIMING_FIELDS } from "./schedule-tools.js";
 
 const scheduleCreateProperties = {
   name: { type: "string", description: "Short label shown in Routines." },
@@ -25,6 +24,16 @@ const scheduleCreateProperties = {
     description: "Run as a turn in this chat.",
   },
 };
+
+/** The timing fields every schedule tool takes; only schedule_create also takes `watch`. */
+export const SCHEDULE_TIMING_FIELDS = [
+  "cron",
+  "every",
+  "unit",
+  "runAt",
+  "delayMinutes",
+  "delaySeconds",
+] as const;
 
 const scheduleTimingNames = [...SCHEDULE_TIMING_FIELDS, "watch"] as const;
 
@@ -126,37 +135,25 @@ const endAtDescription =
 const endAtSpec = { type: "string", description: endAtDescription };
 
 /**
- * One way to time a routine. Repeats and watches also take events (`on`); the cron branch leaves
- * cron optional, so a routine that only events start matches it alone.
+ * The routine's fields as one object, which every provider takes as a tool's parameters; the
+ * handler refuses more than one timing method. Each timing field may also be null or blank.
  */
-export function scheduleCreateBranch(
-  active: readonly (keyof typeof scheduleTimingSpecs)[],
+export function scheduleCreateSchema(
+  timing: readonly (keyof typeof scheduleTimingSpecs)[],
   extraProperties: Record<string, unknown> = {},
 ) {
-  const activeNames = new Set<string>(active);
-  const properties: Record<string, unknown> = { ...extraProperties, ...scheduleCreateProperties };
-  for (const name of scheduleTimingNames) {
-    properties[name] = activeNames.has(name) ? scheduleTimingSpecs[name] : blankScheduleTiming;
-  }
-  // Optional here, so a serializer's null for it means no cron, as in the other branches.
-  if (activeNames.has("cron")) {
-    properties.cron = { anyOf: [scheduleTimingSpecs.cron, { type: "null" }] };
-  }
-  const repeats = activeNames.has("cron") || activeNames.has("every");
-  properties.on = repeats || activeNames.has("watch") ? optionalRoutineEvents : blankScheduleTiming;
-  properties.startAt = repeats ? startAtSpec : blankScheduleTiming;
-  properties.endAt = repeats || activeNames.has("watch") ? endAtSpec : blankScheduleTiming;
+  const orBlank = (spec: object) => ({ anyOf: [spec, ...blankScheduleTiming.anyOf] });
   return {
     type: "object",
-    properties,
-    // A watch never runs in its chat: what it read is not the user's words. cron is optional, so
-    // a routine only events start matches the cron branch alone.
-    required: [
-      "name",
-      "prompt",
-      ...(activeNames.has("watch") ? [] : ["inChat"]),
-      ...active.filter((name) => name !== "cron"),
-    ],
+    properties: {
+      ...extraProperties,
+      ...scheduleCreateProperties,
+      ...Object.fromEntries(timing.map((name) => [name, orBlank(scheduleTimingSpecs[name])])),
+      on: optionalRoutineEvents,
+      startAt: orBlank(startAtSpec),
+      endAt: orBlank(endAtSpec),
+    },
+    required: ["name", "prompt"],
     additionalProperties: false,
   };
 }
@@ -164,17 +161,7 @@ export function scheduleCreateBranch(
 /** Another bot in this space whose routines the call reaches; needs bot management. */
 const otherBotRoutineProperties = { bot_id: { type: "string" }, bot_name: { type: "string" } };
 
-/** Exactly one timing method. Null or blank leftovers stay valid so callers can ignore them. */
-const scheduleCreateInputSchema = {
-  oneOf: [
-    scheduleCreateBranch(["cron"]),
-    scheduleCreateBranch(["every", "unit"]),
-    scheduleCreateBranch(["runAt"]),
-    scheduleCreateBranch(["delayMinutes"]),
-    scheduleCreateBranch(["delaySeconds"]),
-    scheduleCreateBranch(["watch"]),
-  ],
-};
+const scheduleCreateInputSchema = scheduleCreateSchema(scheduleTimingNames);
 
 const SCHEDULE_CREATE_USE =
   'Use for "remind me in 10 minutes" or "every morning send a joke". Repeats: cron or every/unit (min 1 minute), optionally from startAt and until endAt, when it is deleted; for a limited stretch, one routine with endAt, not one per run. One-shot: runAt, delayMinutes, or delaySeconds. A repeating job carries out the user\'s lasting request each time, not a copy of what was decided today. inChat true only when each run continues work this chat is doing, such as updating a draft or plan written here or fixing something started here; it then waits for work under way here. Otherwise false: it runs on time, seeing this chat\'s latest messages and its own earlier results. on: run on events too, or only (no timing); each run receives the event: webhook, git (a GitHub repo webhook the user adds with the routine URL and key; needs no connected app), chat (your connected chat app, by name), email (to your address from the owner or their domain). Webhook/git true; narrow any as {contains:[phrases],where:{field:[values]}}, beside app (chat) or senders (email).';
@@ -545,3 +532,11 @@ export const workTools: ConnectorTool[] = [
     },
   },
 ];
+
+export const SCHEDULE_TOOL_NAMES = new Set([
+  "schedule_create",
+  "schedule_list",
+  "schedule_events",
+  "schedule_update",
+  "schedule_cancel",
+]);

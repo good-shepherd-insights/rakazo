@@ -21,6 +21,9 @@ describe.skipIf(!enabled)("short original product history", () => {
       const model = await startModelEmulator({
         apiKey: fixtureKey,
         steps: questions.map((question) => ({
+          // Token counts as a real provider streams them; Mastra records a usage row only
+          // for a step that reports them (behavior-differences.md, "Usage").
+          usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
           expect(request) {
             const wire = JSON.stringify(request.messages);
             expect(wire).toContain("ORBIT-731");
@@ -51,10 +54,7 @@ describe.skipIf(!enabled)("short original product history", () => {
             connection: {
               provider: model.model.provider,
               modelId: model.model.id,
-              baseUrl: model.baseUrl,
               apiKey: fixtureKey,
-              contextWindow: 1_000_000,
-              maxTokens: 4096,
             },
             timeoutMs: 30_000,
             maxToolCalls: 0,
@@ -66,7 +66,7 @@ describe.skipIf(!enabled)("short original product history", () => {
                 webOrigin: "http://127.0.0.1:5173",
                 dataDir,
                 sandboxProvider: "fake",
-                agentRuntime: "pi",
+                agentRuntime: "mastra",
                 contextStrategy: strategy,
                 wakeupDriver: "memory",
                 signupsEnabled: "true",

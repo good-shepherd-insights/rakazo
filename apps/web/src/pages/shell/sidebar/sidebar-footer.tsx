@@ -16,7 +16,6 @@ import {
   ChevronRight,
   Download,
   FolderOpen,
-  Gauge,
   Link2,
   LogOut,
   Plug,
@@ -26,7 +25,6 @@ import {
   Settings,
   Smartphone,
   SquareKanban,
-  UserPlus,
   UserRound,
 } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -51,10 +49,6 @@ type Props = {
   onArtifacts: () => void;
   onSharedPages?: () => void;
   onSettings: () => void;
-  /** How much of the member's allowance is used; the Usage row shows only with one. */
-  usage?: string | null;
-  onUsage?: () => void;
-  onInvite?: () => void;
   onLogOut: () => void;
   signingOut: boolean;
   logOutError: string | null;
@@ -93,9 +87,6 @@ export function SidebarFooter({
   onArtifacts,
   onSharedPages,
   onSettings,
-  usage,
-  onUsage,
-  onInvite,
   onLogOut,
   signingOut,
   logOutError,
@@ -192,20 +183,6 @@ export function SidebarFooter({
                 <Trans>Connect apps</Trans>
               </Button>
             ) : null}
-            {usage ? (
-              <Button
-                variant="ghost"
-                size="lg"
-                className="w-full justify-start gap-2.5 font-normal"
-                onClick={onUsage}
-              >
-                <Gauge className="text-muted-foreground" strokeWidth={1.75} />
-                <Trans>Usage</Trans>
-                <span className="ms-auto text-body-sm tabular-nums text-muted-foreground">
-                  {usage}
-                </span>
-              </Button>
-            ) : null}
             <Button
               variant="ghost"
               size="lg"
@@ -281,17 +258,6 @@ export function SidebarFooter({
               <Smartphone className="text-muted-foreground" strokeWidth={1.75} />
               <Trans>Get the mobile app</Trans>
             </a>
-            {onInvite ? (
-              <Button
-                variant="ghost"
-                size="lg"
-                className="w-full justify-start gap-2.5 font-normal"
-                onClick={onInvite}
-              >
-                <UserPlus className="text-muted-foreground" strokeWidth={1.75} />
-                <Trans>Invite friends</Trans>
-              </Button>
-            ) : null}
             <a
               className={`${buttonVariants({ variant: "ghost", size: "lg" })} w-full justify-start gap-2.5 font-normal`}
               href="https://github.com/elie222/rakazo/blob/main/docs/self-host.md"

@@ -18,36 +18,7 @@ function readCatalog<T>(label: string, request: Promise<T>): Promise<T | undefin
   });
 }
 
-const allowanceLabels = { session: "Session", week: "Weekly", month: "Monthly" };
-
-export const usageSources: Pick<Sources, "usageNames" | "usageReport" | "usageAllowances"> = {
-  usageAllowances: async (_, store) => {
-    const plans = await rpc(store, "usage/limits", undefined, { space: null });
-    const resetTime = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" });
-    return plans.map((plan) => {
-      const count = { session: 0, week: 0, month: 0 };
-      const shown = { ...count };
-      for (const window of plan.windows) count[window.period] += 1;
-      return {
-        key: plan.credentialId,
-        title: plan.name,
-        label: plan.name === plan.label ? "" : plan.label,
-        windows: plan.windows.map((window) => {
-          const { period } = window;
-          const position = ++shown[period];
-          const label = allowanceLabels[period];
-          const repeated = count[period] > 1;
-          const at = window.resetsAt === null ? NaN : Date.parse(window.resetsAt);
-          return {
-            key: repeated ? `${period}-${position}` : period,
-            label: repeated ? `${label} ${position}` : label,
-            percent: Math.round(window.usedPercent),
-            resets: Number.isFinite(at) ? resetTime.format(at) : "",
-          };
-        }),
-      };
-    });
-  },
+export const usageSources: Pick<Sources, "usageNames" | "usageReport"> = {
   usageNames: async ([request, options, models], store) => {
     if (!request) return { request, options: [], models: [] };
     const [chat, media] = await Promise.all([
@@ -62,7 +33,7 @@ export const usageSources: Pick<Sources, "usageNames" | "usageReport" | "usageAl
     return {
       request,
       options: names.options.map(({ key, label }) => ({ key, label })),
-      models: models.map(({ key, provider, model, count, cost }) => {
+      models: models.map(({ key, provider, model, count }) => {
         const display = names.byKey.get(key);
         const title = names.labelsFor({ provider, model });
         return {
@@ -70,7 +41,6 @@ export const usageSources: Pick<Sources, "usageNames" | "usageReport" | "usageAl
           label: display?.label ?? title.modelLabel,
           detail: (display ? display.providerLabel : title.providerLabel) ?? "",
           count,
-          cost,
         };
       }),
     };
@@ -84,7 +54,7 @@ export const usageSources: Pick<Sources, "usageNames" | "usageReport" | "usageAl
     };
     try {
       const report = await rpc(store, "usage/breakdown", input);
-      const { count, cost, date } = usageFormatters("en-US", report.overTimeUnit);
+      const { count, date } = usageFormatters("en-US", report.overTimeUnit);
       return {
         selection,
         loaded: true,
@@ -92,7 +62,6 @@ export const usageSources: Pick<Sources, "usageNames" | "usageReport" | "usageAl
         error: "",
         runs: count(report.totals.runs),
         tokens: `${count(report.totals.totalTokens)}${report.totals.tokensPartial ? "+" : ""}`,
-        cost: cost(report.totals.costUsd),
         bots: report.bots.map((bot) => ({
           key: bot.id,
           label: usageBotLabel(bot, "Deleted bot", (name) => `${name} (deleted)`),
@@ -106,7 +75,6 @@ export const usageSources: Pick<Sources, "usageNames" | "usageReport" | "usageAl
           provider: row.provider,
           model: row.model,
           count: `${count(row.modelCalls)} calls, ${count(row.inputTokens)} input, ${count(row.cachedTokens)} cached, ${count(row.outputTokens)} output`,
-          cost: cost(row.costUsd),
         })),
         routines: report.routines.some((row) => row.id)
           ? report.routines.map((row) => ({
@@ -114,7 +82,6 @@ export const usageSources: Pick<Sources, "usageNames" | "usageReport" | "usageAl
               label: row.id ? row.name || "Deleted routine" : "Chats and other work",
               detail: row.botName ?? "",
               count: `${count(row.runs)} runs, ${count(row.totalTokens)} tokens`,
-              cost: cost(row.costUsd),
             }))
           : [],
         history: usageHistoryBars(report.overTime).map((point) => ({
@@ -123,7 +90,6 @@ export const usageSources: Pick<Sources, "usageNames" | "usageReport" | "usageAl
             label: date(point.date),
             detail: "",
             count: `${count(point.totalTokens)} tokens`,
-            cost: cost(point.costUsd),
           },
           height: point.barHeight,
           unknown: point.unknownTokens,
@@ -138,7 +104,6 @@ export const usageSources: Pick<Sources, "usageNames" | "usageReport" | "usageAl
         error: "Could not load usage.",
         runs: "",
         tokens: "",
-        cost: "",
         bots: [],
         modelOptions: [],
         models: [],

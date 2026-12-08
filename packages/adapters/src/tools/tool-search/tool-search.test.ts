@@ -54,7 +54,7 @@ describe("find_tool", () => {
       }),
     );
     const apps = catalogOf([app("Pagesnap"), app("Gmail", true)]);
-    const { result } = await findTools(
+    const result = await findTools(
       { deferred, search: (request) => searchToolSources([apps], request) },
       { query: "pagesnap screenshot of a web page" },
     );
@@ -70,7 +70,7 @@ describe("find_tool", () => {
 describe("find_tool by name", () => {
   it("finds an app by the slug written in any case, without calling it unknown", async () => {
     const apps = catalogOf([app("Google Sheets")]);
-    const { result } = await findTools(
+    const result = await findTools(
       { deferred: [], search: (request) => searchToolSources([apps], request) },
       { names: ["google_sheets"] },
     );
@@ -141,7 +141,7 @@ it("reports an app catalog outage without declaring an unresolved app unknown", 
     ],
     context,
   );
-  const { result } = await findTools(
+  const result = await findTools(
     { deferred: [], search: (request) => searchToolSources([apps], request) },
     { names: ["Pagesnap"] },
   );
@@ -170,12 +170,12 @@ describe("paid service search", () => {
       throw new Error("Service unavailable");
     };
     const paid = { label: "paid services", search: failed, find: failed };
-    const { result } = await findTools(
+    const result = await findTools(
       { deferred: [], listed: [local], search: (request) => searchToolSources([paid], request) },
       { query: "local" },
     );
     expect(result).toEqual({
-      tools: [{ name: "local", inputSchema: {}, next: "use_tool" }],
+      tools: [{ inputSchema: {}, next: "local" }],
       unavailableSources: ["paid services"],
     });
   });
@@ -187,8 +187,8 @@ describe("paid service search", () => {
       if (name === "unreachable") throw new Error("Service unavailable");
       return name === "maps.places" ? maps : null;
     });
-    const paid = paidServiceSource(provider, context, async () => false);
-    const { result } = await findTools(
+    const paid = paidServiceSource(provider, context);
+    const result = await findTools(
       { deferred: [], search: (request) => searchToolSources([paid], request) },
       { names: ["maps.places", "absent", "unreachable"] },
     );
@@ -211,7 +211,7 @@ describe("paid service search", () => {
       { deferred: [], search: (request) => searchToolSources([paid], request) },
       { query: "bookstores", source: "paid_services" },
     );
-    expect(result.hits).toEqual(services);
+    expect(result.tools.map((tool) => tool.service)).toEqual(["map-1", "map-2"]);
   });
 
   it("returns the callable ID when the requested name is a paid service's title", async () => {
@@ -234,7 +234,6 @@ describe("paid service search", () => {
         },
       },
       context,
-      async () => false,
     );
     expect((await source.find(["Page Capture"])).hits).toMatchObject([
       { id: "route-17", name: "Page Capture", next: "service_call" },
@@ -274,15 +273,14 @@ describe("connector catalog source", () => {
     "run-1",
   );
 
-  it("finds a held-back tool with its parameters and the connector that runs it", async () => {
+  it("finds a held-back tool with its parameters and the connector tool that runs it", async () => {
     expect((await source.search("release calendar", 5)).hits).toEqual([
       {
         id: "server-1:get_release_calendar",
         name: calendar.name,
         description: calendar.description,
-        next: "use_tool",
+        next: "connectors_execute_tool",
         inputSchema: calendar.inputSchema,
-        connectorId: "mcp",
       },
     ]);
     expect(
@@ -330,7 +328,7 @@ describe("connector catalog source", () => {
       "run-1",
     );
     const result = await searchToolSources([source], { query: "release calendar", limit: 5 });
-    expect(result.hits.map((hit) => hit.connectorId)).toEqual(["mcp"]);
+    expect(result.hits.map((hit) => hit.next)).toEqual(["connectors_execute_tool"]);
     expect(result.unavailableSources).toEqual(["connected tools"]);
   });
 });

@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { PiAgentRuntime } from "@rakazo/adapters";
+import { createAgentRuntime } from "@rakazo/adapters";
 import { describe, expect, it, vi } from "vitest";
 import { HISTORY_EVAL_CASES } from "../evals/cases.js";
 import type { EvalJudge } from "../evals/judge.js";
@@ -17,8 +17,7 @@ describe.skipIf(!enabled)("product history diagnostic loop", () => {
     expect(scenario.history?.messages).toHaveLength(1000);
     expect(scenario.history?.summary).toBeDefined();
     const assistantProse = "Synthetic explanatory prose for protocol stress coverage. ".repeat(120);
-    const inputEstimates: number[] = [];
-    const selectedInputEstimates: number[] = [];
+    const realRuntime = await createAgentRuntime("mastra");
     const syntheticUsage = { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 };
     const observations: Array<{
       segment: number;
@@ -157,10 +156,7 @@ describe.skipIf(!enabled)("product history diagnostic loop", () => {
         connection: {
           provider: model.model.provider,
           modelId: model.model.id,
-          baseUrl: model.baseUrl,
           apiKey: fixtureKey,
-          contextWindow: 1_000_000,
-          maxTokens: 4096,
         },
         timeoutMs: 40_000,
         maxToolCalls: 30,
@@ -173,23 +169,8 @@ describe.skipIf(!enabled)("product history diagnostic loop", () => {
             webOrigin: "http://127.0.0.1:5173",
             dataDir,
             sandboxProvider: "fake",
-            agentRuntime: "pi",
-            runtime: new PiAgentRuntime({
-              onContextDecision(decision) {
-                selectedInputEstimates.push(decision.estimatedInputTokens);
-              },
-              modelCallObserver: {
-                beforeCall(call) {
-                  inputEstimates.push(call.inputTokensEstimate);
-                  if (call.maxOutputTokens === null) throw new Error("Expected bounded inference");
-                  expect(call.inputTokensEstimate + call.maxOutputTokens).toBeLessThanOrEqual(
-                    1_000_000,
-                  );
-                  return String(inputEstimates.length);
-                },
-                afterCall() {},
-              },
-            }),
+            agentRuntime: "mastra",
+            runtime: realRuntime,
             wakeupDriver: "memory",
             signupsEnabled: "true",
             composio,
@@ -206,15 +187,16 @@ describe.skipIf(!enabled)("product history diagnostic loop", () => {
         Array.from({ length: 12 }, (_, i) => i + 1),
       );
       expect(model.requests).toHaveLength(13);
-      expect(inputEstimates).toHaveLength(13);
-      expect(selectedInputEstimates).toHaveLength(13);
-      expect(selectedInputEstimates.at(-1)!).toBeGreaterThan(selectedInputEstimates[0]! + 32_768);
-      expect(selectedInputEstimates.every((estimate) => estimate <= 1_000_000 - 4096)).toBe(true);
+      // What Mastra sent: each request keeps the loop's earlier turns, and stays within the
+      // context window less the reply's room (a byte is at least a token).
+      const requestBytes = model.requests.map((row) => Buffer.byteLength(JSON.stringify(row)));
+      expect(requestBytes.at(-1)!).toBeGreaterThan(requestBytes[0]! + 32_768);
+      expect(requestBytes.every((bytes) => bytes <= 1_000_000 - 4096)).toBe(true);
       expect(observations.map((row) => row.toolResults)).toEqual(
         Array.from({ length: 12 }, (_, i) => i + 1),
       );
       process.stdout.write(
-        `Synthetic product diagnostic result shapes: ${JSON.stringify({ observations, inputEstimates, selectedInputEstimates })}\n`,
+        `Synthetic product diagnostic result shapes: ${JSON.stringify({ observations, requestBytes })}\n`,
       );
     } finally {
       await model.close();

@@ -27,6 +27,8 @@ Rules a check cannot hold. `pnpm checks`, `pnpm lint`, typecheck and the PR meta
 - Treat auth, secrets, sandbox boundaries, host commands and integrations as security-sensitive.
 - Model-facing text lives in `*.prompt.ts` and `*.tool-definition.ts` (`docs/prompts.md`). A prompt change is a general improvement, concise, and adds nothing per-run to the cached prefix. Say in the PR whether you ran an eval (`pnpm test:evals:compare`).
 - Judge natural-language output with an LLM and a versioned rubric, never keywords.
+- Each agent runtime lives in its own folder (`packages/adapters/src/providers/agent-runtime/<id>/`) and reaches no other runtime's code or packages, by any import; they meet only in `runtime/agent-runtime-factory.ts`, and code outside them builds a runtime only with its `createAgentRuntime` (only tests name a runtime's class). Code runtimes share goes in a runtime-neutral module, listed in `NEUTRAL_MODULES` in `scripts/checks/agent-runtime-boundary.mjs`, that reaches no runtime. Copy nothing between them: give shared code or wording one home. Module-level state there must not grow with traffic, so a shared cache checks a `MAX_` limit. The `agent-runtime-*` checks and the `agent-runtime-owned-imports` ratchet hold this.
+- In the Mastra runtime path, use Mastra and AI SDK primitives. Code that does a job itself instead is allowed only with a row in `docs/agent-runtime/hand-rolled.md`, which names the primitive checked and why it is not enough, and a `// hand-rolled: <id>` comment where it lives (the `agent-runtime-hand-rolled` check holds this).
 
 ## Code and tests
 

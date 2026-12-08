@@ -151,95 +151,6 @@ describe("current image send admission", () => {
     );
   });
 
-  it.each([false, true])("honors scoped custom image configuration (%s)", async (images) => {
-    const { tx, send } = fixture();
-    tx.bot.findFirst.mockResolvedValue({
-      id: "bot-1",
-      modelProvider: "openai-compatible",
-      modelId: "custom-model",
-    });
-    tx.userModelCredential.findFirst.mockResolvedValue({
-      id: "credential-1",
-      provider: "openai-compatible",
-      secretId: "secret-1",
-      supportsImages: false,
-    });
-    const configuration = {
-      deployment: null,
-      secrets: {
-        load: vi.fn(async () =>
-          JSON.stringify({
-            kind: "openai_compatible",
-            baseUrl: "https://model.example.test/v1",
-            enabledModelIds: ["custom-model"],
-            models: { "custom-model": { images } },
-          }),
-        ),
-      },
-    };
-    if (images) await expect(send(configuration)).resolves.toMatchObject({ runId: "run-1" });
-    else
-      await expect(send(configuration)).rejects.toMatchObject({
-        code: "CONFLICT",
-        message: "This model cannot read images. Choose a model that supports images.",
-      });
-  });
-
-  it.each([true, false])(
-    "uses the Codex account catalog for a live-only model's image input (%s)",
-    async (supportsImages) => {
-      const { tx, send } = fixture();
-      tx.bot.findFirst.mockResolvedValue({
-        id: "bot-1",
-        modelProvider: "openai-codex",
-        modelId: "gpt-6.1-terra",
-      });
-      tx.userModelCredential.findFirst.mockResolvedValue({
-        id: "credential-1",
-        provider: "openai-codex",
-        secretId: "secret-1",
-        defaultModel: "gpt-6.1-terra",
-      });
-      const configuration = {
-        deployment: null,
-        secrets: {
-          load: vi.fn(async () =>
-            JSON.stringify({
-              type: "oauth",
-              access: "access-token",
-              refresh: "refresh-token",
-              expires: Date.now() + 3_600_000,
-              accountId: "acct-live",
-            }),
-          ),
-        },
-        codexCatalog: {
-          read: vi.fn(async () => [
-            {
-              slug: "gpt-6.1-terra",
-              reasoningEfforts: [],
-              supportsImages,
-              supportsFastTier: false,
-            },
-          ]),
-        },
-      };
-      if (supportsImages) {
-        await expect(send(configuration)).resolves.toMatchObject({ runId: "run-1" });
-      } else {
-        await expect(send(configuration)).rejects.toMatchObject({
-          code: "CONFLICT",
-          message: "This model cannot read images. Choose a model that supports images.",
-        });
-      }
-      expect(configuration.codexCatalog.read).toHaveBeenCalledWith(
-        "user-1",
-        expect.objectContaining({ accountId: "acct-live" }),
-        { waitMs: 0 },
-      );
-    },
-  );
-
   it("never probes a connection the allowlist refuses", async () => {
     vi.stubEnv("RAKAZO_MODEL_PROVIDER_ALLOWLIST", "openrouter");
     try {
@@ -258,122 +169,12 @@ describe("current image send admission", () => {
       const configuration = {
         deployment: null,
         secrets: { load: vi.fn() },
-        codexCatalog: { read: vi.fn() },
       };
       await expect(send(configuration)).resolves.toMatchObject({ runId: "run-1" });
-      expect(configuration.codexCatalog.read).not.toHaveBeenCalled();
+      expect(configuration.secrets.load).not.toHaveBeenCalled();
     } finally {
       vi.unstubAllEnvs();
     }
-  });
-
-  it("keeps a bundled Codex model's images when the account omits input modalities", async () => {
-    const { tx, send } = fixture();
-    tx.bot.findFirst.mockResolvedValue({
-      id: "bot-1",
-      modelProvider: "openai-codex",
-      modelId: "gpt-6.1-sol",
-    });
-    tx.userModelCredential.findFirst.mockResolvedValue({
-      id: "credential-1",
-      provider: "openai-codex",
-      secretId: "secret-1",
-      defaultModel: "gpt-6.1-sol",
-    });
-    const read = vi.fn(async () => [
-      {
-        slug: "gpt-6.1-sol",
-        reasoningEfforts: [],
-        supportsFastTier: false,
-      },
-    ]);
-    await expect(
-      send({
-        deployment: null,
-        secrets: {
-          load: vi.fn(async () =>
-            JSON.stringify({
-              type: "oauth",
-              access: "access-token",
-              refresh: "refresh-token",
-              expires: Date.now() + 3_600_000,
-              accountId: "acct-live",
-            }),
-          ),
-        },
-        codexCatalog: { read },
-      }),
-    ).resolves.toMatchObject({ runId: "run-1" });
-    expect(read).toHaveBeenCalledWith(
-      "user-1",
-      expect.objectContaining({ accountId: "acct-live" }),
-      { waitMs: 0 },
-    );
-  });
-
-  it("lets a custom model that never set image input read images", async () => {
-    const { tx, send } = fixture();
-    tx.bot.findFirst.mockResolvedValue({
-      id: "bot-1",
-      modelProvider: "openai-compatible",
-      modelId: "custom-model",
-    });
-    tx.userModelCredential.findFirst.mockResolvedValue({
-      id: "credential-1",
-      provider: "openai-compatible",
-      secretId: "secret-1",
-      supportsImages: false,
-    });
-    const configuration = {
-      deployment: null,
-      secrets: {
-        load: vi.fn(async () =>
-          JSON.stringify({
-            kind: "openai_compatible",
-            baseUrl: "https://model.example.test/v1",
-            enabledModelIds: ["custom-model"],
-          }),
-        ),
-      },
-    };
-    await expect(send(configuration)).resolves.toMatchObject({ runId: "run-1" });
-  });
-
-  it("follows a listed-only model's own image setting, but never over the catalog", async () => {
-    const { tx, send } = fixture();
-    const settingsFor = (modelId: string, images: boolean) => ({
-      deployment: null,
-      secrets: {
-        load: vi.fn(async () =>
-          JSON.stringify({
-            kind: "api_key",
-            key: "sk-synthetic",
-            models: { [modelId]: { images } },
-          }),
-        ),
-      },
-    });
-    tx.bot.findFirst.mockResolvedValue({
-      id: "bot-1",
-      modelProvider: "openrouter",
-      modelId: "fixture/future-model",
-    });
-    await expect(send(settingsFor("fixture/future-model", true))).resolves.toMatchObject({
-      runId: "run-1",
-    });
-    await expect(send(settingsFor("fixture/future-model", false))).rejects.toMatchObject({
-      code: "CONFLICT",
-      message: "This model cannot read images. Choose a model that supports images.",
-    });
-    tx.bot.findFirst.mockResolvedValue({
-      id: "bot-1",
-      modelProvider: "openrouter",
-      modelId: "deepseek/deepseek-v4-pro",
-    });
-    await expect(send(settingsFor("deepseek/deepseek-v4-pro", true))).rejects.toMatchObject({
-      code: "CONFLICT",
-      message: "This model cannot read images. Choose a model that supports images.",
-    });
   });
 
   it("does not require image support for document attachments", async () => {
@@ -433,64 +234,6 @@ describe("current image send admission", () => {
     ] as never);
     await expect(send()).rejects.toMatchObject({ code: "CONFLICT", status: 409 });
     expect(tx.message.create).not.toHaveBeenCalled();
-  });
-
-  it("matches a legacy image default with surrounding whitespace like the executor", async () => {
-    const { tx, send } = fixture();
-    const stored = " custom-model ";
-    tx.bot.findFirst.mockResolvedValue({
-      id: "bot-1",
-      modelProvider: "openai-compatible",
-      modelId: stored,
-    });
-    tx.userModelPreference.findFirst.mockResolvedValue({
-      id: "preference-1",
-      modelId: stored,
-      isDefault: true,
-      thinkingLevel: null,
-      updatedAt: new Date(0),
-      credential: {
-        id: "credential-1",
-        userId: "user-1",
-        provider: "openai-compatible",
-        label: "Custom",
-        secretId: "secret-1",
-        createdAt: new Date(0),
-        updatedAt: new Date(0),
-      },
-    } as never);
-    tx.userModelCredential.findFirst.mockResolvedValue({
-      id: "credential-1",
-      provider: "openai-compatible",
-      secretId: "secret-1",
-      supportsImages: true,
-    });
-    // A running turn compares its stored model id directly with the saved default.
-    tx.run.findMany.mockResolvedValue([
-      {
-        id: "active",
-        taskId: "task-active",
-        status: "running",
-        trigger: "user",
-        modelProvider: "openai-compatible",
-        modelId: stored,
-        modelPinned: false,
-      },
-    ] as never);
-    const configuration = {
-      deployment: null,
-      secrets: {
-        load: vi.fn(async () =>
-          JSON.stringify({
-            kind: "openai_compatible",
-            baseUrl: "https://model.example.test/v1",
-            enabledModelIds: ["custom-model"],
-          }),
-        ),
-      },
-    };
-    await send(configuration);
-    expect(tx.message.create).toHaveBeenCalled();
   });
 
   it("uses a pinned waiting run rather than a vision bot setting", async () => {
@@ -632,7 +375,7 @@ describe("current image send admission", () => {
 const actor = { userId: "member", spaceId: "space" } as Actor;
 const image = [{ kind: "image" }] as MessageBlock[];
 
-function organizationModel(supportsImages: boolean | null) {
+function organizationModel() {
   return {
     bot: {
       findFirst: async () => ({ modelProvider: null, modelId: null, thinkingLevel: null }),
@@ -640,45 +383,19 @@ function organizationModel(supportsImages: boolean | null) {
     spaceMember: {
       findUnique: async () => ({
         organizationModelConnectionId: "shared",
-        organizationModelProvider: "openai-compatible",
-        organizationModelId: "fixture-vision-model",
+        organizationModelProvider: "openrouter",
+        organizationModelId: "fixture/vision-model",
       }),
     },
     organizationModelConnection: {
-      findFirst: vi.fn(async () => ({ secretId: "fixture", ciphertext: "sealed", supportsImages })),
+      findFirst: vi.fn(async () => ({ secretId: "fixture", ciphertext: "sealed" })),
     },
     deploymentSettings: { findUnique: async () => null },
   };
 }
 
-it("uses the organization image setting without runtime configuration", async () => {
-  const prisma = organizationModel(true);
-  await expect(
-    assertThreadImageInput(prisma as unknown as PrismaClient, actor, "bot", image),
-  ).resolves.toBeUndefined();
-  expect(prisma.organizationModelConnection.findFirst).toHaveBeenCalledOnce();
-});
-
-it("uses the selected connection's per-model image setting when secrets are available", async () => {
-  const prisma = organizationModel(true);
-  await expect(
-    assertThreadImageInput(prisma as unknown as PrismaClient, actor, "bot", image, undefined, {
-      deployment: null,
-      secrets: {
-        load: async () =>
-          JSON.stringify({
-            kind: "openai_compatible",
-            baseUrl: "https://models.example.test",
-            apiKey: "fixture-key",
-            models: { "fixture-vision-model": { images: false } },
-          }),
-      },
-    }),
-  ).rejects.toMatchObject({ code: "CONFLICT" });
-});
-
-it("reports unknown image capability when the selected organization key cannot be read", async () => {
-  const prisma = organizationModel(null);
+it("reports unknown image capability for an organization model Mastra's registry does not list", async () => {
+  const prisma = organizationModel();
   await expect(
     assertThreadImageInput(prisma as unknown as PrismaClient, actor, "bot", image, undefined, {
       deployment: null,

@@ -1,14 +1,11 @@
 import { REPLY_QUOTE_MAX_LENGTH } from "@rakazo/contracts";
 import type { PrismaClient } from "@rakazo/db";
 import { describe, expect, it, vi } from "vitest";
-import { toHistory } from "../../runtime/pi/pi-runtime-history.js";
 import {
   loadReplyContext,
   messageToAgentHistorySegments,
   messageToAgentHistoryText,
 } from "./reply-context.js";
-
-const OFFERED = new Set(["shell", "SLACK_FIND_CHANNELS", "read_file"]);
 
 function harness(replyTo: unknown = null, replyQuote: string | null = null) {
   const findFirst = vi.fn().mockResolvedValue({
@@ -287,22 +284,13 @@ describe("earlier turns' tool work", () => {
         { kind: "text", text: "Done." },
       ],
     });
-    const [, replayed] = toHistory(
-      [
-        { id: "user-ask", role: "user", content: "Install the password manager extension." },
-        { id: "bot-install", role: "assistant", content: install },
-        { id: "user-later", role: "user", content: "What's the weather?" },
-      ],
-      "Did you install the extension?",
-    );
-    expect(replayed).toMatchObject({ role: "assistant" });
-    const text = JSON.stringify(replayed);
+    const text = install;
     expect(text).toContain("Shell ×2: Installing the password manager extension.");
     expect(text).toContain("Computer screenshot");
     expect(text).toContain("Done.");
   });
 
-  it("replays the stored steps as the bot's own tool calls when the run has tools", () => {
+  it("keeps the stored steps' tools and calls as the reply's segments", () => {
     const message = {
       id: "bot-install",
       threadId: "thread-1",
@@ -323,26 +311,11 @@ describe("earlier turns' tool work", () => {
         { kind: "text", text: "Done." },
       ],
     };
-    const replayed = toHistory(
-      [
-        {
-          id: "bot-install",
-          role: "assistant",
-          content: messageToAgentHistoryText(message),
-          segments: messageToAgentHistorySegments(message),
-        },
-      ],
-      "Did you install the extension?",
-      undefined,
-      OFFERED,
+    expect(messageToAgentHistorySegments(message)).toContainEqual(
+      expect.objectContaining({
+        steps: [expect.objectContaining({ tool: "shell", calls: [expect.anything()] })],
+      }),
     );
-    expect(replayed.map((entry) => entry.role)).toEqual(["assistant", "toolResult", "assistant"]);
-    expect(replayed[0]).toMatchObject({
-      content: [
-        { type: "text", text: "Installing the extension." },
-        { type: "toolCall", name: "shell", arguments: { command: "ls ext" } },
-      ],
-    });
     expect(
       messageToAgentHistorySegments({ ...message, blocks: [{ kind: "text", text: "Hi." }] }),
     ).toBeUndefined();

@@ -128,9 +128,13 @@ describe.skipIf(!databaseAvailable)("memory eval through the product", () => {
       const model = await startModelEmulator({ apiKey: fixtureKey, steps: steps() });
       const dataDir = await mkdtemp(path.join(tmpdir(), "rakazo-memory-eval-"));
       let evidence: Evidence | undefined;
+      // Mastra keeps the chat on the database, as the app's own runtime does, so clearing the chat
+      // forgets it.
+      const { createPool } = await import("@rakazo/db");
+      const pool = createPool(process.env.DATABASE_URL!);
       try {
         const { createApp } = await import("@rakazo/api/app");
-        const { PiAgentRuntime } = await import("@rakazo/adapters");
+        const { createAgentRuntime } = await import("@rakazo/adapters");
         const result = await runTrial(
           {
             ...scenario,
@@ -144,10 +148,7 @@ describe.skipIf(!databaseAvailable)("memory eval through the product", () => {
             connection: {
               provider: model.model.provider,
               modelId: model.model.id,
-              baseUrl: model.baseUrl,
               apiKey: fixtureKey,
-              contextWindow: 160_000,
-              maxTokens: 4096,
             },
             timeoutMs: 30_000,
             maxToolCalls: 8,
@@ -155,7 +156,11 @@ describe.skipIf(!databaseAvailable)("memory eval through the product", () => {
             createApp: async (composio, messaging) => {
               const toolCallObservations: ObservedToolCall[] = [];
               const handles = await createApp({
-                runtime: observeToolCalls(new PiAgentRuntime(), toolCallObservations, []),
+                runtime: observeToolCalls(
+                  await createAgentRuntime("mastra", { pool }),
+                  toolCallObservations,
+                  [],
+                ),
                 sandbox: new EvalSandboxProvider(),
                 databaseUrl: process.env.DATABASE_URL!,
                 realtimeDatabaseUrl: process.env.DATABASE_URL!,
@@ -163,7 +168,7 @@ describe.skipIf(!databaseAvailable)("memory eval through the product", () => {
                 webOrigin: "http://127.0.0.1:5173",
                 dataDir,
                 sandboxProvider: "fake",
-                agentRuntime: "pi",
+                agentRuntime: "mastra",
                 wakeupDriver: "memory",
                 signupsEnabled: "true",
                 composio,
@@ -191,6 +196,7 @@ describe.skipIf(!databaseAvailable)("memory eval through the product", () => {
         else expect(judge).not.toHaveBeenCalled();
       } finally {
         await model.close();
+        await pool.end();
         await rm(dataDir, { recursive: true, force: true });
       }
     },

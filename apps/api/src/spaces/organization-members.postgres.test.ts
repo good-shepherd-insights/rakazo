@@ -61,7 +61,6 @@ describePostgres("organization members and invitations (PostgreSQL)", () => {
     successHeading: "Account",
   };
 
-  const syncSeats = vi.fn(async (_organizationId: string) => undefined);
   const publishRosterChange = vi.fn(async (_change: unknown) => undefined);
   /** The topics organization signals went to, as the fanout received them. */
   const organizationSignals: string[] = [];
@@ -180,7 +179,6 @@ describePostgres("organization members and invitations (PostgreSQL)", () => {
     const deps = {
       prisma,
       organizationLoginBrowser: { launch, encryption },
-      billing: { syncSeats },
       email,
       jobs: { cancel: vi.fn(async () => undefined), enqueue: vi.fn(async () => undefined) },
       events: {
@@ -739,7 +737,6 @@ describePostgres("organization members and invitations (PostgreSQL)", () => {
     });
     expect(accepted.status).toBe(200);
     const ownSpaceId = accepted.json.spaceId as string;
-    expect(syncSeats).toHaveBeenCalledWith(organizationId);
     await expect(role(organizationId, invitee.id)).resolves.toEqual({ role: "member" });
     // They see none of the owner's Spaces, only one of their own.
     const memberships = await system.spaceMember.findMany({
@@ -1038,7 +1035,6 @@ describePostgres("organization members and invitations (PostgreSQL)", () => {
     await expect(
       system.bot.findUniqueOrThrow({ where: { id: bot.id }, select: { userId: true } }),
     ).resolves.toEqual({ userId: owner.id });
-    expect(syncSeats).toHaveBeenCalledWith(organizationId);
     // Whoever took over one of their Spaces is told, like everyone left in each.
     for (const spaceId of [ownSpaceId, team])
       expect(publishRosterChange).toHaveBeenCalledWith({ spaceIds: [spaceId] });

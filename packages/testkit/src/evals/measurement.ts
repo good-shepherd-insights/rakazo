@@ -99,7 +99,7 @@ export function measureCalls(
   pricing?: EvalPricing,
   minimumCacheTokens?: number,
   /** The only model `pricing` applies to; calls served by any other model fall back to
-   * their own provider-reported or catalog-estimated charge, and stay unknown without one. */
+   * their own provider-reported charge, and stay unknown without one. */
   pricedModel?: { provider: string; modelId: string },
 ) {
   const unique = [...new Map(calls.map((c) => [c.id, c])).values()];
@@ -111,14 +111,12 @@ export function measureCalls(
     UsageMeasurement,
     "costUsd"
   >;
-  const ownCharge = (c: MeasuredCall) =>
-    c.costSource === "pi-catalog-estimate" && typeof c.costUsd === "number" ? c.costUsd : null; // Unknown catalog placeholders remain unavailable.
   const otherModel = (c: MeasuredCall) =>
     pricedModel !== undefined &&
     (c.provider !== pricedModel.provider || c.modelId !== pricedModel.modelId);
   const priced = unique.map((c) => {
     if (c.costSource === "provider-reported" && typeof c.costUsd === "number") return c.costUsd;
-    if (!pricing || otherModel(c)) return ownCharge(c);
+    if (!pricing || otherModel(c)) return null;
     if (
       [c.inputTokens, c.outputTokens, c.cacheReadTokens, c.cacheWriteTokens].some(
         (v) => typeof v !== "number",
@@ -192,9 +190,7 @@ export function measureCalls(
             : [
                 call.costSource === "provider-reported"
                   ? "provider-reported"
-                  : pricing && !otherModel(call)
-                    ? "explicit-pricing-estimate"
-                    : "pi-catalog-estimate",
+                  : "explicit-pricing-estimate",
               ],
         ),
       ),
@@ -368,53 +364,4 @@ export class SpendBudget {
   get reservedUsd() {
     return [...this.reservations.values()].reduce((n, v) => n + v.estimate, 0);
   }
-}
-
-export type CacheDecisionMeasurement = {
-  predictedCache: "likely-warm" | "likely-cold" | "unknown";
-  observedReuse: boolean | null;
-  estimatedInputTokens: number;
-  droppedMessages: number;
-  truncatedToolResults: number;
-  costUsd?: number | null;
-  cacheReadTokens?: number | null;
-};
-export function summarizeCacheDecisions(
-  decisions: readonly CacheDecisionMeasurement[],
-  modelCalls = decisions.length,
-) {
-  const observed = decisions.filter((d) => d.observedReuse !== null);
-  const known = observed.filter((d) => d.predictedCache !== "unknown");
-  return {
-    measuredCalls: decisions.length,
-    untrackedModelCalls: Math.max(0, modelCalls - decisions.length),
-    observedHits: observed.filter((d) => d.observedReuse === true).length,
-    observedMisses: observed.filter((d) => d.observedReuse === false).length,
-    unavailableObservations: decisions.length - observed.length,
-    predictionAccuracy: known.length
-      ? known.filter((d) => (d.predictedCache === "likely-warm") === d.observedReuse).length /
-        known.length
-      : null,
-    droppedMessages: decisions.reduce((n, d) => n + d.droppedMessages, 0),
-    truncatedToolResults: decisions.reduce((n, d) => n + d.truncatedToolResults, 0),
-    byPrediction: Object.fromEntries(
-      ["likely-warm", "likely-cold", "unknown"].map((prediction) => {
-        const calls = decisions.filter((d) => d.predictedCache === prediction);
-        return [
-          prediction,
-          {
-            calls: calls.length,
-            costUsd:
-              calls.length && calls.every((c) => typeof c.costUsd === "number")
-                ? calls.reduce((n, c) => n + c.costUsd!, 0)
-                : null,
-            cacheReadTokens:
-              calls.length && calls.every((c) => typeof c.cacheReadTokens === "number")
-                ? calls.reduce((n, c) => n + c.cacheReadTokens!, 0)
-                : null,
-          },
-        ];
-      }),
-    ),
-  };
 }

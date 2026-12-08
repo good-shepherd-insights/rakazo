@@ -23,9 +23,6 @@ component ThreadScreen
     jump: string
     jumpKey: number
     jumped: action
-    // The account can invite a friend, which a bot's chat offers.
-    invite: bool
-    openInvite: action
     openImport: action
     meetings: bool
     openMeetings: action
@@ -42,9 +39,6 @@ component ThreadScreen
           button press=dialVoiceCall(id, chat.name) aria-label="Call" testId="start-voice-call"
             text "Call"
         // One item at the bar's end: a bot's settings, or a group's under its faces.
-        if kind == "bot" and invite
-          button press=openInvite aria-label="Invite a friend" testId="open-invite"
-            image "symbol:follow"
         if kind == "bot" and meetings
           button press=openMeetings aria-label="Meetings" testId="open-meetings"
             image "symbol:calendar"
@@ -55,5 +49,5 @@ component ThreadScreen
           button press=openGroup aria-label="Group settings" testId="open-group-settings"
             ChatAvatar(chat=chat, size=30)
       ThreadPane(kind=kind, id=id, routeId=`${entry.id}`, chat=chat, floatingTitle=false, time=time, modelPicker=modelPicker, revision=revision, holdRead=false,
-        pinsRevision=pinsRevision, jump=jump, jumpKey=jumpKey, jumped=jumped, openPage=openPage, setupRevision=setupRevision, invite=false, openInvite=openInvite,
+        pinsRevision=pinsRevision, jump=jump, jumpKey=jumpKey, jumped=jumped, openPage=openPage, setupRevision=setupRevision,
         openImport=openImport, meetings=false, openMeetings=openMeetings, detailsOpen=false, toggleDetails=openBot)

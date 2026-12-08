@@ -1,6 +1,5 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { ClientError, displayName } from "@rakazo/core";
-import { GUEST_ROLE, isOwnerRole } from "../billing/billing.js";
 import { computerScopeKey, userControlHeldBy } from "../computers/computers.js";
 import type { PrismaClient } from "../database/client.js";
 import { Prisma } from "../database/client.js";
@@ -19,6 +18,7 @@ import {
   organizationRole,
   recordInvitationEmail,
 } from "./organization-members.js";
+import { GUEST_ROLE, isOwnerRole } from "./organization-roles.js";
 import {
   lockSpaceDeletion,
   MAX_SPACES_PER_MEMBER,
@@ -840,7 +840,6 @@ async function departSpace(
           // stays limited, so rejoining never opens it to every bot.
           await tx.vaultCredentialBot.deleteMany({ where: own });
           await tx.mcpOAuthSession.deleteMany({ where: own });
-          await tx.modelOAuthSession.deleteMany({ where: own });
           await tx.connection.deleteMany({ where: own });
           await tx.messagingIdentity.deleteMany({ where: own });
           await tx.messagingLinkCode.deleteMany({ where: own });

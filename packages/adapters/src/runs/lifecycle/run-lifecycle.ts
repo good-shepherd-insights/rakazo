@@ -192,16 +192,6 @@ export const RUN_SETUP_FAILURE_LIMIT = 8;
 /** The most of a setup failure's reason an attempt keeps; the log line has the whole error. */
 export const RUN_SETUP_FAILURE_REASON_MAX = 2_000;
 
-/** A paused turn's pending tool is not offered right now, such as after the user unpaired their computer. */
-export class PausedTurnToolsUnavailableError extends Error {
-  constructor() {
-    super(
-      "A tool this paused task was using is not available, so it cannot continue. Start the task again.",
-    );
-    this.name = "PausedTurnToolsUnavailableError";
-  }
-}
-
 /**
  * A paused turn's saved model is not in its provider's catalog right now. A catalog that could
  * not be read looks the same, so setup retries it quietly; past the retry limit the run fails.
@@ -540,13 +530,12 @@ export async function retryRunSetup(
     runSecrets,
   );
   const reportedSetupError = sanitizedError(setupError, (text) => redactSecrets(text, runSecrets));
-  // An outage at the computer provider or the key manager, or a paused turn's tool going
-  // offline, is retried like any setup failure, but is not a Rakazo bug to report.
+  // An outage at the computer provider or the key manager, or a paused turn's model missing
+  // from its catalog, is retried like any setup failure, but is not a Rakazo bug to report.
   const providerOutage =
     setupError instanceof SandboxUnavailableError ||
     setupError instanceof SandboxRateLimitError ||
     setupError instanceof SandboxUnresponsiveError ||
-    setupError instanceof PausedTurnToolsUnavailableError ||
     setupError instanceof PausedTurnModelUnlistedError ||
     setupError instanceof VaultKeyUnavailableError;
   // Computer recovery needs user action, and a task without authorization must end.

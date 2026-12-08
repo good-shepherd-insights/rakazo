@@ -10,14 +10,12 @@ shape UsageLine
   label: string
   detail: string
   count: string
-  cost: string
 
 shape UsageModelLine
   key: string
   provider: string
   model: string
   count: string
-  cost: string
 
 shape NamedUsage
   request: string
@@ -36,21 +34,9 @@ shape UsageReport
   error: string
   runs: string
   tokens: string
-  cost: string
   bots: LabeledChoice[]
   modelOptions: UsageModelRef[]
   models: UsageModelLine[]
   routines: UsageLine[]
   history: UsageHistoryPoint[]
 
-shape AllowanceWindow
-  key: string
-  label: string
-  percent: number
-  resets: string
-
-shape ModelAllowance
-  key: string
-  title: string
-  label: string
-  windows: AllowanceWindow[]

@@ -5,7 +5,6 @@ import {
   rotatedArtifactCacheToken,
 } from "../artifacts/artifact-cache-session";
 import { rememberSignedIn } from "../auth/returning-user";
-import { forgetReferrals } from "../billing/referral";
 import { stopLiveNotifications } from "../notifications/live-notifications";
 import { clearFailedSends } from "../thread/send/thread-feedback";
 import { clearNetworkCache } from "./network-cache";
@@ -54,8 +53,6 @@ function invalidateSessionCaches(
   scopeInvalidated = true;
   if (!keepUnsent && !rejectedUnsent) clearFailedSends();
   clearNetworkCache();
-  // Another account must never see, or share, the previous owner's invite link.
-  forgetReferrals();
   for (const clear of sessionDiskCaches) {
     try {
       // Optional caches must never hold up credential writes, even if their storage stalls.

@@ -1,4 +1,4 @@
-import type { AdapterContext, AgentUsage, ModelCallObserver } from "./types.js";
+import type { AdapterContext, AgentUsage } from "./types.js";
 
 /** A bounded semantic choice. Callers own criteria and the policy applied to an answer. */
 export interface DecisionQuestion {
@@ -26,10 +26,7 @@ export interface DecisionProvider {
 }
 export interface DecisionProviderOptions {
   apiKey: string;
-  /** Route only to hosts that keep no prompts; a provider that cannot enforce this refuses it. */
-  zeroDataRetention?: boolean;
   fetch?: typeof fetch;
-  callObserver?: ModelCallObserver;
   onUsage?: (
     event: AgentUsage & { type: "usage"; provider: string; model: string; callId: string },
   ) => Promise<unknown>;

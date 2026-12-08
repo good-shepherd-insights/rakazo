@@ -3,10 +3,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import {
   CreateOSSandboxProvider,
+  createAgentRuntime,
   createSandboxProvider,
   E2BSandboxProvider,
   NovitaSandboxProvider,
-  PiAgentRuntime,
 } from "@rakazo/adapters";
 import type { RunStatus } from "@rakazo/contracts";
 import { isTerminal } from "@rakazo/core";
@@ -22,8 +22,8 @@ const liveBoxd = Boolean(process.env.VERIFY_PROVIDERS && process.env.BOXD_API_KE
 const liveInstabox = Boolean(process.env.VERIFY_PROVIDERS && process.env.INSTABOX_API_KEY);
 const liveCreateos = Boolean(process.env.VERIFY_PROVIDERS && process.env.CREATEOS_SANDBOX_API_KEY);
 const liveExe = Boolean(process.env.VERIFY_PROVIDERS && process.env.EXE_SANDBOX_KEY);
-const livePi = Boolean(process.env.VERIFY_PROVIDERS && process.env.OPENROUTER_API_KEY);
-const livePiApp = Boolean(livePi && process.env.DATABASE_URL);
+const liveOpenRouter = Boolean(process.env.VERIFY_PROVIDERS && process.env.OPENROUTER_API_KEY);
+const liveOpenRouterApp = Boolean(liveOpenRouter && process.env.DATABASE_URL);
 
 const describeE2b = liveE2b ? describe : describe.skip;
 const describeBoat = liveBoat ? describe : describe.skip;
@@ -31,8 +31,8 @@ const describeBoxd = liveBoxd ? describe : describe.skip;
 const describeInstabox = liveInstabox ? describe : describe.skip;
 const describeCreateos = liveCreateos ? describe : describe.skip;
 const describeExe = liveExe ? describe : describe.skip;
-const describePi = livePi ? describe : describe.skip;
-const describePiApp = livePiApp ? describe : describe.skip;
+const describeOpenRouter = liveOpenRouter ? describe : describe.skip;
+const describeOpenRouterApp = liveOpenRouterApp ? describe : describe.skip;
 
 describeE2b("live E2B canary", () => {
   it("provisions a desktop, runs a command, and destroys it", async () => {
@@ -405,15 +405,15 @@ describeCreateos("live CreateOS canary", () => {
   }, 600_000);
 });
 
-describePi("live OpenRouter / Pi canary", () => {
+describeOpenRouter("live OpenRouter canary", () => {
   it("streams a reply from deepseek/deepseek-v4-flash-0731", async () => {
-    const runtime = new PiAgentRuntime();
+    const runtime = await createAgentRuntime("mastra");
     let text = "";
     for await (const event of runtime.run(
       {
         botId: "canary",
         threadId: "canary",
-        runId: `pi-${Date.now()}`,
+        runId: `canary-${Date.now()}`,
         prompt: "Reply with exactly the word pong and nothing else.",
         instructions: "You are a concise test bot. Do not call tools.",
         history: [],
@@ -440,7 +440,7 @@ describePi("live OpenRouter / Pi canary", () => {
   }, 90_000);
 });
 
-describePiApp("live OpenRouter product journey", () => {
+describeOpenRouterApp("live OpenRouter product journey", () => {
   let stop: (() => Promise<void>) | undefined;
   let dataDir: string | undefined;
 
@@ -454,20 +454,20 @@ describePiApp("live OpenRouter product journey", () => {
 
   it("completes a bot turn through the API with the live model", async () => {
     const { createApp } = await import("@rakazo/api/app");
-    dataDir = mkdtempSync(path.join(tmpdir(), "rakazo-pi-"));
+    dataDir = mkdtempSync(path.join(tmpdir(), "rakazo-canary-"));
     const handles = await createApp({
       databaseUrl: process.env.DATABASE_URL!,
       dataDir,
       sandboxProvider: "fake",
-      agentRuntime: "pi",
+      agentRuntime: "mastra",
     });
     stop = handles.stop;
     const stamp = Date.now();
-    const email = `pi-${stamp}@rakazo.test`;
+    const email = `canary-${stamp}@rakazo.test`;
     const signup = await handles.app.request("/api/auth/sign-up/email", {
       method: "POST",
       headers: { "content-type": "application/json", origin: "http://127.0.0.1:5173" },
-      body: JSON.stringify({ email, password: "password12", name: "Pi Canary" }),
+      body: JSON.stringify({ email, password: "password12", name: "Canary" }),
     });
     expect(signup.status).toBeLessThan(400);
     const cookie = sessionCookieHeader(signup);

@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 
-import { i18n } from "@lingui/core";
 import { ORPCError } from "@orpc/client";
 import type { Bot, BotAvatarSet } from "@rakazo/contracts";
 import { flush } from "@rakazo/core/test-async";
@@ -341,31 +340,6 @@ describe("BotSettings model choices", () => {
     );
   });
 
-  it.each([
-    ["oauth", "Example Abonnement"],
-    ["api_key", "Example"],
-  ])("names the serving %s connection in bot settings", async (authKind, name) => {
-    i18n.load("de", { "Example subscription": "Example Abonnement" });
-    i18n.activate("de");
-    vi.mocked(rpc.models.credentials).mockResolvedValueOnce([
-      { id: "connection", provider: "example", label: "Example", authKind, hasKey: true },
-    ] as never);
-    vi.mocked(rpc.models.list).mockResolvedValueOnce([
-      {
-        provider: "example",
-        providerName: "Example",
-        subscriptionName: "Example subscription",
-        auth: "both",
-        id: "model",
-        label: "Model",
-        billing: "",
-      },
-    ] as never);
-    await render();
-    const option = (await openModelPicker()).find((row) => row.dataset.value === "example::model");
-    expect(option?.getAttribute("aria-label")).toBe(`Model (${name})`);
-  });
-
   it("submits DeepSeek API ids and does not offer a display label", async () => {
     vi.mocked(rpc.models.credentials).mockResolvedValueOnce([
       {
@@ -383,14 +357,12 @@ describe("BotSettings model choices", () => {
         providerName: "DeepSeek",
         id: "deepseek-flash",
         label: "DeepSeek V4.1 Flash",
-        billing: "",
       },
       {
         provider: "deepseek",
         providerName: "DeepSeek",
         id: "deepseek-v4-pro",
         label: "DeepSeek V4 Pro",
-        billing: "",
       },
     ]);
     await render();
@@ -413,61 +385,32 @@ describe("BotSettings thinking options", () => {
     await saveProfile();
     expect(onSave.mock.lastCall?.[0]).not.toHaveProperty("thinkingLevel");
   });
-
-  it("shows the thinking levels the bot's own model offers on its connection", async () => {
-    i18n.load("en", {});
-    i18n.activate("en");
-    vi.mocked(rpc.models.credentials).mockResolvedValueOnce([
-      {
-        id: "newer",
-        provider: "openai-compatible",
-        label: "Newer",
-        hasKey: true,
-        isDefault: false,
-        enabledModelIds: ["beta"],
-        thinkingLevels: ["off"],
-      },
-      {
-        id: "cred-compatible",
-        provider: "openai-compatible",
-        label: "Local server",
-        hasKey: true,
-        isDefault: true,
-        modelId: "alpha",
-        enabledModelIds: ["alpha", "beta"],
-        apiProtocol: "anthropic-messages",
-        modelSettings: { beta: { reasoning: true } },
-      },
-    ]);
-    await render("Billing", { modelProvider: "openai-compatible", modelId: "beta" });
-    await act(() => flush());
-    const checked = (await openModelPicker()).find((option) => option.dataset.checked === "true");
-    expect(checked?.dataset.value).toBe("openai-compatible::beta");
-    expect((await openOptions(thinkingField())).map((option) => option.textContent)).toEqual([
-      "Minimal",
-      "Low",
-      "Medium",
-      "High",
-    ]);
-  });
 });
 
 describe("BotSettings model autosave", () => {
   async function renderWithModels() {
     vi.mocked(rpc.models.credentials).mockResolvedValueOnce([
       {
-        id: "cred-compatible",
-        provider: "openai-compatible",
-        label: "Local server",
+        id: "cred-deepseek",
+        provider: "deepseek",
+        label: "DeepSeek",
         hasKey: true,
         isDefault: true,
         modelId: "alpha",
-        enabledModelIds: ["alpha", "beta"],
-        apiProtocol: "anthropic-messages",
-        modelSettings: { beta: { reasoning: true } },
       },
     ]);
-    await render("Billing", { modelProvider: "openai-compatible", modelId: "beta" });
+    vi.mocked(rpc.models.list).mockResolvedValueOnce([
+      { provider: "deepseek", providerName: "DeepSeek", id: "alpha", label: "Alpha" },
+      {
+        provider: "deepseek",
+        providerName: "DeepSeek",
+        id: "beta",
+        label: "Beta",
+        reasoning: true,
+        thinkingLevels: ["off", "low", "medium", "high"],
+      },
+    ]);
+    await render("Billing", { modelProvider: "deepseek", modelId: "beta" });
     await act(() => flush());
   }
 
@@ -486,21 +429,21 @@ describe("BotSettings model autosave", () => {
   it("saves a model change at once and puts back a refused one", async () => {
     await renderWithModels();
     const alpha = (await openModelPicker()).find(
-      (option) => option.dataset.value === "openai-compatible::alpha",
+      (option) => option.dataset.value === "deepseek::alpha",
     );
     await act(async () => alpha!.click());
     expect(onSave.mock.lastCall?.[0]).toMatchObject({
-      modelProvider: "openai-compatible",
+      modelProvider: "deepseek",
       modelId: "alpha",
     });
     onSave.mockRejectedValueOnce(new Error("offline"));
     const beta = (await openModelPicker()).find(
-      (option) => option.dataset.value === "openai-compatible::beta",
+      (option) => option.dataset.value === "deepseek::beta",
     );
     await act(async () => beta!.click());
     expect(onSave.mock.lastCall?.[0]).toMatchObject({ modelId: "beta" });
     const checked = (await openModelPicker()).find((option) => option.dataset.checked === "true");
-    expect(checked?.dataset.value).toBe("openai-compatible::alpha");
+    expect(checked?.dataset.value).toBe("deepseek::alpha");
     expect(onSave).toHaveBeenCalledTimes(2);
   });
 

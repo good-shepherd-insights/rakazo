@@ -45,19 +45,25 @@ export const routineItemNotes = z
   .min(1)
   .max(ROUTINE_ITEM_BATCH_SIZE);
 
+const itemKeys = z.array(itemKey).min(1).max(ROUTINE_ITEM_BATCH_SIZE);
+
 export const routineItemsArgs = z.discriminatedUnion("operation", [
-  z.object({
-    operation: z.literal("check"),
-    keys: z.array(itemKey).min(1).max(ROUTINE_ITEM_BATCH_SIZE),
-  }),
+  z.object({ operation: z.literal("check"), keys: itemKeys }),
   z.object({ operation: z.literal("record"), items: routineItemNotes }),
 ]);
+
+/** The arguments as one object, which every provider takes as a tool's parameters. */
+const routineItemsParameters = z.object({
+  operation: z.enum(["check", "record"]),
+  keys: itemKeys.optional(),
+  items: routineItemNotes.optional(),
+});
 
 export const routineItemsTool: ConnectorTool = {
   name: ROUTINE_ITEMS_TOOL,
   description:
     "Check exact item IDs before treating them as new, even if they are missing from the preview. Use stable IDs and include the version when a change is news. Respect prior 30-day decisions unless asked to reconsider them. A lookup error does not mean an item is new. For each reported item, put a short, distinctive excerpt for that item in replyExcerpt and include it verbatim in your final chat reply. Use skipped for items you deliberately omit. Only a completed run saves the decisions. Use source IDs or canonical URLs without credentials, queries or fragments. Never use secrets or free text as keys.",
-  inputSchema: z.toJSONSchema(routineItemsArgs, { io: "input" }),
+  inputSchema: z.toJSONSchema(routineItemsParameters, { io: "input" }),
   // Staging is local to the attempt. The winning run commit applies it with the reply.
   readOnly: true,
 };

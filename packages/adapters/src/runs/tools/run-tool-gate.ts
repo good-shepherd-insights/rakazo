@@ -60,6 +60,7 @@ import { PURCHASE_CHECKED_TOOLS, purchaseApprovalOf } from "../../payments/purch
 import { asksRoutineEvents } from "../../routines/routine-triggers.js";
 import { resolveCompletedSecretLeftover } from "../../secrets/run-secret.js";
 import { scheduleRunSecretsExpiry } from "../../secrets/run-secrets-expiry.js";
+import { BUILTIN_AGENT_TOOL_NAMES } from "../../tools/builtin.tool-definition.js";
 import { RAKAZO_DOCS_URLS } from "../../tools/builtin-skills.prompt.js";
 import { CATALOG_LOAD, CATALOG_SEARCH } from "../../tools/lazy-tool-catalog.js";
 import { watchFromTool } from "../../tools/schedule-tools.js";
@@ -87,7 +88,7 @@ import { auditToolCall } from "./run-tool-audit.js";
 import type { ToolRequest } from "./run-tool-request.js";
 import { prepareScheduleUpdateApproval } from "./run-tool-request.js";
 import { reviewToolCall } from "./run-tool-review.js";
-import { BUILTIN_AGENT_TOOL_NAMES, READ_ONLY_AGENT_TOOLS } from "./run-tool-selection.js";
+import { READ_ONLY_AGENT_TOOLS } from "./run-tool-selection.js";
 import { callMediaTool } from "./run-tools-files.js";
 import { callPaidService } from "./run-tools-integrations.js";
 import {
@@ -416,7 +417,6 @@ export async function gateToolCall(
             model: reviewSettings.primary.modelId,
             thinkingLevel: reviewSettings.primary.thinkingLevel,
             credentialId: reviewSettings.primary.credentialId,
-            creditOfferingId: reviewSettings.primary.creditOfferingId,
           }
         : null
       : resolveAutoReviewChecker();
@@ -893,7 +893,7 @@ async function settleToolUncertainty(
   return settleUncertainEffect(ctx.deps.prisma, effectId, toolName, call.args);
 }
 
-/** Ask the owner through an approval card. Parallel calls share the first call's pause. */
+/** Ask the owner through an approval card; parallel calls share the first call's pause. */
 function requestApproval(ctx: RunContext, call: ToolCall, card: ApprovalCardOptions) {
   const { approval } = ctx.state;
   // Parallel calls can need approval at once. Only the first saves the turn and shows

@@ -40,17 +40,15 @@ describe("connect-time model check", () => {
 
   it("accepts a model as soon as the provider starts answering a request with a tool", async () => {
     const fetchImpl = acceptedStream();
+    vi.stubGlobal("fetch", fetchImpl);
     await expect(
-      verifyModelServesAgents(
-        { provider: "groq", id: "openai/gpt-oss-120b", apiKey },
-        { fetch: fetchImpl },
-      ),
+      verifyModelServesAgents({ provider: "groq", id: "openai/gpt-oss-120b", apiKey }),
     ).resolves.toBeUndefined();
     expect(fetchImpl).toHaveBeenCalledOnce();
     expect(requestBody(fetchImpl)).toMatchObject({
       model: "openai/gpt-oss-120b",
       // Small output ceiling: providers reserve credit against it.
-      max_completion_tokens: 1024,
+      max_tokens: 1024,
       tools: [expect.objectContaining({ function: expect.objectContaining({ name: "noop" }) })],
     });
   });
@@ -167,7 +165,8 @@ describe("connect-time model check", () => {
       error: "rejected the API key",
     },
   ])("refuses $name with the reason runs would show", async ({ config, fetch, error }) => {
-    await expect(verifyModelServesAgents({ ...config, apiKey }, { fetch })).rejects.toThrow(error);
+    vi.stubGlobal("fetch", fetch);
+    await expect(verifyModelServesAgents({ ...config, apiKey })).rejects.toThrow(error);
   });
 
   it.each([
@@ -192,11 +191,9 @@ describe("connect-time model check", () => {
       }),
     ],
   ])("lets %s through to the run", async (_, fetchImpl) => {
+    vi.stubGlobal("fetch", fetchImpl);
     await expect(
-      verifyModelServesAgents(
-        { provider: "groq", id: "openai/gpt-oss-120b", apiKey },
-        { fetch: fetchImpl },
-      ),
+      verifyModelServesAgents({ provider: "groq", id: "openai/gpt-oss-120b", apiKey }),
     ).resolves.toBeUndefined();
   });
 
@@ -216,22 +213,13 @@ describe("connect-time model check", () => {
     ).rejects.toThrow("can't run this model");
   });
 
-  it("skips a model the catalog cannot resolve", async () => {
-    const fetchImpl = vi.fn<typeof fetch>();
-    await verifyModelServesAgents(
-      { provider: "anthropic", id: "fixture-unknown-model", apiKey },
-      { fetch: fetchImpl },
-    );
-    expect(fetchImpl).not.toHaveBeenCalled();
-  });
-
   it("stops when the connect request is cancelled", async () => {
     const caller = new AbortController();
     caller.abort(new Error("cancelled"));
     await expect(
       verifyModelServesAgents(
         { provider: "groq", id: "openai/gpt-oss-120b", apiKey },
-        { fetch: acceptedStream(), signal: caller.signal },
+        { signal: caller.signal },
       ),
     ).rejects.toThrow("cancelled");
   });

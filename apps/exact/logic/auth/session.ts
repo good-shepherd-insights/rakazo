@@ -39,22 +39,12 @@ import { detachVoiceCall, forgetVoiceCall } from "../thread/voice-call.ts";
 type Session = Result<"session">;
 type Profile = Pick<
   Session,
-  | "name"
-  | "email"
-  | "modelPicker"
-  | "sounds"
-  | "billingEnabled"
-  | "labsAvailable"
-  | "walletProvider"
-  | "walletProviderId"
-  | "phoneCallsEnabled"
+  "name" | "email" | "modelPicker" | "sounds" | "labsAvailable" | "phoneCallsEnabled"
 >;
 type Me = {
   name: string;
   email: string;
-  billingEnabled?: boolean;
   labsAvailable?: readonly string[];
-  paymentWalletProvider?: { id: string; name: string } | null;
   phoneCallsEnabled?: boolean;
   maxUploadSizeBytes?: number;
   chatPreferences?: { composerModelPicker: boolean | null; notificationSounds?: boolean | null };
@@ -65,10 +55,7 @@ const NO_PROFILE: Profile = {
   email: "",
   modelPicker: false,
   sounds: false,
-  billingEnabled: false,
   labsAvailable: false,
-  walletProvider: "",
-  walletProviderId: "",
   phoneCallsEnabled: false,
 };
 
@@ -82,10 +69,7 @@ const keptProfileSchema = z
     email: z.string(),
     modelPicker: z.boolean(),
     sounds: z.boolean(),
-    billingEnabled: z.boolean(),
     labsAvailable: z.boolean(),
-    walletProvider: z.string(),
-    walletProviderId: z.string(),
     phoneCallsEnabled: z.boolean(),
   })
   .partial();
@@ -107,10 +91,7 @@ export function profileOf(me: Me): Profile & { maxUploadSizeBytes?: number } {
     email: me.email,
     modelPicker: me.chatPreferences?.composerModelPicker === true,
     sounds: me.chatPreferences?.notificationSounds === true,
-    billingEnabled: me.billingEnabled === true,
     labsAvailable: parseLabs(me.labsAvailable).length > 0,
-    walletProvider: me.paymentWalletProvider?.name ?? "",
-    walletProviderId: me.paymentWalletProvider?.id ?? "",
     phoneCallsEnabled: me.phoneCallsEnabled === true,
     maxUploadSizeBytes: me.maxUploadSizeBytes,
   };
@@ -508,10 +489,7 @@ export const sessionSources: Pick<
           now.name !== kept.name ||
           now.email !== kept.email ||
           now.modelPicker !== kept.modelPicker ||
-          now.billingEnabled !== kept.billingEnabled ||
           now.labsAvailable !== kept.labsAvailable ||
-          now.walletProvider !== kept.walletProvider ||
-          now.walletProviderId !== kept.walletProviderId ||
           now.phoneCallsEnabled !== kept.phoneCallsEnabled ||
           now.sounds !== kept.sounds,
       };

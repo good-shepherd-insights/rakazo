@@ -8,8 +8,8 @@ the other clients.
 
 This is a first version. It covers the core: sign in to a server (with email and a password or an emailed code, or a
 sign-in provider the server lists, or create an account there, or ask for a password reset email),
-a new account's welcome (the signup survey, a first model, then its first bot), opening invite,
-invitation and credit code links, sharing an invite-a-friend link, the chats of a Space, a chat's
+a new account's welcome (the signup survey, a first model, then its first bot), opening invite
+and invitation links, the chats of a Space, a chat's
 transcript kept current by the live event stream, sending a message (typing `@` names a bot, and each chat keeps its own unsent draft), stopping a run, creating a
 bot (named, or from a template) or a group chat, connecting model providers and choosing the models each purpose runs, switching Space and signing out. Connect apps lists the catalog, what the person
 added and the plugins they can install. An app's page renames, removes and adds accounts (for the
@@ -31,9 +31,7 @@ chats hold besides text: questions and approvals with their choices, requests fo
 a login, a card or an address typed into the card, a tool's questions, the tools a bot used, a failed
 run with its retry, pictures and files (and attaching them from the composer), each bot's name in a
 group, Markdown tables, interactive charts and MCP app cards. Settings (account, models, general, approvals, vault, skills, memory, messaging, Spaces, organization, AI data sharing, Labs, server) open in the
-Mac's Settings window, a sheet on a phone and a dialog on the web. On servers that offer billing,
-Billing shows the organization's plan, balance and allowances and opens its billing portal or hosted
-checkout. Account changes the name and
+Mac's Settings window, a sheet on a phone and a dialog on the web. Account changes the name and
 password, renames or deletes the account's passkeys, removes trusted sites and deletes the account.
 General sets the appearance, bot style, language, timezone and the account's chat preferences. Skills lists your own and the built-in skills, and creates, edits, shares with
 the organization and deletes them. Memory lists the notes the Space's bots share, each edited (a note

@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { ConnectionSetupError } from "../integrations/connection-setup-error.js";
 
 const RESERVED_HEADERS = new Set([
   "authorization",
@@ -48,12 +47,6 @@ export const ModelHeadersSchema = z
   .transform((headers) =>
     Object.fromEntries(Object.entries(headers).map(([name, value]) => [name.trim(), value])),
   );
-
-export function parseModelHeaders(input: unknown): Record<string, string> {
-  const parsed = ModelHeadersSchema.safeParse(input);
-  if (!parsed.success) throw new ConnectionSetupError("Invalid custom headers");
-  return parsed.data;
-}
 
 export const ModelHeaderRowsSchema = z
   .array(z.strictObject({ name: ModelHeaderNameSchema, value: ModelHeaderValueSchema }))

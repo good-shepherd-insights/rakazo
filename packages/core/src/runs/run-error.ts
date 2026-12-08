@@ -6,7 +6,6 @@ import {
   COMPUTER_RECOVERY_REQUIRED_ERROR,
   COMPUTER_START_FAILED_ERROR,
   COMPUTER_UNRESPONSIVE_ERROR,
-  isComputerAllowanceUsed,
   providerQuotaResetAt,
 } from "@rakazo/contracts";
 import { stuckWorkStatusMessages } from "./stuck-work.js";
@@ -40,24 +39,6 @@ export const MISSING_MODEL_RUN_ERROR = "Connect a model in Settings before runni
 /** A sign-in that cannot be renewed. Worded so `isModelCredentialRejected` moves a run to its backup model. */
 export const MODEL_SIGN_IN_EXPIRED_ERROR =
   "The sign-in token expired or was revoked. Connect that model provider again.";
-
-/** A deployment model run while the organization has not chosen Rakazo credits. */
-export const HOSTED_MODEL_CREDITS_REQUIRED_ERROR =
-  "Connect your own API key in Models or choose Rakazo credits in Billing.";
-
-/** A metered model call the organization's Rakazo credits cannot cover. */
-export const MODEL_CREDITS_EXHAUSTED_ERROR =
-  "Not enough model credits. Add credits in Billing or connect your own API key.";
-
-/** A model Rakazo credits cannot price, so only the member's own key can run it. */
-export const MODEL_UNPRICED_FOR_CREDITS_ERROR =
-  "This model has no reliable price. Connect your own API key to use it.";
-
-/** An operator-set usage ceiling; buying credits does not lift it. */
-export const MODEL_CREDIT_CAP_REACHED_ERROR = "Usage limit reached. Contact support to continue.";
-
-/** A run in a billing organization without a paid plan, credits, or free period. */
-export const MODEL_ACCESS_REQUIRED_RUN_ERROR = "Subscribe in Billing to keep running bots.";
 
 export const RUN_ORIGIN_UNAUTHORIZED_ERROR =
   "The originating conversation no longer authorizes this task.";
@@ -140,18 +121,10 @@ const MODEL_OUTPUT_RUN_ERRORS = new Set([
   APPROVED_ACTION_NOT_RUN_ERROR,
 ]);
 /** App advice whose fix is connecting a model. */
-const MODEL_CONNECTION_RUN_ERRORS = new Set([
-  MISSING_MODEL_RUN_ERROR,
-  MODEL_SIGN_IN_EXPIRED_ERROR,
-  HOSTED_MODEL_CREDITS_REQUIRED_ERROR,
-  MODEL_CREDITS_EXHAUSTED_ERROR,
-  MODEL_UNPRICED_FOR_CREDITS_ERROR,
-]);
+const MODEL_CONNECTION_RUN_ERRORS = new Set([MISSING_MODEL_RUN_ERROR, MODEL_SIGN_IN_EXPIRED_ERROR]);
 const APP_RUN_ERRORS = new Set([
   ...MODEL_OUTPUT_RUN_ERRORS,
   ...MODEL_CONNECTION_RUN_ERRORS,
-  MODEL_ACCESS_REQUIRED_RUN_ERROR,
-  MODEL_CREDIT_CAP_REACHED_ERROR,
   COMPUTER_RATE_LIMIT_ERROR,
   COMPUTER_PROVIDER_UNAVAILABLE_ERROR,
   COMPUTER_UNRESPONSIVE_ERROR,
@@ -294,7 +267,7 @@ const MALFORMED_KEY_HEADER =
 const MODEL_UNAVAILABLE =
   /^(?:unsupported|unknown|unrecognized)[ _-]model\b(?![ :]+(?:parameters?|fields?|options?|settings?)\b)|\bmodel\b(?:(?!\.\s)[\s\S]){0,80}?\b(?:not found|does not exist|unavailable|not available|not supported|isn['\u2019]t supported|(?:is|has been) deprecated|does(?: not|n['\u2019]t) support|requires the use of|requires [\w -]{1,30}\bregions?|is hosted outside\b|is not a chat model|only supports (?:the )?(?:\/|[\w ./-]{1,40}\b(?:endpoint|API)\b))|\bnot supported (?:with|by|for) (?:this|the) model\b|^feature 'tool calls' is not (?:currently )?supported\b|^Invalid inference request\. Check the model's supported parameters\b|\bDEGRADED function cannot be invoked\b/i;
 
-export type RunErrorRecovery = "connection" | "model" | "plan";
+export type RunErrorRecovery = "connection" | "model";
 
 /**
  * Whether a failed reply the server allows to run again should offer that. A failure with a fix
@@ -309,9 +282,8 @@ export function runErrorOffersRetry(error: { recovery?: RunErrorRecovery; retryM
  * Keep provider diagnostics available without exposing them in the visible summary. `recovery`
  * is the one action that fixes the failure: "connection" opens the model connections (a
  * rejected or capped key, or no model at all) and "model" picks another model (a provider out
- * of quota or credits, refusing the model to the account, or unable to serve it), and "plan"
- * opens billing (computer hours spent). Transient failures carry none: their summary already
- * says to try again.
+ * of quota or credits, refusing the model to the account, or unable to serve it). Transient
+ * failures carry none: their summary already says to try again.
  */
 export function normalizeRunError(
   details: string,
@@ -382,7 +354,6 @@ export function normalizeRunError(
       ].join("\n"),
     };
   }
-  if (isComputerAllowanceUsed(trimmed)) return { summary: details, details, recovery: "plan" };
   // Preserve only known recovery advice: provider diagnostics can also be plain text.
   if (APP_RUN_ERRORS.has(trimmed)) {
     return MODEL_OUTPUT_RUN_ERRORS.has(trimmed)

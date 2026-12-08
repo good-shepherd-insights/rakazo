@@ -47,7 +47,6 @@ const nightlySpecs = [
   "message-quote",
   "messaging-settings",
   "mobile-sidebar-swipe",
-  "model-header-discovery",
   "nav-links",
   "new-bot-ux",
   "readable-names",

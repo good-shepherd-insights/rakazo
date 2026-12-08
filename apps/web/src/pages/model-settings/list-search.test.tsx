@@ -4,7 +4,6 @@ import { act } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { FoundModelPicker } from "../../components/models/FoundModelPicker";
 import { ProvidersSection } from "./providers-section";
 import { RoleModelPicker } from "./role-model-picker";
 
@@ -84,7 +83,6 @@ it("searches role models and providers together, including provider names and mo
             label: "Model",
             provider: "fixture",
             providerName: "Café",
-            billing: "API key",
           },
         ]}
         providers={providers.slice(0, 10)}
@@ -102,27 +100,35 @@ it("searches role models and providers together, including provider names and mo
   expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ id: "café-model" }));
 });
 
-it("searches Onboarding's discovered models and keeps manual model entry available", async () => {
-  const onChange = vi.fn();
+it("runs a model id no listed model matches on a connection the person picks", async () => {
+  const onPick = vi.fn();
   await act(async () =>
     root.render(
-      <FoundModelPicker
-        models={providers.map((row) => row.name)}
-        value="Café provider"
-        otherValue="manual"
-        onChange={onChange}
+      <RoleModelPicker
+        trigger={<button type="button">Choose</button>}
+        label="Choose"
+        options={[
+          {
+            id: "listed",
+            label: "Listed",
+            provider: "codex",
+            providerName: "Codex",
+            credentialId: "c1",
+          },
+        ]}
+        providers={providers.slice(0, 10)}
+        onPick={onPick}
+        onConnect={() => {}}
       />,
     ),
   );
-  await click("Café provider");
-  await type(" CAFÉ ");
-  expect(options()).toEqual(["Café provider", "Other model…"]);
-  await act(async () =>
-    [...document.querySelectorAll<HTMLElement>("[cmdk-item]")]
-      .find((row) => row.textContent === "Other model…")!
-      .click(),
+  await click("Choose");
+  await type("gpt-typed-9");
+  expect(options()).toEqual(["gpt-typed-9Codex"]);
+  await act(async () => document.querySelector<HTMLElement>("[cmdk-item]")!.click());
+  expect(onPick).toHaveBeenCalledWith(
+    expect.objectContaining({ id: "gpt-typed-9", provider: "codex", credentialId: "c1" }),
   );
-  expect(onChange).toHaveBeenCalledWith("manual");
 });
 
 it("keeps a short role list usable from the keyboard without search", async () => {
@@ -159,7 +165,6 @@ const currentModels = [
   label,
   provider: "fixture",
   providerName: "Fixture",
-  billing: "",
 }));
 async function renderCurrent(onPick: () => void) {
   await act(async () =>
@@ -236,7 +241,6 @@ it("does not mark or pick a connection of your own when the included model is in
             label: "Own",
             provider: "fixture",
             providerName: "Fixture",
-            billing: "",
             credentialId: "cred-1",
           },
           ...currentModels.slice(0, 1),
@@ -268,8 +272,8 @@ it("checks a model saved under a provider's older id", async () => {
         trigger={<button type="button">Choose</button>}
         label="Choose"
         options={[
-          { id: "first", label: "First", provider: "azure", providerName: "Azure", billing: "" },
-          { id: "saved", label: "Saved", provider: "azure", providerName: "Azure", billing: "" },
+          { id: "first", label: "First", provider: "azure", providerName: "Azure" },
+          { id: "saved", label: "Saved", provider: "azure", providerName: "Azure" },
         ]}
         providers={[]}
         current={{ provider: "azure-openai-responses", modelId: "saved" }}

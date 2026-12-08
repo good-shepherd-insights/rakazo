@@ -4,133 +4,103 @@ import { describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { appHandler, createRouter, handle } from "../router-test-support.js";
 
-describe("routine live Codex model validation", () => {
-  it.each(["create", "update"] as const)(
-    "saves a listed live-only model on %s and rejects an unlisted id",
-    async (operation) => {
-      const actor = { userId: "user-1", spaceId: "space-1", email: "user@rakazo.test" };
-      const modelId = "gpt-6-luna-latest";
-      const stamp = new Date("2026-01-01T00:00:00Z");
-      const row = {
-        id: "routine-1",
-        botId: "bot-1",
-        userId: "user-1",
-        name: "Check",
-        prompt: "Check changes",
-        crons: ["0 9 * * *"],
-        timezone: "UTC",
-        active: false,
-        notify: false,
-        webhookEnabled: false,
-        githubEnabled: false,
-        messageProvider: null,
-        emailSenders: null,
-        watch: null,
-        modelProvider: null,
-        modelId: null,
-        thinkingLevel: null,
-        lastRunAt: null,
-        nextRunAt: null,
-        createdAt: stamp,
-      };
-      const save = vi.fn(async ({ data }: { data: Record<string, unknown> }) => ({
-        ...row,
-        ...Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined)),
-      }));
-      const read = vi.fn(async () => [
-        {
-          slug: modelId,
-          reasoningEfforts: [],
-          supportsImages: true,
-          supportsFastTier: false,
+describe("routine model validation", () => {
+  it.each(["create", "update"] as const)("saves a model on %s", async (operation) => {
+    const actor = { userId: "user-1", spaceId: "space-1", email: "user@rakazo.test" };
+    const modelId = "gpt-6-luna";
+    const stamp = new Date("2026-01-01T00:00:00Z");
+    const row = {
+      id: "routine-1",
+      botId: "bot-1",
+      userId: "user-1",
+      name: "Check",
+      prompt: "Check changes",
+      crons: ["0 9 * * *"],
+      timezone: "UTC",
+      active: false,
+      notify: false,
+      webhookEnabled: false,
+      githubEnabled: false,
+      messageProvider: null,
+      emailSenders: null,
+      watch: null,
+      modelProvider: null,
+      modelId: null,
+      thinkingLevel: null,
+      lastRunAt: null,
+      nextRunAt: null,
+      createdAt: stamp,
+    };
+    const save = vi.fn(async ({ data }: { data: Record<string, unknown> }) => ({
+      ...row,
+      ...Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined)),
+    }));
+    const client = createRouterClient(
+      createRouter({
+        prisma: {
+          spaceMember: {
+            findMany: vi.fn(async () => [
+              {
+                userId: "user-1",
+                member: { user: { name: "Riley", email: "riley@example.test" } },
+              },
+            ]),
+          },
+          bot: { findFirst: vi.fn(async () => ({ id: "bot-1", computer: null })) },
+          routine: {
+            findFirst: vi.fn(async () => row),
+            create: save,
+            update: save,
+            count: vi.fn(async () => 0),
+          },
+          run: { updateManyAndReturn: vi.fn(async () => []) },
+          userModelPreference: { findMany: vi.fn(async () => []) },
+          userModelCredential: {
+            findMany: vi.fn(async () => [
+              {
+                id: "credential-1",
+                provider: "openai",
+                secretId: "secret-1",
+                updatedAt: stamp,
+                createdAt: stamp,
+              },
+            ]),
+          },
+          secret: {
+            findFirst: vi.fn(async () => ({ id: "secret-1", ciphertext: "fake-cipher" })),
+          },
         },
-      ]);
-      const client = createRouterClient(
-        createRouter({
-          prisma: {
-            spaceMember: {
-              findMany: vi.fn(async () => [
-                {
-                  userId: "user-1",
-                  member: { user: { name: "Riley", email: "riley@example.test" } },
-                },
-              ]),
-            },
-            bot: { findFirst: vi.fn(async () => ({ id: "bot-1", computer: null })) },
-            routine: {
-              findFirst: vi.fn(async () => row),
-              create: save,
-              update: save,
-              count: vi.fn(async () => 0),
-            },
-            run: { updateManyAndReturn: vi.fn(async () => []) },
-            userModelPreference: { findMany: vi.fn(async () => []) },
-            userModelCredential: {
-              findMany: vi.fn(async () => [
-                {
-                  id: "credential-1",
-                  provider: "openai-codex",
-                  secretId: "secret-1",
-                  updatedAt: stamp,
-                  createdAt: stamp,
-                },
-              ]),
-            },
-            secret: {
-              findFirst: vi.fn(async () => ({ id: "secret-1", ciphertext: "fake-cipher" })),
-            },
-          },
-          secrets: {
-            load: vi.fn(async () =>
-              JSON.stringify({
-                type: "oauth",
-                access: "fake-access",
-                refresh: "fake-refresh",
-                expires: Date.now() + 60_000,
-                accountId: "acct-test",
-              }),
-            ),
-          },
-          jobs: { cancel: vi.fn(async () => undefined) },
-          codexCatalog: { read },
-          env: { sandboxProvider: "fake" },
-        } as unknown as RouterDeps),
-        { context: { actor } as never },
-      );
-      const call = (id: string) =>
-        operation === "create"
-          ? client.routines.create({
-              botId: "bot-1",
-              name: "Check",
-              prompt: "Check changes",
-              crons: ["0 9 * * *"],
-              active: false,
-              modelProvider: "openai-codex",
-              modelId: id,
-            })
-          : client.routines.update({
-              routineId: "routine-1",
-              modelProvider: "openai-codex",
-              modelId: id,
-            });
+        secrets: {
+          load: vi.fn(async () => "sk-test-api-key-12345678"),
+        },
+        jobs: { cancel: vi.fn(async () => undefined) },
+        env: { sandboxProvider: "fake" },
+      } as unknown as RouterDeps),
+      { context: { actor } as never },
+    );
+    const call = (id: string) =>
+      operation === "create"
+        ? client.routines.create({
+            botId: "bot-1",
+            name: "Check",
+            prompt: "Check changes",
+            crons: ["0 9 * * *"],
+            active: false,
+            modelProvider: "openai",
+            modelId: id,
+          })
+        : client.routines.update({
+            routineId: "routine-1",
+            modelProvider: "openai",
+            modelId: id,
+          });
 
-      await expect(call(modelId)).resolves.toMatchObject({
-        modelProvider: "openai-codex",
-        modelId,
-      });
-      expect(read).toHaveBeenCalledWith(
-        actor.userId,
-        expect.objectContaining({ accountId: "acct-test" }),
-        undefined,
-      );
-      expect(save).toHaveBeenCalledOnce();
-      await expect(call("gpt-6-luna-unlisted")).rejects.toMatchObject({
-        code: "BAD_REQUEST",
-        message: "Unknown model for that provider",
-      });
-      expect(save).toHaveBeenCalledOnce();
-    },
-  );
+    await expect(call(modelId)).resolves.toMatchObject({
+      modelProvider: "openai",
+      modelId,
+    });
+    expect(save).toHaveBeenCalledOnce();
+  });
 });
 
 describe("routines.list", () => {
@@ -334,7 +304,7 @@ describe("routines.update", () => {
         findMany: vi.fn(async () => [
           {
             id: "credential-1",
-            provider: "openai-compatible",
+            provider: "openai",
             apiKey: "fake-key",
             userId: actor.userId,
           },
@@ -520,8 +490,8 @@ describe("routines.update", () => {
   });
 
   const ownModel = {
-    modelProvider: "openai-compatible",
-    modelId: "old-model",
+    modelProvider: "openai",
+    modelId: "gpt-4.1",
     thinkingLevel: "high",
   };
 
@@ -561,20 +531,20 @@ describe("routines.update", () => {
 
   it("merges a model-id-only patch with the saved provider and clears old thinking", async () => {
     const { call, update } = fixture(false, false, ownModel);
-    expect((await call({ modelId: "new-model" })).status).toBe(200);
+    expect((await call({ modelId: "gpt-4o" })).status).toBe(200);
     expect(update.mock.calls[0]![0].data).toMatchObject({
-      modelProvider: "openai-compatible",
-      modelId: "new-model",
+      modelProvider: "openai",
+      modelId: "gpt-4o",
       thinkingLevel: null,
     });
   });
 
   it("merges a provider-only patch with the saved model and clears old thinking", async () => {
     const { call, update } = fixture(false, false, { ...ownModel, modelProvider: "openrouter" });
-    expect((await call({ modelProvider: "openai-compatible" })).status).toBe(200);
+    expect((await call({ modelProvider: "openai" })).status).toBe(200);
     expect(update.mock.calls[0]![0].data).toMatchObject({
-      modelProvider: "openai-compatible",
-      modelId: "old-model",
+      modelProvider: "openai",
+      modelId: "gpt-4.1",
       thinkingLevel: null,
     });
   });
@@ -595,7 +565,7 @@ describe("routines.update", () => {
 
   it("keeps an explicitly supplied thinking level when changing models", async () => {
     const { call, update } = fixture(false, false, ownModel);
-    expect((await call({ modelId: "new-model", thinkingLevel: "low" })).status).toBe(200);
+    expect((await call({ modelId: "gpt-4o", thinkingLevel: "low" })).status).toBe(200);
     expect(update.mock.calls[0]![0].data).toMatchObject({ thinkingLevel: "low" });
   });
 

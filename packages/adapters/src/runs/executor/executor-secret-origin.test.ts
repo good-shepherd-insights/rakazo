@@ -1,8 +1,8 @@
-import type { ComputerRef } from "@rakazo/adapter-kit";
+import type { AgentToolExecutionObserver, ComputerRef } from "@rakazo/adapter-kit";
 import * as Logging from "@rakazo/logging";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { prepareRequestSecretArguments } from "../../runtime/pi/tools/pi-runtime-tools.js";
 import { EncryptedSecretStore } from "../../secrets/secrets.js";
+import { conversationTools } from "../../tools/builtin-conversation.tool-definition.js";
 import { createRunExecutor } from "./executor.js";
 import { executorDeps, fakePrisma, fakeRuntime } from "./executor.test-support.js";
 
@@ -23,6 +23,8 @@ type ExecuteTool = (
   name: string,
   args: Record<string, unknown>,
   executionId: string,
+  route?: unknown,
+  observer?: AgentToolExecutionObserver,
 ) => Promise<unknown>;
 
 const CANARIES = [
@@ -50,15 +52,29 @@ async function requestSecretWith(origin: string, extra: Record<string, unknown> 
   };
   const calls: unknown[] = [];
   const toolResults: unknown[] = [];
-  // The model's arguments, prepared the way the agent runtime prepares them for the executor.
+  // The model's arguments, checked and parsed by the tool's schema as Mastra does before a call.
+  const tool = conversationTools.find((entry) => entry.name === "request_secret")!;
   const runtimeRun = vi.fn(async function* (request: { executeTool?: ExecuteTool }) {
-    const args = prepareRequestSecretArguments({
+    const args = {
       label: "Sign in",
       purpose: "password",
       credential: { name: "site_login", origin, auth: { type: "login" } },
       ...extra,
-    });
-    toolResults.push(await request.executeTool?.("request_secret", args, "exec-1"));
+    };
+    // The tool's zod schema (`~standard`), which Mastra validates with and parses by.
+    const schema = tool.inputSchema as unknown as {
+      "~standard": { validate(value: unknown): { value?: unknown; issues?: readonly unknown[] } };
+    };
+    const checked = schema["~standard"].validate(args);
+    toolResults.push(
+      checked.issues
+        ? { refused: checked.issues }
+        : await request.executeTool?.(
+            "request_secret",
+            checked.value as Record<string, unknown>,
+            "exec-1",
+          ),
+    );
     yield { type: "done" as const, text: "" };
   });
   const prisma = fakePrisma(
@@ -190,19 +206,25 @@ describe("request_secret with a page URL", () => {
 });
 
 describe("request_secret for a login's fields", () => {
-  it("asks for the named fields and never lets the bot choose which are visible", async () => {
-    const { toolResults, events, everything } = await requestSecretWith(
-      "https://bank.example.test",
-      {
-        fields: [{ label: "ID number", hidden: false }, "Phone number"],
-      },
-    );
+  it("asks for the named fields", async () => {
+    const { toolResults, events } = await requestSecretWith("https://bank.example.test", {
+      fields: ["ID number", "Phone number"],
+    });
     expect(toolResults).toMatchObject([{ details: { secret: "paused" } }]);
     expect(events.pauseRunForInput).toHaveBeenCalledWith(
       expect.objectContaining({
         blocks: [expect.objectContaining({ loginFields: ["ID number", "Phone number"] })],
       }),
     );
+  });
+
+  it("never lets the bot choose which fields are visible: its schema refuses the call", async () => {
+    const { toolResults, events, everything } = await requestSecretWith(
+      "https://bank.example.test",
+      { fields: [{ label: "ID number", hidden: false }, "Phone number"] },
+    );
+    expect(toolResults).toMatchObject([{ refused: [expect.anything()] }]);
+    expect(events.pauseRunForInput).not.toHaveBeenCalled();
     expect(everything).not.toContain('"hidden"');
   });
 

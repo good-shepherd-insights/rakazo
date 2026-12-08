@@ -11,7 +11,7 @@ and chosen Rakazo bot to that shared bot. Customers connect their model in Rakaz
 model connection settings using a supported subscription connection or API key; they do not
 register a Telegram bot, supply its token, or configure infrastructure services. This does not
 make an arbitrary consumer LLM subscription usable as an API connection. Existing model access
-and billing gates still apply. Optional voice transcription needs a configured voice connection;
+gates still apply. Optional voice transcription needs a configured voice connection;
 Telegram linking does not supply one.
 
 An operator must create or select a bot through BotFather and securely obtain its token. Set
@@ -132,7 +132,7 @@ link codes, message contents, or unredacted screenshots.
    within ten minutes. `/start` by itself does not link an account.
 3. Confirm the link appears in Rakazo and the confirmation returns to the same private chat.
    Send a synthetic prompt; verify one run in the selected bot's Space and a reply in Telegram.
-   Confirm the existing billing/model-access gates still refuse unavailable access.
+   Confirm the existing model-access gates still refuse unavailable access.
 4. Repeat with a second Rakazo account and a different Telegram sender using the **same**
    deployment bot. Verify their runs, credentials, memory, approvals and replies stay separate.
    A code selects its issuer's bot; possession of the shared deployment bot is not account access.

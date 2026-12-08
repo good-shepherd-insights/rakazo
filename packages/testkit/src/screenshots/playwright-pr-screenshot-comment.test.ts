@@ -157,16 +157,16 @@ describe("selectPlaywrightPrFeatureFrames", () => {
     const selection = selectPlaywrightPrFeatureFrames({
       changedFiles: [
         {
-          filename: "apps/web/e2e/account/billing-paywall.spec.ts",
+          filename: "apps/web/e2e/account/settings-models.spec.ts",
           patch: [
-            '-  await captureScreenshot(page, testInfo, "billing-add-credits");',
+            '-  await captureScreenshot(page, testInfo, "models-add-provider");',
             '+  await page.getByRole("button", { name: "Apply now" }).click();',
             "+  await captureScreenshot(",
             "+    page,",
             "+    testInfo,",
-            '+    "billing-byok-yearly",',
+            '+    "models-fallback-order",',
             "+  );",
-            '   await captureScreenshot(page, testInfo, "billing-credit-balance");',
+            '   await captureScreenshot(page, testInfo, "models-main-model");',
           ].join("\n"),
         },
       ],
@@ -174,25 +174,25 @@ describe("selectPlaywrightPrFeatureFrames", () => {
         screenshot({
           comparison: "new",
           fileName: "images/001-yearly.png",
-          source: "account-billing-paywall-x-chromium/billing-byok-yearly.png",
-          title: "billing byok yearly",
+          source: "account-settings-models-x-chromium/models-fallback-order.png",
+          title: "models fallback order",
         }),
         screenshot({
           comparison: "new",
           fileName: "images/002-menu.png",
-          source: "account-billing-paywall-x-chromium/billing-account-menu.png",
-          title: "billing account menu",
+          source: "account-settings-models-x-chromium/models-account-menu.png",
+          title: "models account menu",
         }),
         screenshot({
           comparison: "changed",
           fileName: "images/003-balance.png",
-          source: "account-billing-paywall-x-chromium/billing-credit-balance.png",
-          title: "billing credit balance",
+          source: "account-settings-models-x-chromium/models-main-model.png",
+          title: "models main model",
         }),
       ],
     });
 
-    expect(selection.frames.map((frame) => frame.title)).toEqual(["billing byok yearly"]);
+    expect(selection.frames.map((frame) => frame.title)).toEqual(["models fallback order"]);
   });
 
   it("matches a name only against the spec whose diff added it", () => {

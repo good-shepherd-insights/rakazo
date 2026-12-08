@@ -130,11 +130,9 @@ export function createBackgroundJobHandlers(deps: {
   /** Absent where telephony is not configured; a call's recovery job is then dropped. */
   phoneCalls?: PhoneCallService;
   maxUploadSizeBytes?: number;
-  /** Sends a lifecycle mail; absent where account mail is not configured, and the job is dropped. */
   meetingCalendarSync?: (job: BackgroundJobPayloads["meeting.calendar-sync"]) => Promise<void>;
   pageRevisionWork?: (requestId: string, attempt?: BackgroundJobAttempt) => Promise<void>;
   meetingWork?: (job: BackgroundJobPayloads["meeting.work"]) => Promise<unknown>;
-  lifecycleEmail?: (job: BackgroundJobPayloads["email.lifecycle"]) => Promise<void>;
   /** Derives each task callback's signing secret; see `taskCallbackRootKey`. Absent sends none. */
   taskCallbackRootKey?: string;
 }): BackgroundJobHandlers {
@@ -484,10 +482,8 @@ export function createBackgroundJobHandlers(deps: {
     "push.receipt": async (payload) => {
       await runAsSystem("check a push receipt", () => deps.notifications?.checkReceipt(payload));
     },
-    // The mail belongs to an account, not to a Space.
-    "email.lifecycle": async (payload) => {
-      await runAsSystem("send a lifecycle email", async () => deps.lifecycleEmail?.(payload));
-    },
+    // compat-shim(after v0.19.0): plan mails the previous release queued; billing that sent them is gone.
+    "email.lifecycle": async () => {},
     "history.compact": spaceWork(thread, async (payload) => {
       // Retrieval policies use stored context without paid message-count compaction.
       // Skip legacy backlog work after a policy change.

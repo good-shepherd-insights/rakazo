@@ -5,7 +5,7 @@ import { asSystem, createDb } from "@rakazo/db";
 import { bestEffort } from "@rakazo/logging";
 import { startPostgres } from "../cli/postgres.js";
 import { startIosScreenshotBackend } from "../screenshots/ios-screenshot-backend.js";
-import { ensurePlan, ensureUser, rpc } from "../screenshots/ios-screenshot-seed.js";
+import { ensureUser, rpc } from "../screenshots/ios-screenshot-seed.js";
 import { startDelayProxy } from "./delay-proxy.js";
 import { parseTcpPort } from "./performance-report.js";
 import { argument, nonnegativeInteger, repositoryRoot as root } from "./performance-stack.js";
@@ -75,7 +75,7 @@ async function serve(serverUrl: string) {
   await new Promise((resolve) => interrupted.signal.addEventListener("abort", resolve));
 }
 
-/** A paid account past onboarding, with 100-message chats in two Spaces. */
+/** An account past onboarding, with 100-message chats in two Spaces. */
 async function seed(backend: Awaited<ReturnType<typeof startIosScreenshotBackend>>) {
   const { apiUrl } = backend;
   const { headers } = await ensureUser(apiUrl, EMAIL, PASSWORD, "Mobile Perf");
@@ -83,14 +83,6 @@ async function seed(backend: Awaited<ReturnType<typeof startIosScreenshotBackend
   const db = createDb(backend.databaseUrl, { applicationName: "mobile-perf-seed" });
   try {
     const prisma = asSystem(db.prisma, "mobile performance fixture");
-    await ensurePlan({
-      apiUrl,
-      headers,
-      prisma,
-      complete: backend.completeCheckout,
-      userId: me.userId,
-      trial: false,
-    });
     await prisma.signupSurvey.upsert({
       where: { userId: me.userId },
       create: { userId: me.userId, use: "work" },

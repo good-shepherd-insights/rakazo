@@ -1,13 +1,9 @@
 import type {
-  BillingCancellationReason,
-  ByokTier,
   ChatAlert,
   ComputerSize,
-  CacheCapabilities as ConnectionCacheCapabilities,
   ConnectionCatalogItem,
   HistoryToolStep,
   LifecycleEmailKind,
-  ModelApiProtocol,
   PurchaseCardField,
   SandboxKind,
   ToolQuestion,
@@ -73,39 +69,6 @@ export interface AdapterDescriptor<TCapabilities> {
   contractVersion: string;
   adapterVersion: string;
   capabilities: TCapabilities;
-}
-
-/**
- * In-process OAuth material for a single agent run. Not part of any RPC or
- * persisted contract. Extra provider fields such as `accountId` are copied
- * through at runtime.
- */
-export interface AgentModelOAuthCredential {
-  type: "oauth";
-  access: string;
-  refresh: string;
-  expires: number;
-  accountId?: string;
-}
-
-/**
- * Why a stored OAuth credential is being dropped. `terminal-refresh-failure`
- * means the provider permanently rejected the refresh token; `account-changed`
- * means a refreshed token belongs to a different account than the stored one.
- */
-export type ModelCredentialRetireReason = "terminal-refresh-failure" | "account-changed";
-
-/**
- * Identity of the stored credential material whose refresh attempt triggered
- * retirement. Implementations compare access, refresh, and expiry to the secret
- * still on the credential row so a concurrently persisted newer credential —
- * same row rewritten by a successful refresh, or a reconnect — is not deleted
- * by the stale failure.
- */
-export interface ModelCredentialFailedState {
-  access: string;
-  refresh: string;
-  expires: number;
 }
 
 export interface PortableFile {
@@ -329,8 +292,6 @@ export interface SandboxKindCapabilities {
   readStoppedFiles?: boolean;
   /** Largest file one transfer can carry, when the provider's transport is tighter than the server's limit. */
   maxFileBytes?: number;
-  /** The provider confirms machine size for size-based allowance accounting. */
-  sizedUsage?: boolean;
   /** On the desktop app's own server, the person may give bots the host machine instead. */
   offersHostComputer?: boolean;
   /** No sandbox host backs this kind, so every computer operation fails closed. */
@@ -655,23 +616,7 @@ export interface AgentSteeringMessage {
   imageFileFallback?: boolean;
 }
 
-/** Adapter-supplied cache policy metadata; absent fields mean unknown. */
-export type CacheCapabilities = ConnectionCacheCapabilities;
-
-/** Who pays for a model call: the user's subscription or key, the deployment, or its credits. */
-export type ModelBilling =
-  | "subscription"
-  | "api_key"
-  | "custom_endpoint"
-  | "organization"
-  | "credits"
-  | "deployment";
-
 export interface AgentRunModel {
-  /** Server-side spending authorization, carried with the resolved credential. */
-  callObserver?: ModelCallObserver;
-  billing?: ModelBilling;
-  cacheCapabilities?: CacheCapabilities;
   provider: string;
   id: string;
   /** Opaque id of the stored connection serving it, so a model can fall back to another account. */
@@ -679,53 +624,8 @@ export interface AgentRunModel {
   /** The bot explicitly chose this personal connection, disabling account backups. */
   fixedPersonalConnection?: boolean;
   apiKey?: string;
-  /** Cloudflare account id stored with a gateway BYOK credential. */
-  accountId?: string;
-  /** Cloudflare AI Gateway id stored with a gateway BYOK credential. */
-  gatewayId?: string;
-  projectId?: string;
-  region?: string;
-  /** Route only to endpoints that keep no prompts or replies, where the provider offers it. */
-  zeroDataRetention?: boolean;
-  baseUrl?: string;
-  apiProtocol?: ModelApiProtocol;
-  headers?: Record<string, string>;
-  /** The connection owner may reach a private or loopback `baseUrl`; absent means deny. */
-  allowPrivateEndpoint?: boolean;
-  /** Whether this custom connection accepts standard reasoning_effort. */
-  reasoning?: boolean;
-  /** Whether this custom connection accepts image input. */
-  acceptsImages?: boolean;
-  /** Maximum number of image inputs the model connection accepts in one request. */
-  maxImagesPerPrompt?: number;
-  /** Maximum completion tokens sent to the model endpoint. */
-  maxTokens?: number;
-  /** Generic connection context window, overriding catalog limits when configured. */
-  contextWindow?: number;
   /** Preferred thinking effort for reasoning models; clamped to the model’s supported set. */
-  thinkingLevel?: "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max" | null;
-  /** In-process OAuth credential from the encrypted store for this run. */
-  oauth?: {
-    credential: AgentModelOAuthCredential;
-    persist?: (credential: AgentModelOAuthCredential) => Promise<void>;
-    /**
-     * Refreshes the stored credential under the lock every refresh of it shares,
-     * calling `refresh` on the stored copy only if no other refresh already rotated it.
-     */
-    refresh?: (
-      held: AgentModelOAuthCredential,
-      refresh: (
-        stored: AgentModelOAuthCredential,
-        signal: AbortSignal,
-      ) => Promise<AgentModelOAuthCredential | undefined>,
-    ) => Promise<AgentModelOAuthCredential>;
-    /** Drop the stored credential after a terminal provider rejection. */
-    retire?: (
-      reason: ModelCredentialRetireReason,
-      detail?: string,
-      failed?: ModelCredentialFailedState,
-    ) => Promise<boolean | undefined>;
-  };
+  thinkingLevel?: "off" | "low" | "medium" | "high" | "xhigh" | "max" | null;
 }
 
 export type AgentContextStrategy = "current" | "retrieval" | "snapshots" | "cache-aware";
@@ -747,9 +647,21 @@ export interface AgentRunRequest {
   botId: string;
   threadId: string;
   runId: string;
+  /**
+   * The run may read its whole chat, with the earlier tool steps of the bot's runs for the same
+   * person: a runtime that keeps the conversation itself recalls and keeps it for this bot and
+   * person, never what another member's runs did. Any other run, such as a routine, a channel's
+   * turn, a run for someone else, a page revision or a summary, reads only `history`.
+   */
+  conversation?: boolean;
   routineId?: string | null;
   sourceMessageId?: string | null;
   prompt: string;
+  /**
+   * Snapshots the person's turn carries (their durable memory, the open scratchpad), current as of
+   * this run: sent with the prompt for this call only, never kept as part of the conversation.
+   */
+  promptContext?: string;
   /**
    * Group threads and shared spaces: the label the model sees on the prompt, the same as on
    * history ("User", or the person's name in a space several people share).
@@ -775,11 +687,15 @@ export interface AgentRunRequest {
     segments?: Array<{ text: string } | { steps: HistoryToolStep[] }>;
     /** Images attached to this message, hydrated only for recent user turns. */
     images?: AgentInputImage[];
+    /** On a bot's message: the run that wrote it. */
+    runId?: string;
+    /** On this bot's own reply: when the run that wrote it started. */
+    runStartedAt?: string;
     /**
-     * On this bot's own reply: the `transcript` its turn's `done` event carried. A runtime that
-     * wrote it replays the turn from it, so the request starts as the earlier one did.
+     * A person's typed answer to a bot's question. The question's own message records the answer,
+     * and a runtime that resumed the paused call holds it as that call's result.
      */
-    transcript?: string;
+    answersQuestion?: true;
   }>;
   currentTurnImages?: AgentInputImage[];
   /** A confirmed image belongs to this run, including a resumed waiting-input reply. */
@@ -821,6 +737,8 @@ export interface AgentRunRequest {
     content: Array<{ type: "text"; text: string }>;
     /** History rows fully represented by the restored turn and its human answer. */
     historyMessageIds?: string[];
+    /** The person's message that holds the answer, when they typed one. */
+    answerMessageId?: string;
   };
   script?: ScriptedTurn[];
   /**
@@ -844,11 +762,6 @@ export interface AgentRunRequest {
   searchTools?: (request: ToolSearchRequest) => Promise<ToolSearchResult>;
   /** Called after a tool returns; implementations must not persist raw result contents. */
   onToolCompleted?: (completion: AgentToolCompletion) => Promise<void> | void;
-  /**
-   * Called before `done` with an opaque record of the turn as the model was sent it and answered.
-   * Stored with the reply and handed back as that reply's history `transcript`, never shown.
-   */
-  onTranscript?: (transcript: string) => void;
   /** Atomically claim durable user steering at the runtime's next safe turn boundary. */
   claimSteering?: (seenIds: string[]) => Promise<AgentSteeringMessage[]>;
   /**
@@ -872,22 +785,21 @@ export interface ToolSearchResult {
 
 /**
  * One thing find_tool found. `next` is the tool the model calls for it: use_tool runs it with
- * `id` as the name, connect_app shows the card that connects app `id`, and service_call runs
- * paid service `id`.
+ * `id` as the name, connect_app shows the card that connects app `id`, service_call runs paid
+ * service `id`, and any other tool (a listed tool, or the connector catalog's own run tool) runs
+ * with `id`.
  */
 export interface ToolSearchHit {
   id: string;
   name: string;
   description: string;
-  next: "use_tool" | "connect_app" | "service_call";
+  next: string;
   /** The requested name, when a catalog resolved it to a different canonical ID. */
   matchedName?: string;
-  /** Its arguments, for a hit use_tool runs. */
+  /** Its arguments, for a hit the model runs. */
   inputSchema?: Record<string, unknown>;
   /** Whatever else the next step needs, such as a paid service's price and params. */
   details?: Record<string, unknown>;
-  /** The connector that runs it, for a hit use_tool runs. Never shown to the model. */
-  connectorId?: string;
 }
 
 export interface ScriptedTurn {
@@ -913,46 +825,10 @@ export interface AgentUsage {
   cacheWrite1hTokens?: number | null;
   reasoningTokens?: number | null;
   totalTokens?: number | null;
-  costUsd?: number | null;
-  costSource?: string | null;
-  pricingVersion?: string | null;
-  pricingSnapshot?: Record<string, unknown> | null;
   usageSource?: string | null;
-  /** Our own count for a call that reached the provider but ended without a reported cost,
-   * deliberately low. `ifStopped` is a full count for an aborted call, priced at full rates when
-   * the user stopped its run, so stopping a call is never a discount.
-   */
-  countedTokens?: {
-    inputTokens: number;
-    outputTokens: number;
-    ifStopped?: { inputTokens: number; outputTokens: number };
-  } | null;
 }
 
 export type UsageOperationKind = "answer" | "setup" | "retrieval" | "subagent" | "compaction";
-
-export interface ModelCallObserver {
-  beforeCall(call: {
-    callId?: string;
-    runId?: string;
-    operationKind?: UsageOperationKind;
-    provider: string;
-    modelId: string;
-    inputTokensEstimate: number;
-    /** Null when the protocol cannot enforce an output bound. */
-    maxOutputTokens: number | null;
-    /** Conservative dollar bound from the resolved model pricing; absent means unknown. */
-    maxCostUsd?: number;
-    /** Explicit adapter-known write bucket required by this request, not a billing prediction. */
-    cacheWriteRetention?: "1h";
-  }): string | Promise<string>;
-  afterCall(
-    reservationId: string,
-    /** Null proves the call did not start; uncertain dispatched usage needs an explicit receipt. */
-    usage: AgentUsage | null,
-  ): void | AgentUsage | Promise<void> | Promise<AgentUsage | undefined>;
-  onRequestId?(reservationId: string, providerRequestId: string): void | Promise<void>;
-}
 
 export type AgentRuntimeEvent =
   | { type: "text"; text: string }
@@ -999,7 +875,6 @@ export type AgentRuntimeEvent =
       callId?: string;
       operationKind?: UsageOperationKind;
       agentId?: string;
-      billing?: ModelBilling;
     } & AgentUsage)
   | { type: "checkpoint"; blob: string }
   /**
@@ -1990,133 +1865,4 @@ export interface AutoReviewResult {
   decision: AutoReviewDecision;
   reason?: string;
   model: string;
-}
-
-/** Provider-neutral subscription state. Vendor-specific states map onto these. */
-export type BillingSubscriptionStatus =
-  | "trialing"
-  | "active"
-  | "incomplete"
-  /** No access; the subscription resumes from the billing portal, so a new checkout would double-bill. */
-  | "past_due"
-  | "unpaid"
-  | "paused"
-  | "canceled";
-
-export interface BillingPrice {
-  /** Minor currency units, e.g. cents. */
-  amount: number;
-  currency: string;
-  interval: "day" | "week" | "month" | "year";
-  intervalCount: number;
-}
-
-export interface BillingCreditPurchase {
-  /** Stable provider payment identity, including any subsequent refund adjustment. */
-  id: string;
-  /** Paid net of refunds and lost disputes; a reduction is final. */
-  amountCents: number;
-  /** Part of `amountCents` an open payment dispute holds back; it returns if the dispute is won. */
-  disputedCents?: number;
-  /** Subscription service-period end; absent for non-expiring top-ups. */
-  expiresAt?: string;
-}
-
-export interface BillingPlanPayment {
-  invoiceId: string;
-  /** Paid before tax, in the currency's minor units. */
-  amountCents: number;
-  /** Lowercase ISO 4217 code. */
-  currency: string;
-  createdAt: Date;
-  /** Every payment on it refunded in full, or lost to a dispute. */
-  reversed: boolean;
-}
-
-export interface BillingInvoiceRefund {
-  invoiceId: string;
-  /** The number on the customer's receipt; null when the provider gave the invoice none. */
-  invoiceNumber: string | null;
-  /** When the invoice was created, as an ISO timestamp. */
-  createdAt: string;
-  /** The id the provider's credit purchases list the invoice's payment under; read on a preview. */
-  creditPurchaseId: string;
-  amountMinor: number;
-  currency: string;
-  state: "refundable" | "pending" | "succeeded";
-  refundId?: string;
-  /** What the refund returns, once there is one; it can be less than the charge. */
-  refundedMinor?: number;
-}
-
-export interface BillingCreditCheckoutRequest {
-  customerId: string;
-  amountCents: number;
-  monthly: boolean;
-  successUrl: string;
-  cancelUrl: string;
-}
-
-export interface BillingByokCheckoutRequest extends Omit<BillingCreditCheckoutRequest, "monthly"> {
-  /** How often `amountCents` bills; monthly when omitted. */
-  interval?: "month" | "year";
-  /** Standard when omitted. */
-  tier?: ByokTier;
-  /** Omitted when the customer has already used its trial. */
-  trialDays?: number;
-}
-
-/** Full subscription state for one billing customer, re-fetched from the provider on every sync. */
-export interface BillingSubscriptionSnapshot {
-  creditAmountCents?: number;
-  subscriptionId: string;
-  subscriptionItemId: string;
-  priceId: string;
-  status: BillingSubscriptionStatus;
-  seats: number;
-  trialEndsAt: Date | null;
-  /** Start of the period being billed, or of the trial while one runs. */
-  currentPeriodStartsAt: Date | null;
-  currentPeriodEndsAt: Date | null;
-  cancelAtPeriodEnd: boolean;
-  endedAt: Date | null;
-  /**
-   * When the latest invoice was settled, if it billed anything: a trial's free invoice is no
-   * payment. For a subscription that no longer grants access, its first paid invoice counts too.
-   */
-  paidAt?: Date;
-  /** The flat own-key plan, which grants access without credits. */
-  byokPlan?: boolean;
-  /** What the own-key plan bills each period, which stays at the price it was bought at. */
-  byokPriceCents?: number;
-  /** The own-key plan's billing period. */
-  byokInterval?: "month" | "year";
-  /** The own-key plan's tier, which the provider reports with the plan. */
-  byokTier?: ByokTier;
-  /** Stable identity of the subscription's card across customers, when the provider has one. */
-  cardFingerprint?: string;
-  cancellationReason?: BillingCancellationReason;
-  cancellationComment?: string;
-}
-
-/** One own-key plan: its tier, how often it bills, and what it bills each period. */
-export interface BillingByokPlan {
-  tier: ByokTier;
-  interval: "month" | "year";
-  amountCents: number;
-}
-
-export interface BillingCheckoutRequest {
-  customerId: string;
-  seats: number;
-  /** Omitted when the customer has already used its trial. */
-  trialDays?: number;
-  successUrl: string;
-  cancelUrl: string;
-}
-
-/** Optional provider adapter for recovering authoritative cost after an interrupted call. */
-export interface ModelUsageLookup {
-  provider: string;
-  lookupUsage(providerRequestId: string): Promise<AgentUsage | null>;
 }

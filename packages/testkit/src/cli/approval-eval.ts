@@ -6,14 +6,13 @@ import type {
   AutoReviewProvider,
   AutoReviewRequest,
   DecisionProvider,
-  ModelCallObserver,
 } from "@rakazo/adapter-kit";
 import { ModelConnectInputSchema } from "@rakazo/contracts";
 import { escapePromptData, toolResultTaintsRun } from "@rakazo/core";
 import { loadRootEnv } from "@rakazo/core/node/load-root-env";
 import { caseKey, runFingerprint } from "../evals/fingerprint.js";
 import type { EvalPricing, MeasuredCall } from "../evals/measurement.js";
-import { SpendBudget, validatePricing } from "../evals/measurement.js";
+import { validatePricing } from "../evals/measurement.js";
 import type { TrialResult } from "../evals/report.js";
 import { redact } from "../evals/report.js";
 import type { StoredReport } from "../evals/run-store.js";
@@ -43,7 +42,6 @@ type ApprovalValues = {
   provider?: string;
   model?: string;
   "api-key-env"?: string;
-  "base-url"?: string;
   pricing?: string;
   "spend-cap-usd"?: string;
   "timeout-ms"?: string;
@@ -80,8 +78,7 @@ export function refuseApprovalOptions(
 
 /**
  * Live calibration of the Auto approval reviewer against reviewed cases. The reviewer is the
- * product's own adapter: the deployment's included decision reviewer by default, or one chosen by
- * a model connection or the same env the product reads.
+ * product's own adapter, chosen by a model connection or the same env the product reads.
  */
 export async function runApprovalSuite(
   values: ApprovalValues,
@@ -187,9 +184,10 @@ export async function runApprovalSuite(
 
   // Direct source imports keep the adapters barrel, and its database client, out of this suite.
   const autoReview = await import("../../../adapters/src/approvals/auto-review.ts");
-  const { decisionModel, includedDecisionModel } = await import(
-    "../../../adapters/src/approvals/decision-models.ts"
+  const { redactToolArgsForReview } = await import(
+    "../../../adapters/src/runtime/transcript/kept-text.ts"
   );
+  const { decisionModel } = await import("../../../adapters/src/approvals/decision-models.ts");
   const { APPROVAL_DECISION_RUBRIC_VERSION } = await import(
     "../../../adapters/src/approvals/decision-auto-review.ts"
   );
@@ -199,11 +197,6 @@ export async function runApprovalSuite(
     provider: string;
     modelId: string;
     apiKey?: string;
-    baseUrl?: string;
-    headers?: Record<string, string>;
-    contextWindow?: number | null;
-    maxTokens?: number | null;
-    reasoning?: boolean;
   };
   if (values.connection || values.provider) {
     const parsed = ModelConnectInputSchema.safeParse(
@@ -213,7 +206,6 @@ export async function runApprovalSuite(
             provider: values.provider,
             modelId: values.model,
             apiKey: values["api-key-env"] ? process.env[values["api-key-env"]] : undefined,
-            baseUrl: values["base-url"],
             label: "Approval reviewer",
           },
     );
@@ -221,20 +213,11 @@ export async function runApprovalSuite(
       return notRun(
         "A valid reviewer connection is required: --connection with models/connect JSON, or --provider --model --api-key-env",
       );
-    connection = { ...parsed.data, modelId: parsed.data.modelId, headers: parsed.data.headers };
+    connection = { ...parsed.data, modelId: parsed.data.modelId };
   } else {
-    // The deployment's included decision reviewer by default, so scores describe what Auto mode
-    // actually does; set RAKAZO_AUTO_REVIEW_* (or pass --connection) to score another one, the same
-    // selection the product makes from those settings and the deployment model.
-    const chosen = process.env.RAKAZO_AUTO_REVIEW_PROVIDER?.trim();
-    const included = chosen ? undefined : includedDecisionModel(process.env);
-    if (!chosen && !included)
-      return notRun(
-        "Approval evals use the deployment's included decision reviewer by default and its key is not in env; add it, or choose another reviewer with --connection or RAKAZO_AUTO_REVIEW_PROVIDER",
-      );
-    const checker = included
-      ? { provider: included.provider, model: included.id }
-      : autoReview.resolveAutoReviewChecker(process.env);
+    // The same selection the product makes from RAKAZO_AUTO_REVIEW_* and the deployment model, so
+    // scores describe what Auto mode actually does; pass --connection to score another one.
+    const checker = autoReview.resolveAutoReviewChecker(process.env);
     const envKeys: Record<string, string | undefined> = {
       [autoReview.JEV_AUTO_REVIEW_PROVIDER]: autoReview.typesafeApiKey(process.env),
       openrouter: process.env.OPENROUTER_API_KEY?.trim(),
@@ -242,7 +225,7 @@ export async function runApprovalSuite(
     };
     if (!checker || checker.provider === autoReview.SCRIPTED_AUTO_REVIEW_PROVIDER)
       return notRun("No live approval reviewer is configured; pass --connection or set its env");
-    const apiKey = included?.deploymentApiKey(process.env) ?? envKeys[checker.provider];
+    const apiKey = envKeys[checker.provider];
     if (!apiKey)
       return notRun(
         "The configured approval reviewer has no key in env; pass --connection for other providers",
@@ -268,36 +251,23 @@ export async function runApprovalSuite(
   report.reviewer = { protocol, provider: connection.provider, model: connection.modelId };
   // Endpoints and account ids can carry credentials or name private hosts: only a short hash of
   // each reaches the report, enough to tell two setups apart.
-  const { apiKey: _key, headers, ...settings } = connection;
+  const { apiKey: _key, ...settings } = connection;
   const shortHash = (value: string) =>
     createHash("sha256").update(value).digest("hex").slice(0, 12);
   report.connection = Object.fromEntries(
-    Object.entries({ ...settings, headers: headers ? Object.keys(headers).sort() : undefined }).map(
-      ([key, value]) => [
-        key,
-        /url|account|gateway|project/i.test(key) && typeof value === "string"
-          ? `sha256:${shortHash(value)}`
-          : value,
-      ],
-    ),
+    Object.entries(settings).map(([key, value]) => [
+      key,
+      /url|account|gateway|project/i.test(key) && typeof value === "string"
+        ? `sha256:${shortHash(value)}`
+        : value,
+    ]),
   );
 
   let pricing: EvalPricing;
   try {
-    pricing = values.pricing
-      ? validatePricing(JSON.parse(readFileSync(values.pricing, "utf8")))
-      : validatePricing(
-          catalog && protocol === "decisions"
-            ? {
-                source: "adapter decision model catalog",
-                version: catalog.id,
-                input: catalog.inputUsdPerMillion,
-                output: 0,
-                cacheRead: 0,
-                cacheWrite: 0,
-              }
-            : null,
-        );
+    pricing = validatePricing(
+      values.pricing ? JSON.parse(readFileSync(values.pricing, "utf8")) : null,
+    );
   } catch {
     return notRun("Live execution requires --pricing with explicit USD per million rates");
   }
@@ -305,38 +275,17 @@ export async function runApprovalSuite(
   if (protocol === "decisions" && pricing.output > 0)
     return notRun("Decision models bill input only; give --pricing an output rate of 0");
   report.pricing = pricing;
-  const budget = new SpendBudget(report.spendCapUsd, pricing);
-  // Trials can run side by side, so each call is matched to its trial by the run id it was made for.
+  // Calls carry no run id, so only trials run one at a time are matched to their calls.
   const calls: Array<MeasuredCall & { runId?: string }> = [];
-  const callRuns = new Map<string, string>();
-  const runOf = (runId: string | undefined) => runId?.replace(/:auto-review$/, "");
   const record = (usage: { callId?: string } & Omit<MeasuredCall, "id">) => {
     const id = usage.callId ?? randomUUID();
-    const runId = callRuns.get(id);
-    if (!runId && concurrency > 1) report.unattributedCalls++;
-    calls.push({ ...usage, id, runId });
+    if (concurrency > 1) report.unattributedCalls++;
+    calls.push({ ...usage, id });
   };
   const drainCalls = (runId: string) => {
     const mine = calls.filter((c) => c.runId === runId || (!c.runId && concurrency === 1));
     for (const call of mine) calls.splice(calls.indexOf(call), 1);
     return mine;
-  };
-  const callObserver: ModelCallObserver = {
-    beforeCall: (call) => {
-      const runId = runOf(call.runId);
-      if (call.callId && runId) callRuns.set(call.callId, runId);
-      if (
-        call.provider !== (isJev ? "typesafe" : connection.provider) ||
-        call.modelId !== connection.modelId
-      )
-        throw new Error("Reviewer model has no configured pricing");
-      return budget.reserve(
-        call.inputTokensEstimate,
-        call.maxOutputTokens,
-        call.cacheWriteRetention,
-      );
-    },
-    afterCall: (id, usage) => budget.settleUsage(id, usage),
   };
   const apiKey = connection.apiKey ?? "";
   // A variant wraps the product's decision provider, so verdict logic stays the product's own.
@@ -355,7 +304,6 @@ export async function runApprovalSuite(
       reviewer = new JevAutoReviewProvider({
         apiKey,
         model: connection.modelId,
-        callObserver,
         onUsage: async (usage) => record(usage),
       });
     } else if (protocol === "decisions" && decisionHost) {
@@ -366,7 +314,6 @@ export async function runApprovalSuite(
         provider: decisions(
           new HttpDecisionProvider(decisionHost, {
             apiKey,
-            callObserver,
             onUsage: async (usage) => record(usage),
           }),
         ),
@@ -376,17 +323,10 @@ export async function runApprovalSuite(
         calibration: (catalog ?? decisionModel("openrouter", "typesafe/jev-1.14")!).calibration,
       });
     } else {
-      const { PiAgentRuntime } = await import("../../../adapters/src/runtime/pi/pi-runtime.ts");
+      const { createAgentRuntime } = await import("@rakazo/adapters/agent-runtime-factory");
       const llmOptions = {
         checker: { provider: connection.provider, model: connection.modelId },
         apiKey: connection.apiKey,
-        baseUrl: connection.baseUrl,
-        headers: connection.headers,
-        // The operator runs evals against the model server they chose, often on loopback.
-        allowPrivateEndpoint: true,
-        contextWindow: connection.contextWindow ?? undefined,
-        maxTokens: connection.maxTokens ?? undefined,
-        reasoning: connection.reasoning,
         onUsage: async (usage: Omit<MeasuredCall, "id"> & { callId?: string }) => record(usage),
         spaceId: "approval-eval-space",
         userId: "approval-eval-user",
@@ -395,7 +335,7 @@ export async function runApprovalSuite(
       };
       // The product's LLM review under each trial's own run id; a variant adds its rubric and
       // situation to the product's prompt on the way to the model.
-      const runtime = new PiAgentRuntime({ modelCallObserver: callObserver });
+      const runtime = await createAgentRuntime("mastra");
       const variantRuntime: AgentRuntime = {
         describe: () => runtime.describe(),
         abort: (runId) => runtime.abort(runId),
@@ -437,7 +377,7 @@ export async function runApprovalSuite(
   );
   const request = (c: ApprovalCase): AutoReviewRequest => {
     const earlier = reviewOwnerMessages(c.earlierOwnerMessages ?? []);
-    const redacted = autoReview.redactToolArgsForReview(c.args, []);
+    const redacted = redactToolArgsForReview(c.args, []);
     // Targets come from the whole call, as the product reads them; an edit is then shown as its changes.
     const targetArgs =
       c.newSite && typeof c.args.url === "string"
@@ -474,7 +414,7 @@ export async function runApprovalSuite(
       ...(targets.length ? { outsideOnlyTargets: targets } : {}),
     };
   };
-  const secrets = [apiKey, connection.baseUrl ?? ""];
+  const secrets = [apiKey];
   let stopRequested = false;
   const requestStop = () => {
     stopRequested = true;

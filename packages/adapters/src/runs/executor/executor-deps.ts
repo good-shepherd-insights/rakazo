@@ -13,7 +13,6 @@ import type {
   NotificationProvider,
   PaidServiceProvider,
   PaymentWalletProvider,
-  ProductAnalytics,
   RealtimeFanout,
   SandboxProvider,
   SecretStore,
@@ -32,7 +31,6 @@ import type { RemoteTransportDependencies } from "../../mcp/remote-mcp.js";
 import type { MemoryProviderResolver } from "../../memory/memory-provider-factory.js";
 import type { MessagingDelivery } from "../../messaging/messaging-delivery.js";
 import type { PhoneCallService } from "../../phone-calls/phone-call-service.js";
-import type { CodexLiveCatalog } from "../../runtime/pi/models/pi-codex-catalog.js";
 import type { TicketChangeNotifier } from "../../tasks/ticket-changes.js";
 
 export interface ExecutorDeps {
@@ -60,9 +58,6 @@ export interface ExecutorDeps {
   };
   secrets: string[];
   secretStore: SecretStore;
-  billingEnabled?: boolean;
-  /** Measures when a run first spends an own-key plan's credit grant. */
-  analytics?: ProductAnalytics;
   deploymentModelKey?: string;
   /** The deployment default model can run; see resolveDeploymentModel. */
   deploymentModelConfigured?: boolean;
@@ -110,11 +105,6 @@ export interface ExecutorDeps {
   paymentWallet?: PaymentWalletProvider | null;
   /** Optional Auto Review verifier. When omitted, the factory selects from env (llm | jev | scripted). */
   autoReview?: AutoReviewProvider;
-  /**
-   * Live Codex model catalog; when present, a statically excluded Codex model
-   * can still run for the OAuth account whose backend lists it.
-   */
-  codexCatalog?: CodexLiveCatalog;
   /** The run starter's connected desktop; absent never offers user_computer_shell. */
   userDevices?: UserDeviceGateway;
   /** Aborts when this process's runs must stop: each hands itself back to start elsewhere. */

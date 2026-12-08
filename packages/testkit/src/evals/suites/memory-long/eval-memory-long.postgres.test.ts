@@ -67,9 +67,12 @@ describe.skipIf(!databaseAvailable)("memory-long eval harness through Postgres",
     });
     const dataDir = await mkdtemp(path.join(tmpdir(), "rakazo-memory-long-eval-"));
     let evidence: Evidence | undefined;
+    // Mastra keeps the chat on the database, as the app's own runtime does.
+    const { createPool } = await import("@rakazo/db");
+    const pool = createPool(process.env.DATABASE_URL!);
     try {
       const { createApp } = await import("@rakazo/api/app");
-      const { PiAgentRuntime } = await import("@rakazo/adapters");
+      const { createAgentRuntime } = await import("@rakazo/adapters");
       const result = await runTrial(
         {
           ...scenario,
@@ -83,10 +86,7 @@ describe.skipIf(!databaseAvailable)("memory-long eval harness through Postgres",
           connection: {
             provider: model.model.provider,
             modelId: model.model.id,
-            baseUrl: model.baseUrl,
             apiKey: fixtureKey,
-            contextWindow: 160_000,
-            maxTokens: 4096,
           },
           timeoutMs: 30_000,
           maxToolCalls: 8,
@@ -95,7 +95,11 @@ describe.skipIf(!databaseAvailable)("memory-long eval harness through Postgres",
             const toolCallObservations: ObservedToolCall[] = [];
             const handles = await createApp({
               now: witnesses.now,
-              runtime: observeToolCalls(new PiAgentRuntime(), toolCallObservations, []),
+              runtime: observeToolCalls(
+                await createAgentRuntime("mastra", { pool }),
+                toolCallObservations,
+                [],
+              ),
               sandbox: new EvalSandboxProvider(),
               databaseUrl: process.env.DATABASE_URL!,
               realtimeDatabaseUrl: process.env.DATABASE_URL!,
@@ -103,7 +107,7 @@ describe.skipIf(!databaseAvailable)("memory-long eval harness through Postgres",
               webOrigin: "http://127.0.0.1:5173",
               dataDir,
               sandboxProvider: "fake",
-              agentRuntime: "pi",
+              agentRuntime: "mastra",
               wakeupDriver: "memory",
               signupsEnabled: "true",
               composio,
@@ -121,6 +125,7 @@ describe.skipIf(!databaseAvailable)("memory-long eval harness through Postgres",
       ]);
       expect(evidence?.memoryDocuments?.["bot:MEMORY.md"]).toContain("Marta");
     } finally {
+      await pool.end();
       await model.close();
       await rm(dataDir, { recursive: true, force: true });
     }

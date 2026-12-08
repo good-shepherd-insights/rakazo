@@ -1,6 +1,6 @@
 import {
-  listPiCatalog,
   listVoiceCatalog,
+  MastraGatewayRegistry,
   modelProviderAllowed,
   modelProviderAllowlist,
   parseModelConnectionVoiceSecret,
@@ -20,7 +20,7 @@ export async function accountVoiceCatalog(
   deps: VoiceDeps,
   actor: Pick<Actor, "userId">,
 ): Promise<VoiceCatalogEntry[]> {
-  const catalog = listVoiceCatalog({ allowPrivateEndpoint: deps.env?.mcpAllowPrivateEndpoint });
+  const catalog = listVoiceCatalog();
   const allowlist = modelProviderAllowlist();
   return Promise.all(
     catalog.map(async ({ modelConnection, ...entry }) => {
@@ -31,18 +31,17 @@ export async function accountVoiceCatalog(
         orderBy: newestModelCredentialOrder,
         select: { id: true, provider: true, label: true },
       });
-      const models = listPiCatalog().filter((model) => model.provider === entry.id);
       if (rows.length) {
         // Named as Models names them, so a connection reads the same in both places.
-        const providerName = models[0]?.providerName ?? entry.name;
+        const providerName =
+          MastraGatewayRegistry.getInstance().getProviderConfig(entry.id)?.name ?? entry.name;
         const modelConnections = rows.map((row) => ({
           id: row.id,
           label: connectionDisplayName(row, providerName),
         }));
         return { ...entry, modelConnection, modelConnections };
       }
-      const modelSignIn = models.find((model) => model.signIn)?.oauthLabel;
-      return modelSignIn ? { ...entry, modelSignIn } : entry;
+      return entry;
     }),
   );
 }

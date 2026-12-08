@@ -4,13 +4,14 @@ import { modelRoleConnectionId } from "@rakazo/contracts";
 import type { PrismaClient } from "@rakazo/db";
 import { appliedModelRole } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
-import {
-  PINNED_PROVIDER_NOT_CONNECTED,
-  UNKNOWN_PROVIDER_MODEL,
-} from "../models/model-selection.js";
+import { PINNED_PROVIDER_NOT_CONNECTED } from "../models/model-selection.js";
+import { modelAcceptsImageInput } from "../models/model-vision.js";
 import { isTerminalModelSetupError } from "../runs/turn/run-model.js";
 import { restoreTurnCheckpoint } from "../runs/turn/turn-checkpoint.js";
-import { computerTarget } from "../runtime/pi/tools/pi-runtime-computer-mode.js";
+import {
+  computerModelProblem,
+  PINNED_COMPUTER_MODEL_UNAVAILABLE,
+} from "../runtime/tools/computer-mode.js";
 
 type Resolve = (
   provider: string,
@@ -55,7 +56,8 @@ export async function resolveComputerRunModel(
         choice.thinkingLevel ?? undefined,
       );
       // The same check computer mode runs, so a model it would refuse never breaks the run.
-      computerTarget(model);
+      const problem = computerModelProblem(model, modelAcceptsImageInput(model.provider, model.id));
+      if (problem) throw new Error(problem);
       return model;
     } catch (error) {
       getLogger().warn("computer_model.unavailable", {
@@ -68,7 +70,7 @@ export async function resolveComputerRunModel(
 }
 
 const LOST_PIN_MESSAGES = new Set([
-  "Pinned computer mode model is unavailable",
+  PINNED_COMPUTER_MODEL_UNAVAILABLE,
   "Computer model checkpoint requires its pinned connection",
   "Backup model credential is no longer available",
   // The model's provider connection was removed.
@@ -88,11 +90,7 @@ export function isLostPinnedModel(error: unknown): boolean {
 }
 
 /** A stored checkpoint is authority for its two identities, not for arbitrary connections. */
-export function computerCheckpointResolver(
-  blob: string | undefined,
-  main: AgentRunModel,
-  resolve: Resolve,
-) {
+export function computerCheckpointResolver(blob: string | undefined, resolve: Resolve) {
   if (!blob) return undefined;
   // Legacy checkpoint compatibility/replay stays with the executor's existing policy.
   let envelope: unknown;
@@ -102,7 +100,7 @@ export function computerCheckpointResolver(
     return undefined;
   }
   if (!envelope || typeof envelope !== "object" || !("computerMode" in envelope)) return undefined;
-  const state = restoreTurnCheckpoint(blob, main).computerMode;
+  const state = restoreTurnCheckpoint(blob).computerMode;
   if (!state) return undefined;
   const has = (provider: string, id: string, connectionId?: string) =>
     [state.main, state.computer].some(
@@ -122,9 +120,9 @@ export function computerCheckpointResolver(
       model.connectionId !== connectionId ||
       model.provider !== provider ||
       model.id !== id ||
-      (model.oauth ? "oauth" : "api-key") !== pin.auth
+      pin.auth !== "api-key"
     )
-      throw new Error("Pinned computer mode model is unavailable");
+      throw new Error(PINNED_COMPUTER_MODEL_UNAVAILABLE);
     return model;
   };
   return Object.assign(resolver, {

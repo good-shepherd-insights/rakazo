@@ -23,9 +23,7 @@ import {
   toVoiceStatus,
   transcribeInboundVoice,
   transcribeVoice,
-  voiceChoicesChanged,
   voiceCredentialPlaintext,
-  voiceCredentialServer,
 } from "./voice.js";
 
 describe("toVoiceStatus", () => {
@@ -188,12 +186,6 @@ describe("voice HTTP routes", () => {
 
 const actor = { userId: "user-1", spaceId: "space-1" } as Actor;
 
-/** Fixtures save as the deployment owner, who may use local speech servers. */
-const serializeAsOwner = (
-  input: Parameters<typeof adapters.serializeOpenAiCompatibleVoiceSecret>[0],
-  previous?: string,
-) => adapters.serializeOpenAiCompatibleVoiceSecret(input, previous, { allowPrivate: true });
-
 function makeDisconnectDeps(
   overrides: {
     existing?: Array<{ id: string; secretId: string; userId: string; provider: string }>;
@@ -227,6 +219,7 @@ function makeDisconnectDeps(
   const deps = {
     prisma: prisma as unknown as PrismaClient,
     secrets: { put: vi.fn(), load: vi.fn() },
+    env: { agentRuntime: "mastra" },
   } as unknown as VoiceDeps;
   return {
     deps,
@@ -423,6 +416,7 @@ describe("prepareVoice", () => {
       prisma,
       secrets: { load: vi.fn().mockReturnValue("key"), put: vi.fn() },
       speechSummary: summarize ? { summarize, minChars: 600 } : undefined,
+      env: { agentRuntime: "mastra" },
     } as unknown as VoiceDeps;
   }
 
@@ -521,6 +515,7 @@ describe("synthesizeVoice", () => {
     const deps = {
       prisma,
       secrets: { load: vi.fn().mockReturnValue("fish-key"), put: vi.fn() },
+      env: { agentRuntime: "mastra" },
     } as unknown as VoiceDeps;
 
     await synthesizeVoice(deps, actor, { text: "Hello" });
@@ -566,6 +561,7 @@ describe("synthesizeVoice", () => {
     const deps = {
       prisma,
       secrets: { load: vi.fn().mockReturnValue("fish-key"), put: vi.fn() },
+      env: { agentRuntime: "mastra" },
     } as unknown as VoiceDeps;
 
     await synthesizeVoice(deps, actor, { text: "Hello" });
@@ -603,6 +599,7 @@ describe("synthesizeVoice", () => {
     const deps = {
       prisma,
       secrets: { load: vi.fn().mockReturnValue("fish-key"), put: vi.fn() },
+      env: { agentRuntime: "mastra" },
     } as unknown as VoiceDeps;
 
     await synthesizeVoice(deps, actor, { text: "Hello", scope: "account" });
@@ -649,6 +646,7 @@ describe("synthesizeVoice", () => {
     const deps = {
       prisma,
       secrets: { load: vi.fn().mockReturnValue("fish-key"), put: vi.fn() },
+      env: { agentRuntime: "mastra" },
     } as unknown as VoiceDeps;
     const app = new Hono();
     mountVoiceHttpRoutes(app, deps, async () => actor, voiceOriginEnv);
@@ -701,302 +699,6 @@ describe("voiceCredentialPlaintext", () => {
     expect(voiceCredentialPlaintext({ provider: "macos", plaintext: "" })).toBe("macos");
     expect(voiceCredentialPlaintext({ provider: "macos", plaintext: "sk-test-key" })).toBe("macos");
   });
-
-  it("stores a self-hosted server's address, models, and vocabulary without a key", () => {
-    const plaintext = voiceCredentialPlaintext({
-      provider: "openai-compatible",
-      allowPrivateEndpoint: true,
-      plaintext: "",
-      baseUrl: "http://100.64.0.10:8810",
-      ttsModel: "kokoro",
-      transcriptionVocabulary: "Acme, Xyla",
-    });
-    expect(JSON.parse(plaintext)).toEqual({
-      kind: "openai_compatible",
-      baseUrl: "http://100.64.0.10:8810/v1",
-      ttsModel: "kokoro",
-      transcriptionVocabulary: "Acme, Xyla",
-      sttModel: adapters.DEFAULT_COMPATIBLE_STT_MODEL,
-    });
-  });
-
-  it("keeps the stored key when reconnecting to the same server with the key left blank", () => {
-    const previousPlaintext = serializeAsOwner({
-      baseUrl: "http://100.64.0.10:8810",
-      apiKey: "local-test-key",
-    });
-    const plaintext = voiceCredentialPlaintext({
-      provider: "openai-compatible",
-      allowPrivateEndpoint: true,
-      plaintext: "",
-      baseUrl: "http://100.64.0.10:8810/v1",
-      previousPlaintext,
-    });
-    expect(JSON.parse(plaintext)).toMatchObject({ apiKey: "local-test-key" });
-  });
-
-  it("rejects a public server address as a bad request", () => {
-    vi.stubEnv("RAKAZO_OPENAI_COMPAT_ALLOW_PUBLIC", "0");
-    try {
-      expect(() =>
-        voiceCredentialPlaintext({
-          provider: "openai-compatible",
-          allowPrivateEndpoint: true,
-          plaintext: "",
-          baseUrl: "https://speech.example.com",
-        }),
-      ).toThrow(/Public model endpoints are disabled/);
-    } finally {
-      vi.unstubAllEnvs();
-    }
-  });
-});
-
-describe("voiceCredentialServer", () => {
-  const plaintext = serializeAsOwner({
-    baseUrl: "http://100.64.0.10:8810",
-    apiKey: "local-test-key",
-    ttsModel: "kokoro",
-  });
-
-  function deps(
-    load: () => string,
-    findFirst = vi.fn().mockResolvedValue({ id: "s", ciphertext: "c" }),
-  ) {
-    return {
-      prisma: { secret: { findFirst } },
-      secrets: { load: vi.fn(load), put: vi.fn() },
-    } as unknown as VoiceDeps;
-  }
-
-  it("shows the address and models but never the key", async () => {
-    const server = await voiceCredentialServer(
-      deps(() => plaintext),
-      actor,
-      { provider: "openai-compatible", secretId: "secret-1" },
-    );
-    expect(server).toEqual({
-      endpoint: "http://100.64.0.10:8810/v1",
-      sttEndpoint: "",
-      ttsModel: "kokoro",
-      sttModel: adapters.DEFAULT_COMPATIBLE_STT_MODEL,
-    });
-    const output = toVoiceCredential({
-      id: "cred-1",
-      provider: "openai-compatible",
-      isDefault: true,
-      voiceId: "af_heart",
-      server,
-    });
-    expect(JSON.stringify(output)).not.toContain("local-test-key");
-    expect(output).not.toHaveProperty("apiKey");
-  });
-
-  it("does not decrypt hosted keys and survives an unreadable or unreachable secret", async () => {
-    const hosted = deps(() => "sk-test-key");
-    expect(
-      await voiceCredentialServer(hosted, actor, { provider: "openai", secretId: "secret-1" }),
-    ).toBeUndefined();
-    expect(hosted.secrets.load).not.toHaveBeenCalled();
-    const row = { provider: "openai-compatible", secretId: "secret-1" };
-    const broken = deps(() => {
-      throw new Error("bad ciphertext");
-    });
-    expect(await voiceCredentialServer(broken, actor, row)).toBeUndefined();
-    const dbDown = deps(() => plaintext, vi.fn().mockRejectedValue(new Error("db down")));
-    expect(await voiceCredentialServer(dbDown, actor, row)).toBeUndefined();
-  });
-});
-
-describe("voiceChoicesChanged", () => {
-  const first = serializeAsOwner({
-    baseUrl: "http://100.64.0.10:8810",
-  });
-  const sameWithKey = serializeAsOwner({
-    baseUrl: "http://100.64.0.10:8810/v1",
-    apiKey: "local-test-key",
-  });
-  const otherModel = serializeAsOwner({
-    baseUrl: "http://100.64.0.10:8810",
-    ttsModel: "kokoro",
-  });
-  const otherServer = serializeAsOwner({
-    baseUrl: "http://100.64.0.11:8880",
-  });
-
-  it("drops saved voices only when the server or speech model changes", () => {
-    expect(voiceChoicesChanged(undefined, first)).toBe(false);
-    expect(voiceChoicesChanged(first, sameWithKey)).toBe(false);
-    expect(voiceChoicesChanged(first, otherModel)).toBe(true);
-    expect(voiceChoicesChanged(first, otherServer)).toBe(true);
-    expect(voiceChoicesChanged("sk-hosted-key", "sk-other-key")).toBe(false);
-  });
-});
-
-describe("persistVoiceCredential", () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  it.each([
-    {
-      change: "server",
-      previous: { baseUrl: "http://100.64.0.10:8810" },
-      next: { baseUrl: "http://100.64.0.11:8880" },
-    },
-    {
-      change: "speech model",
-      previous: { baseUrl: "http://100.64.0.10:8810", ttsModel: "old-model" },
-      next: { baseUrl: "http://100.64.0.10:8810", ttsModel: "new-model" },
-    },
-  ])(
-    "re-picks voices for every copy when the self-hosted $change changes",
-    async ({ previous: before, next }) => {
-      for (const scope of ["account", "space"] as const) {
-        vi.restoreAllMocks();
-        const previous = serializeAsOwner(before);
-        vi.spyOn(adapters, "createVoiceProvider").mockReturnValue({
-          verify: vi.fn().mockResolvedValue({ ok: true }),
-          listVoices: vi.fn().mockResolvedValue([
-            { id: "bm_george", label: "George" },
-            { id: "af_sky", label: "Sky" },
-          ]),
-        } as never);
-        vi.spyOn(db, "findVoiceCredential").mockResolvedValue({
-          id: "cred-1",
-          secretId: "old-secret",
-          provider: "openai-compatible",
-        } as never);
-        const select = vi.spyOn(db, "selectVoicePreference").mockResolvedValue(undefined as never);
-        vi.spyOn(db, "runAsSystemInTransaction").mockImplementation(
-          async (_tx, _reason, fn) => fn() as never,
-        );
-        vi.spyOn(db, "deleteUnreferencedCredentialSecret").mockResolvedValue(undefined as never);
-        const savedPreference = { voiceId: "af_heart", speechModel: null };
-        const tx = {
-          userVoiceCredential: {
-            findFirst: vi.fn().mockResolvedValue({ id: "cred-1", secretId: "old-secret" }),
-            update: vi.fn().mockResolvedValue({ id: "cred-1", provider: "openai-compatible" }),
-          },
-          secret: { create: vi.fn().mockResolvedValue({ id: "new-secret" }) },
-          spaceSettingOverride: {
-            findUnique: vi.fn().mockResolvedValue(scope === "space" ? { setting: "voice" } : null),
-          },
-          userVoicePreference: {
-            findUnique: vi.fn().mockResolvedValue(savedPreference),
-            updateMany: vi.fn().mockResolvedValue({ count: 1 }),
-          },
-          spaceVoicePreference: {
-            findUnique: vi.fn().mockResolvedValue(savedPreference),
-            updateMany: vi.fn().mockResolvedValue({ count: 1 }),
-          },
-          $queryRaw: vi.fn().mockResolvedValue([{ locked: 1 }]),
-        };
-        const deps = {
-          env: { mcpAllowPrivateEndpoint: true },
-          prisma: {
-            deploymentSettings: {
-              findUnique: vi.fn().mockResolvedValue({ ownerUserId: actor.userId }),
-            },
-            secret: {
-              findFirst: vi.fn().mockResolvedValue({ id: "old-secret", ciphertext: "c" }),
-            },
-            $transaction: vi.fn((run: (client: typeof tx) => unknown) => run(tx)),
-          },
-          secrets: {
-            load: vi.fn().mockReturnValue(previous),
-            put: vi.fn().mockResolvedValue({ id: "new-secret", ciphertext: "n" }),
-          },
-        } as unknown as VoiceDeps;
-
-        const saved = await persistVoiceCredential(deps, actor, {
-          provider: "openai-compatible",
-          plaintext: "local-test-key",
-          voiceId: "af_heart",
-          ...next,
-        });
-
-        expect(saved.voiceId).toBe("bm_george");
-        expect(JSON.stringify(saved)).not.toContain("local-test-key");
-        expect(saved).not.toHaveProperty("apiKey");
-        expect(saved).not.toHaveProperty("secretId");
-        expect(select).toHaveBeenCalledWith(
-          tx,
-          { userId: actor.userId, spaceId: actor.spaceId, scope },
-          "cred-1",
-          "bm_george",
-          null,
-        );
-        const stale = {
-          userId: actor.userId,
-          credentialId: "cred-1",
-          voiceId: { notIn: ["bm_george", "af_sky"] },
-        };
-        // The account's voice moves unless it was the copy just saved.
-        if (scope === "space") {
-          expect(tx.userVoicePreference.updateMany).toHaveBeenCalledWith({
-            where: stale,
-            data: { voiceId: "bm_george" },
-          });
-        } else {
-          expect(tx.userVoicePreference.updateMany).not.toHaveBeenCalled();
-        }
-        // Only Spaces with their own voice move; the rest follow the account.
-        expect(tx.spaceVoicePreference.updateMany).toHaveBeenCalledWith({
-          where: {
-            ...stale,
-            spaceMember: { settingOverrides: { some: { setting: "voice" } } },
-            ...(scope === "space" ? { spaceId: { not: actor.spaceId } } : {}),
-          },
-          data: { voiceId: "bm_george" },
-        });
-      }
-    },
-  );
-});
-
-it("refuses a private speech server for a user who is not the deployment owner", async () => {
-  const verify = vi.fn();
-  vi.spyOn(adapters, "createVoiceProvider").mockReturnValue({ verify } as never);
-  try {
-    await expect(
-      persistVoiceCredential(
-        {
-          prisma: {
-            userVoiceCredential: { findFirst: vi.fn().mockResolvedValue(null) },
-            deploymentSettings: { findUnique: vi.fn().mockResolvedValue({ ownerUserId: "owner" }) },
-          },
-        } as unknown as VoiceDeps,
-        actor,
-        { provider: "openai-compatible", plaintext: "", baseUrl: "http://127.0.0.1:8880" },
-      ),
-    ).rejects.toThrow(adapters.PRIVATE_MODEL_ENDPOINT_MESSAGE);
-    expect(verify).not.toHaveBeenCalled();
-  } finally {
-    vi.restoreAllMocks();
-  }
-});
-
-it.each([
-  "http://169.254.169.254",
-  "http://169.254.1.2",
-  "http://[fd00:ec2::254]",
-  "http://[fe80::1]",
-  "http://metadata.google.internal",
-])("refuses connecting a metadata or link-local speech server: %s", async (baseUrl) => {
-  await expect(
-    persistVoiceCredential(
-      {
-        prisma: { userVoiceCredential: { findFirst: vi.fn().mockResolvedValue(null) } },
-      } as unknown as VoiceDeps,
-      actor,
-      {
-        provider: "openai-compatible",
-        plaintext: "",
-        baseUrl,
-      },
-    ),
-  ).rejects.toThrow(/blocked metadata or link-local/);
 });
 
 describe("voice transcription", () => {
@@ -1045,14 +747,13 @@ describe("voice transcription", () => {
         load: vi.fn().mockImplementation(async () => overrides.load?.() ?? "key"),
         put: vi.fn(),
       },
+      env: { agentRuntime: "mastra" },
     } as unknown as VoiceDeps;
   }
 
-  it("checks synthesis consent before each clip using the speech endpoint", async () => {
-    const baseUrl = "https://speak.example.test/v1";
-    const sttBaseUrl = "https://transcribe.example.test/v1";
-    const provider = "openai-compatible";
-    const settings = { consent: true, load: () => serializeAsOwner({ baseUrl, sttBaseUrl }) };
+  it("checks synthesis consent before each clip", async () => {
+    const provider = "openai";
+    const settings = { consent: true, load: () => "sk-test-key" };
     const speech = deps(provider, settings);
     const synthesize = vi
       .fn()
@@ -1068,19 +769,16 @@ describe("voice transcription", () => {
       code: "AI_CONSENT_REQUIRED",
     });
 
-    const recipient = adapters.aiRecipient({ provider, use: "voice", baseUrl });
+    const recipient = adapters.aiRecipient({ provider, use: "voice" });
     expect(speech.prisma.aiDataConsent.findFirst).toHaveBeenLastCalledWith(
       expect.objectContaining({ where: expect.objectContaining({ recipientKey: recipient?.key }) }),
     );
     expect(synthesize).toHaveBeenCalledTimes(1);
   });
 
-  it("refuses to send a recording after consent for the transcription server is withdrawn", async () => {
-    const provider = "openai-compatible";
-    const sttBaseUrl = "https://transcribe.example.test/v1";
-    const speech = deps(provider, {
-      load: () => serializeAsOwner({ baseUrl: "https://speak.example.test/v1", sttBaseUrl }),
-    });
+  it("refuses to send a recording after consent for the voice provider is withdrawn", async () => {
+    const provider = "openai";
+    const speech = deps(provider, { load: () => "sk-test-key" });
     const createProvider = vi.spyOn(adapters, "createVoiceProvider");
 
     await expect(
@@ -1091,30 +789,11 @@ describe("voice transcription", () => {
         where: expect.objectContaining({
           userId: actor.userId,
           spaceId: actor.spaceId,
-          recipientKey: adapters.aiRecipient({ provider, use: "voice", baseUrl: sttBaseUrl })?.key,
+          recipientKey: adapters.aiRecipient({ provider, use: "voice" })?.key,
         }),
       }),
     );
     expect(createProvider).not.toHaveBeenCalled();
-  });
-
-  it("uses the primary endpoint's consent when one server handles both speech operations", async () => {
-    const provider = "openai-compatible";
-    const baseUrl = "https://speech.example.test/v1";
-    const speech = deps(provider, { consent: true, load: () => serializeAsOwner({ baseUrl }) });
-    const transcribe = vi.fn().mockResolvedValue({ text: "spoken words" });
-    vi.spyOn(adapters, "createVoiceProvider").mockReturnValue({ transcribe } as never);
-
-    await expect(
-      transcribeVoice(speech, actor, { audio: new Uint8Array([1, 2]), mimeType: "audio/ogg" }),
-    ).resolves.toEqual({ text: "spoken words" });
-    expect(speech.prisma.aiDataConsent.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          recipientKey: adapters.aiRecipient({ provider, use: "voice", baseUrl })?.key,
-        }),
-      }),
-    );
   });
 
   it("returns the transcript from the owner's default voice provider", async () => {

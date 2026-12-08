@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { AgentRunRequest, AgentRuntime, AgentRuntimeEvent } from "@rakazo/adapter-kit";
 import { ModelAccountError, VoiceAccountError } from "@rakazo/adapter-kit";
 import {
-  isRetiredModelCredentialError,
+  createVoiceProvider,
   NoVoiceConfigured,
   UnavailableModelForAuthError,
 } from "@rakazo/adapters";
@@ -18,7 +18,6 @@ import {
   resolveVoiceTarget,
   synthesizeVoice,
   transcribeVoice,
-  voiceProviderFor,
 } from "../../calls/voice.js";
 import { hasCredentialVoiceConsent } from "../../voice/credential-consent.js";
 import { hasDeploymentVoiceConsent } from "../../voice/deployment-consent.js";
@@ -78,7 +77,6 @@ export function createMeetingMedia(
               const { text } = await transcribeVoice(deps, session.actor, {
                 audio,
                 mimeType: "audio/wav",
-                callId: session.sessionId,
                 signal: lease.signal,
               });
               const utterance = text.trim().slice(0, 2_000);
@@ -90,7 +88,6 @@ Participant: ${utterance}`.trimStart();
               const clip = await synthesizeVoice(deps, session.actor, {
                 botId: session.botId,
                 text: answer,
-                callId: session.sessionId,
                 signal: lease.signal,
               });
               return {
@@ -133,7 +130,6 @@ Bot: ${answer}`,
     } catch (error) {
       if (
         error instanceof UnavailableModelForAuthError ||
-        isRetiredModelCredentialError(error) ||
         (error instanceof Error && error.message === MISSING_MODEL_RUN_ERROR)
       ) {
         return null;
@@ -166,11 +162,7 @@ Bot: ${answer}`,
         }),
         history: [],
         tools: [],
-        model: {
-          ...model,
-          thinkingLevel: "off",
-          maxTokens: Math.min(model.maxTokens ?? 640, 640),
-        },
+        model: { ...model, thinkingLevel: "off" },
         usageOperationKind: "answer",
         onUsage,
         allowSilentEmpty: true,
@@ -197,22 +189,15 @@ export function meetingVoiceReady(
     try {
       const [speaker, listener] = await Promise.all([
         resolveVoiceTarget(deps, actor, { botId, signal }),
-        loadDefaultVoiceCredential(deps, actor, undefined, signal, "transcribe"),
+        loadDefaultVoiceCredential(deps, actor, undefined, "transcribe"),
       ]);
-      if (!listener || !(await voiceProviderFor(deps, listener.cred.provider)).transcribe) {
+      if (!listener || !createVoiceProvider(listener.cred.provider).transcribe) {
         return false;
       }
       const [canSpeak, canListen] = await Promise.all([
-        speaker.deployment ||
-          hasCredentialVoiceConsent(
-            deps.prisma,
-            actor,
-            speaker.cred.provider,
-            speaker.apiKey,
-            "synthesize",
-          ),
+        speaker.deployment || hasCredentialVoiceConsent(deps.prisma, actor, speaker.cred.provider),
         listener.deployment ||
-          hasCredentialVoiceConsent(deps.prisma, actor, listener.cred.provider, listener.apiKey),
+          hasCredentialVoiceConsent(deps.prisma, actor, listener.cred.provider),
       ]);
       if (!(canSpeak && canListen)) return false;
       if (!(speaker.deployment || listener.deployment)) return true;

@@ -536,6 +536,12 @@ describe("ScriptedAgentRuntime steering", () => {
     }
   });
 
+  it("reads the turn's snapshots after its prompt, as Mastra does", async () => {
+    const run = request("hello");
+    const failing = { ...run, input: { ...run.input, promptContext: "fail this run" } };
+    await expect(collect(failing)).rejects.toThrow("Scripted run failure");
+  });
+
   it("does not hang the bot that asks another bot to keep working", async () => {
     const events = await collect(request("message the bot named Researcher saying keep working"));
     expect(events).toContainEqual(expect.objectContaining({ type: "tool", name: "message_bot" }));

@@ -29,26 +29,16 @@ import {
   organizationModelRoleState,
   sameModelRoleChoice,
 } from "@rakazo/core/model-role-settings";
-import {
-  catalogEntryFor,
-  modelSettingsEditable,
-  modelThinkingLevels,
-} from "@rakazo/core/model-settings-form";
+import { catalogEntryFor, modelThinkingLevels } from "@rakazo/core/model-settings-form";
 import { bestEffort } from "@rakazo/logging/best-effort";
 import type { Result, Sources, Store } from "../../app.contract.d.ts";
 import { ApiError, KEPT, Refusal, reply, rethrowBake, rpc, serverBase } from "../api/client.ts";
 import { THINKING_LABELS } from "../bots/bot-model.ts";
-import {
-  connectableProviders,
-  connectionNames,
-  modelRef,
-  unconnectedProviders,
-} from "./providers.ts";
+import { connectableProviders, connectionNames, unconnectedProviders } from "./providers.ts";
 
 type RoleList = Result<"models">["roles"][number];
 type MediaPick = Result<"models">["media"][number];
 
-const CREDITS = "Rakazo credits";
 const DEFAULT_KEY = "default";
 
 const ROLES: { role: ModelRole; title: string }[] = [
@@ -136,7 +126,6 @@ const listOf = (settings: ModelRoleSettings) =>
 const choiceOf = (option: ConnectedBackupOption): ModelRoleChoice => ({
   provider: option.provider,
   modelId: option.modelId,
-  ...(option.creditOfferingId ? { creditOfferingId: option.creditOfferingId } : {}),
   ...(option.credentialId ? { credentialId: option.credentialId } : {}),
 });
 
@@ -162,8 +151,7 @@ function roleList(
       },
       choice.credentialId ? connectionFor(choice) : undefined,
     );
-  const connectionName = (choice: ModelRoleChoice) =>
-    choice.creditOfferingId ? CREDITS : names(choice).connectionName;
+  const connectionName = (choice: ModelRoleChoice) => names(choice).connectionName;
 
   const rows = listOf(view);
   const shared = organization?.selected;
@@ -173,14 +161,11 @@ function roleList(
   const displayedRows = sharedId ? view.backups : rows;
   const levels =
     spec.role === "main" && primary
-      ? modelThinkingLevels(connectionFor(primary), entryFor(primary), primary.modelId).filter(
-          (level) => level !== "off",
-        )
+      ? modelThinkingLevels(entryFor(primary)).filter((level) => level !== "off")
       : [];
   const thinking = primary?.thinkingLevel ?? "";
   const deployment = view.deploymentPrimary ?? null;
   const deploymentName = deployment ? modelLabel(deployment) : "";
-  const included = view.deploymentIncluded ? "Included" : "";
   const fallbackLabel =
     spec.role !== "computer" || mainSeesImages === undefined
       ? "Choose a model"
@@ -195,7 +180,7 @@ function roleList(
     role: spec.role,
     title: spec.title,
     empty: deploymentName || fallbackLabel,
-    emptyDetail: deployment ? included || names(deployment).providerName : "",
+    emptyDetail: deployment ? names(deployment).providerName : "",
     primaryKey: sharedKey || (primary ? modelRoleChoiceKey(primary) : ""),
     sharedPrimary: Boolean(sharedId),
     rows: [
@@ -206,7 +191,6 @@ function roleList(
               model: shared?.label ?? "Shared model unavailable",
               detail: shared ? "Organization" : "",
               connectionId: "",
-              modelRef: "",
               replacements: [],
             },
           ]
@@ -224,10 +208,6 @@ function roleList(
             ...(level ? [`Thinking: ${THINKING_LABELS[level as ThinkingLevel]}`] : []),
           ].join(", "),
           connectionId: connection?.id ?? "",
-          modelRef:
-            connection && modelSettingsEditable(connection, entryFor(row), row.modelId)
-              ? modelRef(row.modelId)
-              : "",
           replacements:
             index === 0 && primary
               ? []
@@ -245,7 +225,7 @@ function roleList(
         ? [
             {
               key: DEFAULT_KEY,
-              title: included ? withConnectionName(deploymentName, included) : deploymentName,
+              title: deploymentName,
             },
           ]
         : []),
@@ -376,11 +356,7 @@ export const modelsSources: Pick<
     );
     const main = reads[0]?.view;
     const mainSeesImages =
-      organization === null
-        ? undefined
-        : organization?.selectedId
-          ? organization.selected?.supportsImages
-          : !main?.primary || main.seesImages === true;
+      organization === null ? undefined : !main?.primary || main.seesImages === true;
     const connectable = unconnectedProviders(all, credentials).map((provider) => ({
       key: provider.key,
       title: provider.name,
@@ -413,8 +389,6 @@ export const modelsSources: Pick<
                 ? ""
                 : providerName,
             label: credential.label,
-            oauth: credential.authKind === "oauth",
-            reconnect: credential.reconnectRequired === true,
           };
         })
         .sort((left, right) => left.name.localeCompare(right.name)),

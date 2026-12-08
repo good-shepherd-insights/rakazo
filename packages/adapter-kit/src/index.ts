@@ -1,7 +1,6 @@
 export * from "./adapter-context.js";
 export * from "./analytics.js";
 export * from "./background-jobs.js";
-export * from "./billing-errors.js";
 export * from "./cloud-agents.js";
 export * from "./connector-errors.js";
 export * from "./decisions.js";
@@ -14,7 +13,6 @@ export * from "./meetings.js";
 export * from "./messaging-installations.js";
 export * from "./model-errors.js";
 export * from "./paid-services.js";
-export * from "./partner-program.js";
 export * from "./payments.js";
 export * from "./personal-calendar.js";
 export * from "./registry.js";

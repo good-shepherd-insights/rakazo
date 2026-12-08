@@ -17,7 +17,6 @@ import {
 import { identityLabels } from "@rakazo/i18n/identity-display";
 import { clientCorrelationHeaders, responseCorrelation } from "@rakazo/logging/monitoring";
 import * as SecureStore from "expo-secure-store";
-import { followSelectedSpace, selectedSpaceChanged } from "../billing/referral";
 import {
   newMobileAvatarSnapshotRequest,
   rememberMobileAvatarSnapshot,
@@ -62,7 +61,6 @@ export function setCachedApiBase(url: string): void {
   for (const listener of apiBaseListeners) listener();
 }
 let cachedSpaceId = "";
-followSelectedSpace(() => cachedSpaceId || null);
 /** Bumped on every in-memory Space selection change so a delayed response
  * cannot treat a later reselection of the same Space id as its own. */
 let spaceSelectionGeneration = 0;
@@ -84,8 +82,6 @@ export function subscribeSpaceSelection(listener: () => void): () => void {
 }
 function bumpSpaceSelectionGeneration(): void {
   spaceSelectionGeneration += 1;
-  // Another Space can belong to another organization, with its own invite link.
-  selectedSpaceChanged();
   if (cachedSpaceId === announcedSpaceId) return;
   announcedSpaceId = cachedSpaceId;
   for (const listener of spaceSelectionListeners) listener();

@@ -15,7 +15,6 @@ import {
   DEFAULT_BOT_AVATAR_COLOR,
   MODEL_SEARCH_THRESHOLD,
 } from "@rakazo/core";
-import { localizeModelEntry } from "@rakazo/i18n/model-provider";
 import { thinkingLevelLabel } from "@rakazo/i18n/thinking-level";
 import { typeScale } from "@rakazo/ui-tokens";
 import type { NativeStackNavigationProp } from "expo-router";
@@ -193,7 +192,7 @@ function BotSettings() {
   // Read each render, so model names follow a change of language.
   const modelState = botModelState({
     credentials,
-    catalog: catalog.map(localizeModelEntry),
+    catalog,
     me,
     modelKey,
   });

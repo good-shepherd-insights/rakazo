@@ -393,14 +393,6 @@ function redactKnownSecrets(text: string, secrets: ReadonlyArray<string | null |
   return output.replace(standingAlone, MARKER);
 }
 
-/** The credentials a model connection form holds, for `sanitizeModelConnectionError`. */
-export function modelConnectionFormSecrets(form: {
-  apiKey: string;
-  headerRows: ReadonlyArray<{ value: string }> | null;
-}): string[] {
-  return [form.apiKey, ...(form.headerRows ?? []).map((row) => row.value)];
-}
-
 /**
  * Hides credentials in a model connection error before it is shown or sent to a client.
  * `knownSecrets` are the credentials the connection was tried with: every occurrence of them is

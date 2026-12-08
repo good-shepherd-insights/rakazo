@@ -25,7 +25,6 @@ export const boatComputer: ComputerProviderDefinition = {
     serverOwnsStoredTeamHome: true,
     storedHomeIsBackup: false,
     readStoppedFiles: true,
-    sizedUsage: true,
     browserVmMemory: true,
   },
   env: {

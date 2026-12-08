@@ -11,23 +11,18 @@ import {
   TEAM_CHAT_RULES_MAX_LENGTH,
   ThinkingLevelSchema,
 } from "@rakazo/contracts";
-import { scheduleCreateBranch } from "./builtin-work.tool-definition.js";
+import { SCHEDULE_TIMING_FIELDS, scheduleCreateSchema } from "./builtin-work.tool-definition.js";
 
 const childRoutineTargetProperties = {
   bot_id: { type: "string", description: "Id of a bot in this space." },
   bot_name: { type: "string", description: "Exact name of a bot in this space." },
 };
 
-/** Same exactly-one-timing-method rule as schedule_create, without watches, plus the target bot. */
-const createChildRoutineInputSchema = {
-  oneOf: [
-    scheduleCreateBranch(["cron"], childRoutineTargetProperties),
-    scheduleCreateBranch(["every", "unit"], childRoutineTargetProperties),
-    scheduleCreateBranch(["runAt"], childRoutineTargetProperties),
-    scheduleCreateBranch(["delayMinutes"], childRoutineTargetProperties),
-    scheduleCreateBranch(["delaySeconds"], childRoutineTargetProperties),
-  ],
-};
+/** schedule_create's fields without watches, plus the target bot. */
+const createChildRoutineInputSchema = scheduleCreateSchema(
+  SCHEDULE_TIMING_FIELDS,
+  childRoutineTargetProperties,
+);
 
 const fleetBotTargetProperties = {
   bot_id: { type: "string", description: "Id of the bot." },

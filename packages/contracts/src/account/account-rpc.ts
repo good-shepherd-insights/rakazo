@@ -8,7 +8,7 @@ import { botId } from "../rpc/inputs.js";
 import { SettingsScopeSchema } from "../settings-scope.js";
 import { ExportManifestSchema } from "./account-export.js";
 import { AiConsentQuerySchema, AiConsentStatusSchema } from "./ai-consent.js";
-import { AnalyticsModelSignInStepInput, AnalyticsScreenInput } from "./analytics.js";
+import { AnalyticsScreenInput } from "./analytics.js";
 import { AuditEventListInputSchema, AuditEventPageSchema } from "./audit-events.js";
 import { AppBootstrapSchema, MeSchema, SignupSurveySchema } from "./me.js";
 import {
@@ -41,10 +41,6 @@ export const accountRpc = {
   },
   analytics: {
     screen: oc.input(AnalyticsScreenInput).output(z.object({ ok: z.literal(true) })),
-    /** A step of a subscription sign-in only the app can see. */
-    modelSignInStep: oc
-      .input(AnalyticsModelSignInStepInput)
-      .output(z.object({ ok: z.literal(true) })),
   },
   aiConsent: {
     status: oc.input(AiConsentQuerySchema).output(AiConsentStatusSchema),

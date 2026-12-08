@@ -1,5 +1,5 @@
 import type { configuredMeetingMedia } from "@rakazo/adapters/meeting-media";
-import { memberHasModelAccess, runAsSystem, runAsTenant } from "@rakazo/db";
+import { runAsSystem } from "@rakazo/db";
 import { createMeetingMedia, meetingVoiceReady } from "./meeting-media.js";
 
 type MediaDeps = Parameters<typeof createMeetingMedia>[0];
@@ -9,17 +9,13 @@ export function appMeetingMedia(
     config: NonNullable<ReturnType<typeof configuredMeetingMedia>>;
     providerId: string;
     enabled: (spaceId: string) => boolean;
-    billingEnabled: boolean;
   },
 ) {
   const { prisma, config, providerId, enabled } = deps;
   return createMeetingMedia({
     ...deps,
     ...config,
-    voiceReady: async ({ actor, botId }, signal) =>
-      (!deps.billingEnabled ||
-        (await runAsTenant(actor, () => memberHasModelAccess(prisma, actor)))) &&
-      (await meetingVoiceReady(deps, actor, botId, signal)),
+    voiceReady: ({ actor, botId }, signal) => meetingVoiceReady(deps, actor, botId, signal),
     loadSession: async (id) => {
       const session = await runAsSystem("resolve signed meeting media", async () => {
         const row = await prisma.meetingSession.findFirst({

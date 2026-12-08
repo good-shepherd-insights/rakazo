@@ -2,8 +2,9 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { agentCliModelSeesImages } from "../../../models/agent-cli-vision.js";
 import { hostCredentialSource, resolveDeploymentModel } from "../../../models/deployment-model.js";
-import { agentCliModelSeesImages, modelAcceptsImageInput } from "../../../models/model-vision.js";
+import { modelAcceptsImageInput } from "../../../models/model-vision.js";
 import { openCodeAgent } from "./opencode-agent.js";
 import { OPENCODE_CLI_PROVIDER_ID } from "./provider-id.js";
 
@@ -81,9 +82,9 @@ describe("openCodeAgent", () => {
 
   it("is a deployment model the operator configures with the CLI's own sign-in", () => {
     const model = resolveDeploymentModel({
-      PI_DEFAULT_PROVIDER: OPENCODE_CLI_PROVIDER_ID,
-      PI_DEFAULT_CREDENTIALS: "host",
-      PI_DEFAULT_MODEL: "opencode/big-pickle",
+      DEFAULT_MODEL_PROVIDER: OPENCODE_CLI_PROVIDER_ID,
+      DEFAULT_MODEL_CREDENTIALS: "host",
+      DEFAULT_MODEL: "opencode/big-pickle",
     });
 
     expect(model).toMatchObject({ configured: true, hostCredentials: true, key: undefined });

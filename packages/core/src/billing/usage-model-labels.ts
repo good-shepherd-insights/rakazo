@@ -4,7 +4,7 @@ import type {
   UsageBreakdown,
   UsageBreakdownBot,
 } from "@rakazo/contracts";
-import { canonicalPiProviderId } from "@rakazo/contracts/model-provider";
+import { canonicalProviderId } from "@rakazo/contracts/model-provider";
 
 type ModelIdentity = UsageBreakdown["modelOptions"][number];
 type CatalogName = Pick<ModelCatalogEntry, "provider" | "id" | "label" | "providerName">;
@@ -44,7 +44,6 @@ export function usageHistoryBars<Point extends { totalTokens: number | null }>(
 
 export function usageFormatters(locale: string, overTimeUnit: UsageBreakdown["overTimeUnit"]) {
   const counts = new Intl.NumberFormat(locale);
-  const usd = new Intl.NumberFormat(locale, { style: "currency", currency: "USD" });
   const dates = new Intl.DateTimeFormat(
     locale,
     overTimeUnit === "month"
@@ -53,8 +52,6 @@ export function usageFormatters(locale: string, overTimeUnit: UsageBreakdown["ov
   );
   return {
     count: (value: number | null | undefined) => (value == null ? "—" : counts.format(value)),
-    cost: (value: number | null | undefined) =>
-      value == null ? "—" : value > 0 && value < 0.01 ? `<${usd.format(0.01)}` : usd.format(value),
     date: (value: string) => dates.format(new Date(`${value}T00:00:00Z`)),
   };
 }
@@ -76,7 +73,7 @@ export function usageModelLabels(
   const catalogModels = new Map<string, CatalogName>();
   const providerNames = new Map<string, string>();
   for (const entry of catalog) {
-    const provider = canonicalPiProviderId(entry.provider);
+    const provider = canonicalProviderId(entry.provider);
     const key = usageModelKey({ provider, model: entry.id });
     if (!catalogModels.has(key)) catalogModels.set(key, entry);
     if (entry.providerName && !providerNames.has(provider)) {
@@ -84,7 +81,7 @@ export function usageModelLabels(
     }
   }
   const labelsFor = ({ provider, model }: ModelIdentity) => {
-    const canonical = canonicalPiProviderId(provider);
+    const canonical = canonicalProviderId(provider);
     const entry = catalogModels.get(usageModelKey({ provider: canonical, model }));
     return {
       modelLabel: entry?.label ?? fallbackLabel,

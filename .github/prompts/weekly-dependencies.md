@@ -5,8 +5,7 @@ and apply worthwhile patch releases. You own the investigation, edits, lockfile,
 compatibility fixes, and validation; no dependency list is prescribed.
 
 Preserve intentional compatibility constraints: TypeScript 6 in Expo/Astro,
-Expo's supported React/native versions, and patched Electron Builder. Leave the
-pi model-catalog packages to the existing model-catalog-bump workflow. Defer
+Expo's supported React/native versions, and patched Electron Builder. Defer
 major/minor migrations and anything that needs a newer supported Node baseline.
 If an update breaks compatibility, omit it rather than weakening checks.
 

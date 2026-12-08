@@ -7,7 +7,7 @@ import { isSkipped, TABLE_PLANS } from "./transfer-tables.js";
 
 /**
  * Organizations that leave the source with their Spaces: every Space of theirs moves, and no
- * billing record the source keeps names them. A kept organization stays with its own rows.
+ * record the source keeps names them. A kept organization stays with its own rows.
  */
 export async function organizationsLeaving(
   client: PoolClient,

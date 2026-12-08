@@ -15,15 +15,6 @@ shape Joined
   refused: bool
   spaceId: string
 
-// A code redeemed: the credits it added, shown as money, or why not. `unverified` when the account
-// must confirm its email first.
-shape Redeemed
-  error: string
-  unverified: bool
-  // The emailed code was taken, so the address is confirmed whether or not the credit code was.
-  verified: bool
-  added: string
-
 // Where a pasted link opens in the app, or why it opens nowhere.
 shape OpenedLink
   error: string

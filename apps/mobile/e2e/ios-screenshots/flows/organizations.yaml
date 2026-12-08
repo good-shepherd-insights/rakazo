@@ -29,20 +29,22 @@ name: Organizations
     timeout: 3000
 - takeScreenshot: 02-new-organization
 - tapOn: "Create"
-# Billing belongs to each organization, so the new one starts on the paywall.
+# The app switches to the new organization's inbox.
 - extendedWaitUntil:
-    visible: ".*Put your bots to work.*"
+    visible:
+      id: "organization-menu"
     timeout: 20000
 - waitForAnimationToEnd:
     timeout: 3000
-- takeScreenshot: 03-organization-paywall
-- tapOn: "Account"
+- takeScreenshot: 03-new-organization-inbox
+- tapOn:
+    id: "organization-menu"
 - extendedWaitUntil:
     visible: "Personal"
     timeout: 10000
 - waitForAnimationToEnd:
     timeout: 3000
-- takeScreenshot: 04-organization-paywall-menu
+- takeScreenshot: 04-new-organization-menu
 - tapOn: "Personal"
 - extendedWaitUntil:
     visible:

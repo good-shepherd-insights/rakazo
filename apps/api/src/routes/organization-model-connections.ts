@@ -1,4 +1,3 @@
-import { validateModelAuthAvailability } from "@rakazo/adapters";
 import { ClientError } from "@rakazo/core";
 import {
   accountPreferencesChangesScope,
@@ -21,8 +20,8 @@ class OrganizationModelConnectionNotFoundError extends ClientError {
   }
 }
 
-export function organizationModelConnectionRoutes({ deps, authed, codexCatalog }: RouterContext) {
-  const { verifyModelConnection } = createModelConnector(deps, codexCatalog);
+export function organizationModelConnectionRoutes({ deps, authed }: RouterContext) {
+  const { verifyModelConnection } = createModelConnector(deps);
   const procedures = authed.models.organizationConnections;
 
   const membershipKey = (actor: { spaceId: string; userId: string }) => ({
@@ -40,7 +39,7 @@ export function organizationModelConnectionRoutes({ deps, authed, codexCatalog }
           ? await Promise.all([
               deps.prisma.organizationModelConnection.findMany({
                 where: organizationModelConnectionIn(actor),
-                select: { ...connectionSummary, supportsImages: true },
+                select: connectionSummary,
                 orderBy: [{ createdAt: "asc" }, { id: "asc" }],
               }),
               managedOrganizationId(deps.prisma, actor),
@@ -117,9 +116,6 @@ export function organizationModelConnectionRoutes({ deps, authed, codexCatalog }
         { ...input, credentialId: null },
         signal,
       );
-      const authError = validateModelAuthAvailability(input.provider, input.modelId, plaintext);
-      if (authError) throw new ClientError("BAD_REQUEST", authError);
-
       // Seal inline so an organization deletion can remove the key with its row.
       const stored = await deps.secrets.put(
         plaintext,
@@ -148,7 +144,6 @@ export function organizationModelConnectionRoutes({ deps, authed, codexCatalog }
                   provider: input.provider,
                   modelId: input.modelId,
                   label: input.label,
-                  supportsImages: input.supportsImages ?? false,
                   secretId: stored.id,
                   ciphertext: stored.ciphertext,
                 },

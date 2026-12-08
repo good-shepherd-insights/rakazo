@@ -76,7 +76,7 @@ async function readHistoryTool(ctx: RunContext, call: ToolCall) {
     response = await readHistory(deps.prisma, scope, parsed.data);
   }
   const redacted = redactConnectorPayload(response, ctx.secrets);
-  // Redaction can expand short synthetic credentials; never let Pi clip the JSON.
+  // Redaction can expand short synthetic credentials; never let the runtime clip the JSON.
   if (Buffer.byteLength(JSON.stringify(redacted), "utf8") > 11_000) {
     return call.finish({
       untrusted: true,

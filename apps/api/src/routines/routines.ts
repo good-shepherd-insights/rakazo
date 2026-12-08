@@ -14,7 +14,7 @@ import {
 } from "@rakazo/adapters";
 import type { Actor, CreateRoutineInput, Routine } from "@rakazo/contracts";
 import {
-  canonicalPiProviderId,
+  canonicalProviderId,
   RoutineEmailSendersSchema,
   RoutineEventFiltersSchema,
 } from "@rakazo/contracts";
@@ -143,7 +143,7 @@ export function mapRoutine(row: {
       { table: "routines", column: "eventFilters", id: row.id },
       { fallback: {} },
     ),
-    modelProvider: row.modelProvider ? canonicalPiProviderId(row.modelProvider) : null,
+    modelProvider: row.modelProvider ? canonicalProviderId(row.modelProvider) : null,
     modelId: row.modelId ?? null,
     thinkingLevel: (row.thinkingLevel as Routine["thinkingLevel"]) ?? null,
     watch: parseRoutineWatch(row.watch),

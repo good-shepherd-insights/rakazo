@@ -7,7 +7,6 @@ import { getLogger } from "@rakazo/logging";
 
 /**
  * What a signed-in CLI needs to find its own sign-in, reach the network and run; nothing else.
- * A CLI adds only the names its own sign-in or config folder lives under.
  */
 const PASSTHROUGH_ENV = new Set([
   "PATH",
@@ -67,13 +66,10 @@ const PASSTHROUGH_ENV = new Set([
  * A CLI's whole environment, built from an allowlist. API keys, OAuth tokens and every other
  * server secret stay out, so the CLI can only use the sign-in its operator made.
  */
-export function cliEnv(
-  source: NodeJS.ProcessEnv,
-  ownNames: readonly string[] = [],
-): Record<string, string> {
+export function cliEnv(source: NodeJS.ProcessEnv): Record<string, string> {
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries(source)) {
-    if (value !== undefined && (PASSTHROUGH_ENV.has(key) || ownNames.includes(key))) {
+    if (value !== undefined && PASSTHROUGH_ENV.has(key)) {
       env[key] = value;
     }
   }

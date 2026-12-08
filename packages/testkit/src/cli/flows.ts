@@ -25,7 +25,6 @@ const { values } = parseArgs({
     thinking: { type: "string" },
     "deadline-min": { type: "string", default: "45" },
     "max-turns": { type: "string", default: "20" },
-    "spend-cap-usd": { type: "string", default: "10" },
     output: { type: "string", default: "test-report/flows" },
     session: { type: "string" },
     "end-session": { type: "boolean", default: false },
@@ -51,11 +50,10 @@ async function main() {
     if (!process.env[key]) throw new Error(`${key} is required for pnpm test:flows`);
   }
   // Checked before the database, computer and models start: a limit the CLI cannot parse must
-  // stop the run, not silently disable the deadline, turn and spend caps as NaN.
+  // stop the run, not silently disable the deadline and turn limits as NaN.
   const deadlineMin = Number(values["deadline-min"]);
   const maxUserTurns = Number(values["max-turns"]);
-  const spendCapUsd = Number(values["spend-cap-usd"]);
-  validateFlowLimits({ deadlineMin, maxUserTurns, spendCapUsd });
+  validateFlowLimits({ deadlineMin, maxUserTurns });
   const thinkingLevel = values.thinking ? ThinkingLevelSchema.parse(values.thinking) : undefined;
   const startedAt = new Date();
   const outputDir = path.resolve(
@@ -95,9 +93,9 @@ async function main() {
             SANDBOX_SCREEN_HOST: "127.0.0.1",
           }
         : {}),
-      AGENT_RUNTIME: "pi",
-      PI_DEFAULT_PROVIDER: "openrouter",
-      PI_DEFAULT_MODEL: values.model,
+      AGENT_RUNTIME: "mastra",
+      DEFAULT_MODEL_PROVIDER: "openrouter",
+      DEFAULT_MODEL: values.model,
       BETTER_AUTH_SECRET: "synthetic-flow-auth-secret-at-least-32-characters",
       ENCRYPTION_KEY: "synthetic-flow-encryption-key-at-least-32-characters",
       SANDBOX_SUPERVISOR_TOKEN: "synthetic-flow-supervisor-token-at-least-32-chars",
@@ -113,10 +111,6 @@ async function main() {
       EMAIL_PROVIDER: "none",
       // Flow MCP servers, such as connect-mcp's task tracker, listen on loopback in this process.
       MCP_ALLOW_PRIVATE_ENDPOINT: "true",
-      // Billing would require a funded credits account; flows pay the model directly.
-      STRIPE_SECRET_KEY: "",
-      STRIPE_WEBHOOK_SECRET: "",
-      STRIPE_PRICE_ID: "",
     });
     // Parallel runs share one generated client: generate it once per schema, under a lock, since
     // generating it from several runs at once collides on its folder.
@@ -157,7 +151,7 @@ async function main() {
       databaseUrl: process.env.DATABASE_URL!,
       dataDir,
       sandboxProvider: sandbox.provider,
-      agentRuntime: "pi",
+      agentRuntime: "mastra",
       wakeupDriver: "memory",
     });
     stop = handles.stop;
@@ -173,7 +167,6 @@ async function main() {
       provider: "openrouter",
       id,
       apiKey: process.env.OPENROUTER_API_KEY!,
-      maxTokens: 8192,
     });
     log(
       `flow ${flow.id} on ${sandbox.provider}, bot ${values.model}${thinkingLevel ? ` (${thinkingLevel})` : ""}, user ${values["user-model"]}`,
@@ -184,7 +177,6 @@ async function main() {
       judgeModel: harnessModel(values["judge-model"]!),
       deadlineMs: deadlineMin * 60_000,
       maxUserTurns,
-      spendCapUsd,
       log,
       ...(thinkingLevel ? { thinkingLevel } : {}),
       framesDir: path.join(outputDir, "frames"),
@@ -250,7 +242,7 @@ function markdownReport(report: FlowResult & { sandbox: string; botModel?: strin
     `# ${report.flow}: ${report.status}`,
     "",
     `Sandbox ${report.sandbox}, bot model ${report.botModel}. Ended by ${report.endedBy} after ${Math.round(report.durationMs / 1000)}s.`,
-    `Bot cost $${report.botCostUsd.toFixed(3)}, harness ${report.harnessCostUsd === null ? `${report.harnessTokens.input} input and ${report.harnessTokens.output} output tokens (price not reported)` : `cost $${report.harnessCostUsd.toFixed(3)}`}, ${report.toolCalls} tool calls.`,
+    `Harness ${report.harnessTokens.input} input and ${report.harnessTokens.output} output tokens, ${report.toolCalls} tool calls.`,
     ...(report.error ? ["", `Error: ${report.error}`] : []),
     "",
     "## Checks",

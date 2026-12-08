@@ -27,7 +27,7 @@ import {
 } from "@rakazo/adapters";
 import type { Actor, RoutineWatch } from "@rakazo/contracts";
 import {
-  canonicalPiProviderId,
+  canonicalProviderId,
   ROUTINE_TRIGGER_REQUIRED,
   RoutineEventFiltersSchema,
   routineEventFiltersIssue,
@@ -86,7 +86,7 @@ async function readMcpEvents<T>(read: () => Promise<T>): Promise<T> {
 }
 
 export function routinesRoutes(ctx: RouterContext) {
-  const { deps, repos, announceRoutine, codexCatalog, agentSkills, authed } = ctx;
+  const { deps, repos, announceRoutine, agentSkills, authed } = ctx;
 
   async function validateWatch(
     watch: RoutineWatch,
@@ -257,7 +257,7 @@ export function routinesRoutes(ctx: RouterContext) {
         if (input.emailSenders) {
           await assertEmailTrigger(deps.prisma, deps.env.inboundEmailDomain, bot.id);
         }
-        await assertRoutineModel(deps, context.actor, input, codexCatalog);
+        await assertRoutineModel(deps, context.actor, input);
         const data = routineRowData(context.actor, input, routineNextRunAt(input));
         const endError = routineEndError(
           {
@@ -346,8 +346,8 @@ export function routinesRoutes(ctx: RouterContext) {
         const modelId = input.modelId === undefined ? existing.modelId : input.modelId;
         const hasModel = Boolean(modelProvider && modelId);
         const modelChanged =
-          canonicalPiProviderId(modelProvider ?? "") !==
-            canonicalPiProviderId(existing.modelProvider ?? "") || modelId !== existing.modelId;
+          canonicalProviderId(modelProvider ?? "") !==
+            canonicalProviderId(existing.modelProvider ?? "") || modelId !== existing.modelId;
         const touchesModel =
           input.modelProvider !== undefined ||
           input.modelId !== undefined ||
@@ -369,7 +369,7 @@ export function routinesRoutes(ctx: RouterContext) {
               : existing.thinkingLevel
             : input.thinkingLevel;
         if (modelChanged) {
-          await assertRoutineModel(deps, context.actor, { modelProvider, modelId }, codexCatalog);
+          await assertRoutineModel(deps, context.actor, { modelProvider, modelId });
         }
         // A stored watch that no longer reads is still the routine's trigger until it is replaced.
         const keepsUnreadableWatch = input.watch === undefined && existing.watch != null && !watch;

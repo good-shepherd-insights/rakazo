@@ -9,11 +9,11 @@
 //   routine-presets.js  the routine schedules, drafts and run history of `@rakazo/core`, with routine-presets.d.ts
 //   bot-model.js     a bot's model and thinking choices from `@rakazo/core`, with bot-model.d.ts
 //   model-providers.js how `@rakazo/core` groups model choices by provider, with model-providers.d.ts
-//   model-connection-form.js, model-settings-form.js, model-role-settings.js, model-probe.js,
-//   model-oauth.js, model-connection-error.js  the model connection, model settings, model role
-//                    and subscription sign-in helpers of `@rakazo/core`, each with its .d.ts
-//   model-backups.js, openai-compatible-ui.js, model-connections.js, model-provider.js  how `@rakazo/contracts` names
-//                    model choices and connections and reads hosted OpenAI-compatible presets
+//   model-connection-form.js, model-settings-form.js, model-role-settings.js,
+//   model-connection-error.js  the model connection, model settings and model role
+//                    helpers of `@rakazo/core`, each with its .d.ts
+//   model-backups.js, model-connections.js, model-provider.js  how `@rakazo/contracts` names
+//                    model choices and connections
 //   signup-policy.js  whether a sign-up of `@rakazo/core` waits for the person to confirm their email, with signup-policy.d.ts
 //   chat-snooze.js   when a snoozed chat wakes and the snooze presets of `@rakazo/core`, with chat-snooze.d.ts
 //   bot-sections.js  how `@rakazo/core` groups a chat list into pinned chats and sections, with bot-sections.d.ts
@@ -117,11 +117,8 @@ const CODE = {
   "model-settings-form": "core/src/models/model-settings-form",
   "provider-settings-form": "core/src/models/provider-settings-form",
   "model-role-settings": "core/src/models/model-role-settings",
-  "model-probe": "core/src/models/model-probe",
-  "model-oauth": "core/src/models/model-oauth",
   "model-connection-error": "core/src/models/model-connection-error",
   "model-backups": "contracts/src/models/model-backups",
-  "openai-compatible-ui": "contracts/src/models/openai-compatible-ui",
   "model-connections": "contracts/src/models/model-connections",
   "model-headers": "contracts/src/models/model-headers",
   "model-provider": "contracts/src/models/model-provider",
@@ -134,8 +131,6 @@ const CODE = {
   "usage-model-labels": "core/src/billing/usage-model-labels",
   "best-effort": "logging/src/best-effort",
   "console-logger": "logging/src/console-logger",
-  subscription: "core/src/billing/subscription",
-  billing: "contracts/src/billing/billing",
   search: "core/src/primitives/search",
   retry: "core/src/primitives/retry",
   "bot-templates": "core/src/bots/bot-templates",

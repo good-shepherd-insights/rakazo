@@ -36,13 +36,10 @@ const surveyOrderEvents = new Set<AnalyticsEvent["name"]>([
   "account_created",
   "screen_viewed",
   "signup_survey_answered",
-  "checkout_opened",
-  "subscription_started",
-  "subscription_first_paid",
   "run_completed",
 ]);
 
-/** Use the account assignment even when billing syncs or a worker finishes the run later. */
+/** Use the account assignment even when a worker finishes the run later. */
 export function addExperimentTags(
   analytics: ProductAnalytics | undefined,
   experiments: Experiments,

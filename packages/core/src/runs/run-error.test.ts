@@ -1,5 +1,4 @@
 import {
-  COMPUTER_ALLOWANCE_USED_ERROR,
   COMPUTER_DAMAGED_ERROR,
   COMPUTER_PROVIDER_UNAVAILABLE_ERROR,
   COMPUTER_RATE_LIMIT_ERROR,
@@ -11,21 +10,17 @@ import { expectLinearTime } from "@rakazo/contracts/test-timing";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   APPROVED_ACTION_NOT_RUN_ERROR,
-  HOSTED_MODEL_CREDITS_REQUIRED_ERROR,
   isImageInputConfirmation,
   isModelRequiredSendError,
   MISSING_MODEL_RUN_ERROR,
   MISSING_TOOL_FINAL_RESPONSE_ERROR,
   MODEL_CONTEXT_TOO_SMALL_ERROR,
-  MODEL_CREDIT_CAP_REACHED_ERROR,
-  MODEL_CREDITS_EXHAUSTED_ERROR,
   MODEL_IMAGE_INPUT_ERROR,
   MODEL_OUTPUT_CUT_ERROR,
   MODEL_OUTPUT_LIMIT_ERROR,
   MODEL_REQUEST_LIMIT_ERROR,
   MODEL_REQUIRED_SEND_ERROR,
   MODEL_SIGN_IN_EXPIRED_ERROR,
-  MODEL_UNPRICED_FOR_CREDITS_ERROR,
   modelFallbackFailure,
   modelImageLimitError,
   normalizeRunError,
@@ -561,29 +556,6 @@ describe("normalizeRunError", () => {
       }
     });
 
-    it("shows an operator cap without suggesting buying credits or changing connections", () => {
-      expect(normalizeRunError(MODEL_CREDIT_CAP_REACHED_ERROR)).toEqual({
-        summary: MODEL_CREDIT_CAP_REACHED_ERROR,
-        details: MODEL_CREDIT_CAP_REACHED_ERROR,
-      });
-    });
-
-    it("keeps the advice when Rakazo credits run out", () => {
-      expect(normalizeRunError(MODEL_CREDITS_EXHAUSTED_ERROR)).toEqual({
-        summary: MODEL_CREDITS_EXHAUSTED_ERROR,
-        details: MODEL_CREDITS_EXHAUSTED_ERROR,
-        recovery: "connection",
-      });
-    });
-
-    it("sends a model credits cannot price to the member's own connection", () => {
-      expect(normalizeRunError(MODEL_UNPRICED_FOR_CREDITS_ERROR)).toEqual({
-        summary: MODEL_UNPRICED_FOR_CREDITS_ERROR,
-        details: MODEL_UNPRICED_FOR_CREDITS_ERROR,
-        recovery: "connection",
-      });
-    });
-
     it.each([MISSING_TOOL_FINAL_RESPONSE_ERROR, APPROVED_ACTION_NOT_RUN_ERROR])(
       "keeps the advice while attributing it to the model: %s",
       (details) => {
@@ -811,14 +783,6 @@ it.each([
   COMPUTER_RECOVERY_REQUIRED_ERROR,
 ])("shows the computer error %j as written", (message) => {
   expect(normalizeRunError(message)).toEqual({ summary: message, details: message });
-});
-
-it("sends spent computer hours to billing", () => {
-  expect(normalizeRunError(COMPUTER_ALLOWANCE_USED_ERROR)).toEqual({
-    summary: COMPUTER_ALLOWANCE_USED_ERROR,
-    details: COMPUTER_ALLOWANCE_USED_ERROR,
-    recovery: "plan",
-  });
 });
 
 it("does not expose malformed fallback metadata as user-facing copy", () => {
@@ -1059,7 +1023,7 @@ describe("the one action that fixes a failed run", () => {
     expect(error.recovery).toBeUndefined();
   });
 
-  it.each([MISSING_MODEL_RUN_ERROR, HOSTED_MODEL_CREDITS_REQUIRED_ERROR])(
+  it.each([MISSING_MODEL_RUN_ERROR])(
     "keeps the app's own advice and opens the connections: %s",
     (details) => {
       expect(normalizeRunError(details)).toEqual({

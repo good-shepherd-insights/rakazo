@@ -61,7 +61,6 @@ it("accepts old capabilities for the bundled desktop client", async () => {
     sso: null,
     passwordReset: false,
     resetUrl: null,
-    billing: false,
   });
 });
 

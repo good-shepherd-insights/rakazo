@@ -16,7 +16,6 @@ import {
   CSP_REPORTING_ENDPOINTS,
   contentSecurityPolicyFor,
   parseContentSecuritySources,
-  parseCrispWebsiteId,
 } from "@rakazo/contracts/content-security-policy";
 import {
   DESKTOP_STACK_CHALLENGE_HEADER,
@@ -570,7 +569,6 @@ export function webServerSettings(read: (name: string) => string | undefined, lo
         "RAKAZO_CSP_CONNECT_SRC",
         read("RAKAZO_CSP_CONNECT_SRC"),
       ),
-      crisp: parseCrispWebsiteId(read("CRISP_WEBSITE_ID")) !== null,
     }),
   };
 }

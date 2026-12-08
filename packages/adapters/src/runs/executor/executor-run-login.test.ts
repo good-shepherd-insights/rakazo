@@ -179,8 +179,8 @@ async function runTool(
       },
       deploymentSettings: {
         findUnique: async () => ({
-          defaultModelProvider: "local",
-          defaultModelId: "local-model",
+          defaultModelProvider: "openrouter",
+          defaultModelId: "openai/gpt-4o",
         }),
       },
       // These runs act without approval cards; the card flow has its own tests.

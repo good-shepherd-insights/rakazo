@@ -44,17 +44,7 @@ afterEach(() => {
 
 describe("createVoiceProvider", () => {
   it("exposes the hosted catalog behind one factory", () => {
-    process.env.AGENT_RUNTIME = "pi";
-    vi.stubEnv("RAKAZO_OPENAI_COMPAT_ALLOW_PUBLIC", "0");
-    expect(listVoiceCatalog({ allowPrivateEndpoint: true }).map((entry) => entry.id)).toEqual([
-      "elevenlabs",
-      "openai",
-      "cartesia",
-      "fish-audio",
-      "xai",
-      "openrouter",
-      "openai-compatible",
-    ]);
+    process.env.AGENT_RUNTIME = "mastra";
     expect(listVoiceCatalog().map((entry) => entry.id)).toEqual([
       "elevenlabs",
       "openai",
@@ -67,24 +57,12 @@ describe("createVoiceProvider", () => {
     expect(createVoiceProvider("openai").describe().capabilities.transcribe).toBe(true);
     expect(createVoiceProvider("cartesia").describe().capabilities.transcribe).toBe(false);
     expect(createVoiceProvider("fish-audio").describe().capabilities.transcribe).toBe(true);
-    expect(createVoiceProvider("openai-compatible").describe().capabilities.transcribe).toBe(true);
     expect(isVoiceProviderId("elevenlabs")).toBe(true);
     expect(isVoiceProviderId("scripted")).toBe(false);
     expect(isVoiceProviderId("piper")).toBe(false);
     expect(() => createVoiceProvider("piper")).toThrow(/unknown voice provider/i);
     expect(() => createVoiceProvider("scripted")).toThrow(/unknown voice provider/i);
-  });
-
-  it("shows self-hosted speech only when the operator allows custom endpoints", () => {
-    vi.stubEnv("RAKAZO_OPENAI_COMPAT_ALLOW_PUBLIC", "0");
-    expect(listVoiceCatalog().some((entry) => entry.id === "openai-compatible")).toBe(false);
-    expect(
-      listVoiceCatalog({ allowPrivateEndpoint: true }).some(
-        (entry) => entry.id === "openai-compatible",
-      ),
-    ).toBe(true);
-    vi.stubEnv("RAKAZO_OPENAI_COMPAT_ALLOW_PUBLIC", "");
-    expect(listVoiceCatalog().some((entry) => entry.id === "openai-compatible")).toBe(true);
+    expect(() => createVoiceProvider("openai-compatible")).toThrow(/unknown voice provider/i);
   });
 
   it("adds the scripted fixture only when the agent runtime is scripted", () => {
@@ -95,7 +73,7 @@ describe("createVoiceProvider", () => {
   });
 
   it("lists macOS first only where the server can run say", () => {
-    process.env.AGENT_RUNTIME = "pi";
+    process.env.AGENT_RUNTIME = "mastra";
     expect(listVoiceCatalog().some((entry) => entry.id === "macos")).toBe(false);
     expect(isVoiceProviderId("macos")).toBe(false);
     expect(() => createVoiceProvider("macos")).toThrow(/unknown voice provider/i);

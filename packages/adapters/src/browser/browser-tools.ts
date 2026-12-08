@@ -13,20 +13,10 @@ import { getLogger } from "@rakazo/logging";
 import { redactConnectorPayload } from "../integrations/connector-safety.js";
 import type { PurchaseApproval } from "../payments/purchase-gate.js";
 import { MAX_ACTIONS_PER_CALL } from "../runs/turn/tool-loop.js";
-import { TOOL_RESULT_TEXT_LIMIT } from "../runtime/pi/pi-runtime-limits.js";
+import { TOOL_RESULT_TEXT_LIMIT } from "../runtime/tools/tool-results.js";
 import { cardFillSite } from "../secrets/vault/vault-card-use.js";
+import { BROWSER_ACT_KINDS } from "../tools/builtin-computer.tool-definition.js";
 
-/** The action kinds `browser_act` takes, as its tool schema lists them. */
-export const BROWSER_ACT_KINDS = [
-  "click",
-  "fill",
-  "type",
-  "upload",
-  "fill_secret",
-  "fill_card",
-  "fill_pay_token",
-  "fill_code",
-] as const;
 const MAX_QUERY = 200;
 const NAVIGATE_URL_REQUIRED = "An HTTP(S) URL without embedded credentials is required";
 

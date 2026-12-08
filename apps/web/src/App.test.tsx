@@ -50,9 +50,6 @@ vi.mock("./lib/query/rpc", () => ({
   rpc: { analytics: { screen: capability.screen } },
   selectedSpaceId: () => null,
 }));
-vi.mock("./components/billing/SubscriptionGate", () => ({
-  SubscriptionGate: ({ children }: { children: ReactNode }) => children,
-}));
 vi.mock("./pages/Shell", () => ({ ShellPage: () => <div>Shell</div> }));
 vi.mock("./components/call/CallLayout", async () => {
   const { Outlet } = await import("react-router-dom");

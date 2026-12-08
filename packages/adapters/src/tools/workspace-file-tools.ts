@@ -15,7 +15,8 @@ import {
 import { imageToolResult, isToolImage, TOOL_IMAGE_MAX_BYTES } from "../media/tool-result-image.js";
 import { publishOrReplaceRunBlock } from "../runs/assembly/run-messages.js";
 import type { ExecutorDeps } from "../runs/executor/executor-deps.js";
-import { TOOL_RESULT_TEXT_LIMIT } from "../runtime/pi/pi-runtime-limits.js";
+import { positiveIntegerArg } from "../runs/turn/tool-text.js";
+import { TOOL_RESULT_TEXT_LIMIT } from "../runtime/tools/tool-results.js";
 import { attachWorkspaceFileToThread } from "../storage/thread-artifacts.js";
 import type { PlotSpec } from "./plot-tool.js";
 import {
@@ -57,11 +58,6 @@ function imageTooLarge(computerMode: ComputerMode, botId: string, storedPath: st
   const { dir, name } = path.posix.parse(source);
   const copy = path.posix.join(dir, `${name}-small.jpg`);
   return `image is over ${TOOL_IMAGE_MAX_BYTES / 1024 / 1024} MB; save a smaller copy with shell (convert ${shellQuote(source)} -resize 2000x2000 ${shellQuote(copy)}) and read that`;
-}
-
-/** An optional argument the model must send as a positive integer; anything else is ignored. */
-export function positiveIntegerArg(value: unknown): number | undefined {
-  return typeof value === "number" && Number.isInteger(value) && value >= 1 ? value : undefined;
 }
 
 type ReadFileRangeResult = {

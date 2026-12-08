@@ -1,73 +1,21 @@
 import type { AgentRunRequest, AgentToolCompletion } from "@rakazo/adapter-kit";
 import type { ToolStepCall } from "@rakazo/contracts";
 import { storedImageMimeType } from "@rakazo/contracts";
-import { redactSecrets } from "@rakazo/core";
 import { isForeignKeyViolation } from "@rakazo/db";
 import { bestEffort, getLogger } from "@rakazo/logging";
-import { redactToolArgsForReview } from "../../approvals/auto-review.js";
-import { redactKeptToolText, sanitizeConnectorError } from "../../integrations/connector-safety.js";
 import { PICTURE_READING_TOOLS } from "../../media/tool-result-image.js";
-import { READ_MEETING_TRANSCRIPT } from "../../meetings/meeting-chat.tool-definition.js";
-import { expireToolResultNotice } from "../../runtime/context/tool-result-recovery.prompt.js";
 import { READ_TOOL_RESULT } from "../../runtime/context/tool-result-recovery.tool-definition.js";
 import {
-  mapTurnTranscript,
-  turnTranscriptResults,
-} from "../../runtime/pi/pi-runtime-transcript.js";
+  keptArgument,
+  keptToolResult,
+  readsMeetingTranscript,
+  redactToolArgsForReview,
+  replyResultMax,
+  SECRET_TOOL,
+} from "../../runtime/transcript/kept-text.js";
 import { storeStepScreenshot } from "../../storage/thread-artifacts.js";
 import type { ReplyState, RunContext } from "../assembly/run-context.js";
 import { toolCompletionOutcome } from "./tool-completion-audit.js";
-
-/**
- * The most of one call's result, or of any one text in its arguments, kept for later turns. The
- * bound is applied once, when the reply is saved, so the replay of a reply never changes.
- */
-export const TOOL_CALL_TEXT_MAX_CHARS = 1_000;
-/** The most of all results one reply keeps; later results get what is left, then none. */
-export const TOOL_REPLY_RESULTS_MAX_CHARS = 8_000;
-const TOOL_RESULT_MIN_CHARS = 200;
-/** Lists and nesting in arguments are kept generously; only pathological shapes are bounded. */
-const ARGUMENT_ITEMS_MAX = 100;
-const ARGUMENT_DEPTH_MAX = 8;
-
-/** Stands in for an image a call returned; replay says what the bot wrote after seeing it. */
-export const IMAGE_NOT_KEPT = "[image not kept]";
-
-const notKept = (chars: number) => `\n… [${chars} characters not kept] …\n`;
-
-/** The largest a saved result gets: its kept text and the note of what was left out. */
-export const TOOL_CALL_SAVED_TEXT_MAX_CHARS =
-  TOOL_CALL_TEXT_MAX_CHARS + notKept(Number.MAX_SAFE_INTEGER).length;
-
-/**
- * Keep the start and end with a note about what was left out. The redaction margin catches
- * secrets at the edges of the kept parts.
- */
-export function bounded(text: string, max: number, secrets: string[] = []): string {
-  const clean = (part: string) => redactKeptToolText(part, secrets);
-  if (text.length <= max) return clean(text);
-  const margin = 200;
-  const headLength = Math.floor(max * 0.7);
-  const tailLength = max - headLength;
-  const head = clean(text.slice(0, headLength + margin)).slice(0, headLength);
-  const tail = clean(text.slice(-(tailLength + margin))).slice(-tailLength);
-  return `${head}${notKept(text.length - max)}${tail}`;
-}
-
-function keptArgument(value: unknown, depth: number, secrets: string[]): unknown {
-  if (typeof value === "string") return bounded(value, TOOL_CALL_TEXT_MAX_CHARS, secrets);
-  if (value === null || typeof value === "number" || typeof value === "boolean") return value;
-  if (depth >= ARGUMENT_DEPTH_MAX) return "[nested too deep to keep]";
-  if (Array.isArray(value))
-    return value.slice(0, ARGUMENT_ITEMS_MAX).map((item) => keptArgument(item, depth + 1, secrets));
-  if (typeof value === "object")
-    return Object.fromEntries(
-      Object.entries(value)
-        .slice(0, ARGUMENT_ITEMS_MAX)
-        .map(([key, item]) => [key, keptArgument(item, depth + 1, secrets)]),
-    );
-  return undefined;
-}
 
 /**
  * A call's arguments as the model sent them, for later turns to replay: the run's secrets and
@@ -80,48 +28,21 @@ export function keptToolArguments(args: unknown, secrets: string[]): ToolStepCal
   );
 }
 
-/** Tools whose results carry secret values or their names are not kept. */
-const SECRET_TOOL = /secret/i;
-
-// Re-read meeting transcripts through their access policy, including after deletion.
-const resultNeverKept = (completion: AgentToolCompletion) =>
-  Boolean(completion.paused) ||
-  SECRET_TOOL.test(completion.name) ||
-  completion.name === READ_MEETING_TRANSCRIPT ||
-  completion.name === READ_TOOL_RESULT;
+/** Stands in for an image a call returned; replay says what the bot wrote after seeing it. */
+export const IMAGE_NOT_KEPT = "[image not kept]";
 
 /** Whether a call whose result may be kept returned an image. */
 function returnedImage(completion: AgentToolCompletion): boolean {
-  if (resultNeverKept(completion) || completion.error !== undefined) return false;
+  if (
+    completion.paused ||
+    SECRET_TOOL.test(completion.name) ||
+    readsMeetingTranscript(completion.name) ||
+    completion.name === READ_TOOL_RESULT ||
+    completion.error !== undefined
+  )
+    return false;
   const content = (completion.result as { content?: unknown } | undefined)?.content;
   return Array.isArray(content) && content.some((part) => part?.type === "image");
-}
-
-/** What the model read back from a call (or its error), redacted and bounded to `max`. */
-export function keptToolResult(
-  completion: AgentToolCompletion,
-  secrets: string[],
-  max = TOOL_CALL_TEXT_MAX_CHARS,
-): string | undefined {
-  if (resultNeverKept(completion)) return undefined;
-  let text: string;
-  if (completion.error !== undefined) text = sanitizeConnectorError(completion.error, secrets);
-  else {
-    const content = (completion.result as { content?: unknown } | undefined)?.content;
-    if (!Array.isArray(content)) return undefined;
-    text = content
-      .map((part: { type?: unknown; text?: unknown }) =>
-        part?.type === "text" && typeof part.text === "string"
-          ? part.text
-          : part?.type === "image"
-            ? IMAGE_NOT_KEPT
-            : "",
-      )
-      .filter(Boolean)
-      .join("\n");
-  }
-  const whole = expireToolResultNotice(text.trim());
-  return whole ? bounded(whole, max, secrets) : undefined;
 }
 
 /**
@@ -159,23 +80,6 @@ export function runReplaysToolHistory(
   }
 }
 
-/**
- * The runtime's record of a turn as the reply keeps it: tool arguments and results cleaned as
- * kept calls are, the run's secrets redacted everywhere, and none for a turn that used a tool
- * whose results are never kept.
- */
-export function keptTurnTranscript(transcript: string, secrets: string[]): string | undefined {
-  return mapTurnTranscript(
-    transcript,
-    (text, kind) =>
-      kind === "arguments" || kind === "result"
-        ? redactKeptToolText(text, secrets)
-        : redactSecrets(text, secrets),
-    (name) => !SECRET_TOOL.test(name),
-    (args) => redactToolArgsForReview(args, secrets),
-  );
-}
-
 /** Adds a finished call's result to the call its step keeps, within the reply's result budget. */
 export function keepToolStepResult(
   reply: Pick<
@@ -194,13 +98,13 @@ export function keepToolStepResult(
   }
   // An error, an error result or a non-zero exit, as the step's outcome counts it.
   const failed = toolCompletionOutcome(completion) === "failed" ? ({ failed: true } as const) : {};
-  const left = TOOL_REPLY_RESULTS_MAX_CHARS - reply.keptResultChars;
   // Once the reply's budget is spent, later calls keep how they ended but not what they returned,
   // except that one returned an image: without that, a later turn reads a picture the bot looked
   // at as one that never came back.
+  const max = replyResultMax(reply.keptResultChars);
   const result =
-    left >= TOOL_RESULT_MIN_CHARS
-      ? keptToolResult(completion, secrets, Math.min(TOOL_CALL_TEXT_MAX_CHARS, left))
+    max !== undefined
+      ? keptToolResult(completion, secrets, max)
       : returnedImage(completion)
         ? IMAGE_NOT_KEPT
         : undefined;
@@ -220,35 +124,27 @@ export function keepToolStepResult(
  * an earlier run copied in), so the run starts as one that has read outside content.
  */
 export function historyReplaysOutsideContent(history: AgentRunRequest["history"]): boolean {
-  return history.some(
-    (entry) =>
-      Boolean(turnTranscriptResults(entry.transcript)?.length) ||
-      entry.segments?.some(
-        (segment) =>
-          "steps" in segment &&
-          segment.steps.some((step) =>
-            step.calls?.some((call) => call.result !== undefined || call.image !== undefined),
-          ),
-      ),
+  return history.some((entry) =>
+    entry.segments?.some(
+      (segment) =>
+        "steps" in segment &&
+        segment.steps.some((step) =>
+          step.calls?.some((call) => call.result !== undefined || call.image !== undefined),
+        ),
+    ),
   );
 }
 
 /** The kept results replayed history hands the model, oldest first. */
 export function historyToolResults(history: AgentRunRequest["history"]): unknown[] {
-  return history.flatMap(
-    (entry) =>
-      // A stored turn replays its results whole, so those are what the model reads. One that
-      // cannot be read replays from the reply's kept results.
-      turnTranscriptResults(entry.transcript) ??
-      (entry.segments ?? []).flatMap((segment) =>
-        "steps" in segment
-          ? segment.steps.flatMap((step) =>
-              (step.calls ?? []).flatMap((call) =>
-                call.result === undefined ? [] : [call.result],
-              ),
-            )
-          : [],
-      ),
+  return history.flatMap((entry) =>
+    (entry.segments ?? []).flatMap((segment) =>
+      "steps" in segment
+        ? segment.steps.flatMap((step) =>
+            (step.calls ?? []).flatMap((call) => (call.result === undefined ? [] : [call.result])),
+          )
+        : [],
+    ),
   );
 }
 

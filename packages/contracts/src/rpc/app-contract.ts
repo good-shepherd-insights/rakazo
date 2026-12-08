@@ -5,7 +5,7 @@ import type {
 } from "@orpc/contract";
 import { accountRpc } from "../account/account-rpc.js";
 import { artifactsRpc } from "../artifacts/artifacts-rpc.js";
-import { billingRpc } from "../billing/billing-rpc.js";
+import { paymentsRpc } from "../billing/payments-rpc.js";
 import { botsRpc } from "../bots/bots-rpc.js";
 import { serverRpc } from "../clients/server-rpc.js";
 import { computersRpc } from "../computers/computers-rpc.js";
@@ -20,10 +20,12 @@ import { runsRpc } from "../runs/runs-rpc.js";
 import { skillsRpc } from "../skills/skills-rpc.js";
 import { spacesRpc } from "../spaces/spaces-rpc.js";
 import { threadsRpc } from "../threads/threads-rpc.js";
+import { usageRpc } from "../usage/usage-rpc.js";
 
 export const appContract = {
   ...accountRpc,
-  ...billingRpc,
+  ...paymentsRpc,
+  ...usageRpc,
   ...spacesRpc,
   ...serverRpc,
   ...computersRpc,

@@ -40,8 +40,7 @@ use Commands from "./src/commands/commands.contract"
 use ArtifactsScreen from "./src/files/artifacts.contract"
 use ArtifactScreen from "./src/files/artifact.contract"
 use WelcomeScreen from "./src/onboarding/welcome.contract"
-use ReferralScreen from "./src/billing/referral.contract"
-use SpaceInviteScreen, OrganizationInviteScreen, RedeemScreen from "./src/invites/invites.contract"
+use SpaceInviteScreen, OrganizationInviteScreen from "./src/invites/invites.contract"
 use BoardScreen from "./src/board/board.contract"
 use TicketScreen from "./src/board/ticket.contract"
 use showNotification, setAppBadge, clearAppBadge from "@exact/notifications"
@@ -52,7 +51,6 @@ routes nav
     shareArrival "/share"
     sharePicker "/share/pick"
     vaultSignInReturn "/vault-confirm"
-    billingReturn "/billing-checkout"
     chat "/chat/:kind/:id"
     newBot "/new"
     agentImport "/import"
@@ -74,7 +72,6 @@ routes nav
     newOrganization "/new-organization"
     modelConnection "/settings/models/connection/:id"
     modelConnect "/settings/models/add/:key"
-    modelOptions "/settings/models/model/:id/:model"
     botSettings "/bot/:id"
     botNote "/bot/:id/note/:note"
     groupSettings "/group/:id"
@@ -96,9 +93,6 @@ routes nav
     artifact "/artifact/:id"
     spaceInvite "/invite/:token"
     organizationInvite "/join/:invitationId"
-    redeem "/redeem/:code"
-    redeemBlank "/redeem"
-    referral "/invite-a-friend"
     board "/board"
     archivedTickets "/board/archived"
     ticket "/ticket/:id"
@@ -108,8 +102,8 @@ routes nav
     linkGroup "/app/g/:id"
     linkExternal "/app/c/:id"
 
-// A link that opens an invite, an invitation or a code, which waits for a sign-in when there is none.
-fn inviteLink(url: string): bool = url.startsWith("/invite/") or url.startsWith("/join/") or url.startsWith("/redeem")
+// A link that opens an invite or an invitation, which waits for a sign-in when there is none.
+fn inviteLink(url: string): bool = url.startsWith("/invite/") or url.startsWith("/join/")
 
 fn alertLink(a: Alert): string = (a.externalConversationId != "" ? path("linkExternal", a.externalConversationId) : a.groupId != "" ? path("linkGroup", a.groupId) : path("linkBot", a.botId)) + `?space=${encodeURIComponent(a.spaceId)}`
 component App
@@ -562,7 +556,7 @@ component App
   action checkWake
     if time.epochAtZero + performanceNow() >= inbox.nextWake
       refresh inbox
-  derive inSettings = ["settings", "settingsPane", "spaceSettings", "spaceApprovals", "spaceVoice", "spaceModels", "spaceVault", "spaceMemory", "modelConnection", "modelConnect", "modelOptions"].includes(top(nav).name)
+  derive inSettings = ["settings", "settingsPane", "spaceSettings", "spaceApprovals", "spaceVoice", "spaceModels", "spaceVault", "spaceMemory", "modelConnection", "modelConnect"].includes(top(nav).name)
   action follow(url: string)
     if url == "/vault-confirm" or url.startsWith("/vault-confirm?")
       takeVaultReturn(url)
@@ -572,7 +566,7 @@ component App
       heldLink = url
     else if url.startsWith("/apps/mcp/") or url.startsWith("/app/c/")
       nav = push(nav, url)
-    else if ["/invite-a-friend", "/settings/app-icon", "/settings/organization-models", "/settings/organization-activity", "/settings/organization-shared-logins"].includes(url) or (url.startsWith("/settings/space/") and (url.endsWith("/approvals") or url.endsWith("/voice") or url.endsWith("/models") or url.endsWith("/vault") or url.endsWith("/memory")))
+    else if ["/settings/app-icon", "/settings/organization-models", "/settings/organization-activity", "/settings/organization-shared-logins"].includes(url) or (url.startsWith("/settings/space/") and (url.endsWith("/approvals") or url.endsWith("/voice") or url.endsWith("/models") or url.endsWith("/vault") or url.endsWith("/memory")))
       nav = push(nav, url)
     else
       nav = url == "/new-space" or url == "/new-organization" or url == "/shared-pages" or url == "/artifacts" or url == "/board" or url == "/new-ticket" or url.startsWith("/ticket/") or url.startsWith("/pages/") or (url.startsWith("/bot/") and (url.endsWith("/artifacts") or url.endsWith("/computer"))) ? push(nav, url) : (top(nav).name == "chat" and url.startsWith("/chat/")) or (settingsWide and inSettings and url.startsWith("/settings")) ? replace(nav, url) : go(nav, url)
@@ -798,9 +792,7 @@ component App
               switchMode=switchAuthMode, chooseEmail=chooseEmail, backToChooser=backToChooser)
           else if welcoming
             WelcomeScreen(entry=e, welcome=welcome, modelsRevision=modelsChanged, go=follow, answered=welcomeAnswered,
-              spaceId=inbox.spaceId, billingEnabled=session.billingEnabled, modelsChanged=modelsDidChange, signOut=signOut,
-              needsPlan=choosingPlan, plan=setupBilling, waitingForPlan=waitingForPlan,
-              planReadFailed=planReadFailed, retryPlan=retryPlan)
+              modelsChanged=modelsDidChange, signOut=signOut)
           else
             if nativeBar
               ChatList(entry=e, inbox=inbox, searching=searching,
@@ -839,7 +831,7 @@ component App
                   ThreadPane(kind=pickedChat.kind, id=pickedChat.id, routeId=`${e.id}`, chat=pickedChat, floatingTitle=true, time=time,
                     modelPicker=session.modelPicker, revision=botsChanged, pinsRevision=signals.messagePins, holdRead=(heldUnread == pickedChat.id),
                     jump=(jumpChat == pickedChat.id ? jumpMessage : ""), jumpKey=jumps, jumped=jumpDone, openPage=openPage, setupRevision=(signals.routines + signals.integrations + signals.preferences + modelsChanged),
-                    invite=(referral.url != ""), openInvite=openReferral, openImport=openAgentImport, meetings=meetingsVisible, openMeetings=openMeetings(pickedChat.id),
+                    openImport=openAgentImport, meetings=meetingsVisible, openMeetings=openMeetings(pickedChat.id),
                     detailsOpen=(pickedChat.kind == "bot" and showBotDetails), toggleDetails=toggleChatDetails)
                   // A hidden routine form stays mounted, keeping the edit in this chat.
                   if pickedChat.kind == "bot" and (showBotDetails or routineBot == pickedChat.id)
@@ -862,7 +854,7 @@ component App
                           routineRevision=(routineRevision + signals.runs), openRoutine=openRoutinePanel(pickedChat.id),
                           openSaved=openSavedRoutinePanel(pickedChat.id), pagesRevision=signals.pages,
                           openPage=openPage, sharePage=openPageShare)
-                Commands(inbox=inbox, picked=picked, time=time, scheme=scheme, billing=session.billingEnabled, wallet=(session.walletProvider != ""), labs=session.labsAvailable, desktop=(page.platform != "web"), mac=(page.platform == "macos"),
+                Commands(inbox=inbox, picked=picked, time=time, scheme=scheme, labs=session.labsAvailable, desktop=(page.platform != "web"), mac=(page.platform == "macos"),
                   canGoBack=canStepBackInChats, canGoForward=canStepForwardInChats, goBack=backInChats, goForward=forwardInChats,
                   modelPicker=session.modelPicker, dictationShortcut=(not phone and canDictateWithKeyboard), typing=((searching and not sidebarCollapsed) or focusedId == "composer"), pagesRevision=signals.pages, pick=pick, openNew=openNew, openNewGroup=openNewGroup, openNewSpace=openNewSpace, openApps=openApps,
                   openTemplates=openTemplatesOver, openImport=openAgentImport, openSearch=openSearch, openPage=openPage, openSettings=follow,
@@ -871,10 +863,6 @@ component App
           column navigationKey=`${e.id}` navigationBar="none" position="absolute" inset=0 align-items="center"
             justify-content="center" background-color="background"
             progress aria-label="Signing in"
-        if e.name == "billingReturn"
-          column navigationKey=`${e.id}` navigationBar="none" position="absolute" inset=0 align-items="center"
-            justify-content="center" background-color="background" testId="billing-return"
-            progress aria-label="Returning to Rakazo"
         if (e.name == "shareArrival" and e.id == top(nav).id and arrivingFiles.pending > 0) or (e.name == "sharePicker" and session.signedIn)
           ShareScreen(entry=e, share=shareDraft, inbox=inbox, loading=(pending(inbox) or pending(spaceChosen)),
             sending=pending(sharePlaced), error=sharePlacementError, selectSpace=chooseSpace, choose=chooseShareChat, cancel=cancelIncomingShare)
@@ -889,7 +877,7 @@ component App
           ThreadScreen(entry=e, kind=e.params.kind, id=e.params.id, chat=routedChat(inbox, e.params.id), time=time,
             modelPicker=session.modelPicker, revision=botsChanged, pinsRevision=signals.messagePins, openBot=openBotSettings(e.params.id),
             openGroup=openGroupSettings(e.params.id), openPage=openPage, setupRevision=(signals.routines + signals.integrations + signals.preferences + modelsChanged), jump=(jumpChat == e.params.id ? jumpMessage : ""), jumpKey=jumps,
-            jumped=jumpDone, invite=(referral.url != ""), openInvite=openReferral, openImport=openAgentImport, meetings=meetingsVisible, openMeetings=openMeetings(e.params.id))
+            jumped=jumpDone, openImport=openAgentImport, meetings=meetingsVisible, openMeetings=openMeetings(e.params.id))
         if e.name == "newBot" and session.signedIn
           NewBot(entry=e, busy=(pending(created) or pending(spaceChosen)), error=createError, sized=(not nativeBar),
             opening=newBotOpenings, spaceId=inbox.spaceId, spaces=inbox.spaces, create=create, openTemplates=openTemplates, openImport=openAgentImport, back=goBack)
@@ -905,7 +893,7 @@ component App
           NewGroup(entry=e, busy=pending(groupCreated), error=groupCreateError, sized=(not nativeBar),
             opening=newGroupOpenings, create=createGroup, back=goBack)
         if ["settings", "settingsPane", "spaceSettings", "spaceApprovals", "spaceVoice", "spaceModels", "spaceVault", "spaceMemory"].includes(e.name) and session.signedIn
-          SettingsScreen(entry=e, preferencesRevision=signals.preferences, usageRevision=(routineRevision + signals.organizations), sub=(e.name == "spaceApprovals" ? "approvals" : e.name == "spaceVoice" ? "voice" : e.name == "spaceModels" ? "models" : e.name == "spaceVault" ? "vault" : e.name == "spaceMemory" ? "memory" : ""), subId="", subKey="", modelsRevision=modelsChanged, modelsChanged=modelsDidChange, go=follow,
+          SettingsScreen(entry=e, preferencesRevision=signals.preferences, usageRevision=(routineRevision + signals.organizations), sub=(e.name == "spaceApprovals" ? "approvals" : e.name == "spaceVoice" ? "voice" : e.name == "spaceModels" ? "models" : e.name == "spaceVault" ? "vault" : e.name == "spaceMemory" ? "memory" : ""), subId="", modelsRevision=modelsChanged, modelsChanged=modelsDidChange, go=follow,
             pane=(e.name == "settingsPane" ? e.params.pane : ["spaceSettings", "spaceApprovals", "spaceVoice", "spaceModels", "spaceVault", "spaceMemory"].includes(e.name) ? "space" : ""),
             wide=settingsWide, windowed=settingsWindow, session=session, spaceId=inbox.spaceId, spaces=inbox.spaces,
             subject=(["spaceSettings", "spaceApprovals", "spaceVoice", "spaceModels", "spaceVault", "spaceMemory"].includes(e.name) ? e.params.id : ""), scheme=scheme, chooseScheme=chooseScheme,
@@ -918,21 +906,14 @@ component App
         if e.name == "newOrganization" and session.signedIn
           NewOrganization(entry=e, sized=(not nativeBar), done=spaceMade, back=goBack)
         if e.name == "modelConnection" and session.signedIn
-          SettingsScreen(entry=e, preferencesRevision=signals.preferences, usageRevision=(routineRevision + signals.organizations), pane="models", sub="connection", subId=e.params.id, subKey="", modelsRevision=modelsChanged,
+          SettingsScreen(entry=e, preferencesRevision=signals.preferences, usageRevision=(routineRevision + signals.organizations), pane="models", sub="connection", subId=e.params.id, modelsRevision=modelsChanged,
             modelsChanged=modelsDidChange, go=follow, wide=settingsWide, windowed=settingsWindow, session=session,
             spaceId=inbox.spaceId, spaces=inbox.spaces, subject="", scheme=scheme, chooseScheme=chooseScheme,
             done=goBack, signOut=signOut, moved=spaceMoved, renamed=reload, revision=signals.seq + signals.organizations,
             profileChanged=profileChanged, deleted=afterSignOut, activityExport=auditExportStatus,
             startActivityExport=startAuditExport, saveActivityExport=savePreparedAuditExport, discardActivityExport=discardAuditExport)
         if e.name == "modelConnect" and session.signedIn
-          SettingsScreen(entry=e, preferencesRevision=signals.preferences, usageRevision=(routineRevision + signals.organizations), pane="models", sub="add", subId=e.params.key, subKey="", modelsRevision=modelsChanged,
-            modelsChanged=modelsDidChange, go=follow, wide=settingsWide, windowed=settingsWindow, session=session,
-            spaceId=inbox.spaceId, spaces=inbox.spaces, subject="", scheme=scheme, chooseScheme=chooseScheme,
-            done=goBack, signOut=signOut, moved=spaceMoved, renamed=reload, revision=signals.seq + signals.organizations,
-            profileChanged=profileChanged, deleted=afterSignOut, activityExport=auditExportStatus,
-            startActivityExport=startAuditExport, saveActivityExport=savePreparedAuditExport, discardActivityExport=discardAuditExport)
-        if e.name == "modelOptions" and session.signedIn
-          SettingsScreen(entry=e, preferencesRevision=signals.preferences, usageRevision=(routineRevision + signals.organizations), pane="models", sub="model", subId=e.params.id, subKey=e.params.model, modelsRevision=modelsChanged,
+          SettingsScreen(entry=e, preferencesRevision=signals.preferences, usageRevision=(routineRevision + signals.organizations), pane="models", sub="add", subId=e.params.key, modelsRevision=modelsChanged,
             modelsChanged=modelsDidChange, go=follow, wide=settingsWide, windowed=settingsWindow, session=session,
             spaceId=inbox.spaceId, spaces=inbox.spaces, subject="", scheme=scheme, chooseScheme=chooseScheme,
             done=goBack, signOut=signOut, moved=spaceMoved, renamed=reload, revision=signals.seq + signals.organizations,
@@ -1005,10 +986,6 @@ component App
           SpaceInviteScreen(entry=e, token=e.params.token, joined=inviteJoined, close=goBack)
         if e.name == "organizationInvite" and session.signedIn
           OrganizationInviteScreen(entry=e, invitationId=e.params.invitationId, joined=inviteJoined, close=goBack)
-        if (e.name == "redeem" or e.name == "redeemBlank") and session.signedIn
-          RedeemScreen(entry=e, code=(e.name == "redeem" ? e.params.code : ""), email=session.email, close=goBack)
-        if e.name == "referral" and session.signedIn
-          ReferralScreen(entry=e, referral=referral, back=goBack)
         if (e.name == "board" or e.name == "archivedTickets") and session.signedIn
           BoardScreen(entry=e, wide=(not nativeBar), hasBots=(inbox.bots.length > 0), botNames=botNames,
             revision=boardRevision, archived=(e.name == "archivedTickets"), open=openTicket, openArchived=openArchivedTickets,

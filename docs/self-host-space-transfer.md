@@ -96,7 +96,7 @@ time (ssh practice 'cd /path/to/rakazo && ./space-transfer keys' \
 | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | Every row of the Spaces and their organizations, the members' accounts and personal data  | Secrets, model and messaging credentials, wallets and other values sealed with `ENCRYPTION_KEY` | Sign-in sessions, passkeys, API keys, OAuth clients, devices and push tokens              |
 | Encrypted content, vault items, home storage keys and the files themselves                | Space keys, wrapped for the destination's master key                                            | Sign-in tokens from social providers (members keep their passwords; others sign in again) |
-| Connections, computers (with their provider references) and routines with their schedules |                                                                                                 | Billing, usage and audit records, invitations, queued deliveries                          |
+| Connections, computers (with their provider references) and routines with their schedules |                                                                                                 | Usage and audit records, invitations, queued deliveries                                   |
 
 The follow-up list names what the operator must finish by hand, because it points at the
 source's address or keys: messaging app installs and webhooks, bot email addresses, callback
@@ -119,6 +119,4 @@ ssh source "cd /path/to/rakazo && ./space-transfer delete-source <space-id> <spa
 ssh source "cd /path/to/rakazo && ./space-transfer delete-source <space-id> <space-id> --receipt <receipt> --confirm"
 ```
 
-Members' accounts stay on the source, since they may belong to other Spaces there. An
-organization whose billing records the source keeps also stays, with its members and settings
-but without its Spaces; the follow-up list names it.
+Members' accounts stay on the source, since they may belong to other Spaces there.

@@ -76,7 +76,7 @@ export type FlowEvidence<World> = {
   };
   /** Site or computer state the flow reads after each phase, keyed by phase name. */
   observations: Record<string, unknown>;
-  endedBy: "user-done" | "turn-limit" | "deadline" | "spend-cap" | "takeover" | "error";
+  endedBy: "user-done" | "turn-limit" | "deadline" | "takeover" | "error";
 };
 
 /**

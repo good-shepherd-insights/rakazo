@@ -1,7 +1,6 @@
 import type { SecretStore } from "@rakazo/adapter-kit";
 import { VoiceAccountError } from "@rakazo/adapter-kit";
 import { describe, expect, it, vi } from "vitest";
-import { serializeModelSecret } from "../models/model-secret.js";
 import type { VoiceKeyDeps } from "./voice-model-connection.js";
 import {
   modelConnectionVoiceSecret,
@@ -46,7 +45,11 @@ function deps(options: {
     put: vi.fn(),
     delete: vi.fn(),
   };
-  return { prisma, secretStore, deps: { prisma, secretStore } as unknown as VoiceKeyDeps };
+  return {
+    prisma,
+    secretStore,
+    deps: { prisma, secretStore } as unknown as VoiceKeyDeps,
+  };
 }
 
 describe("resolveVoiceKey", () => {
@@ -77,28 +80,10 @@ describe("resolveVoiceKey", () => {
     );
   });
 
-  it("refuses a linked OpenRouter connection set to zero data retention", async () => {
-    const { deps: d } = deps({
-      credentials: [credential("zdr", 1_000, "openrouter")],
-      secrets: {
-        "secret-zdr": serializeModelSecret({
-          kind: "api_key",
-          key: "openrouter-zdr-key",
-          zeroDataRetention: true,
-        }),
-      },
-    });
-    await expect(
-      resolveVoiceKey(d, scope, "openrouter", modelConnectionVoiceSecret()),
-    ).rejects.toBeInstanceOf(VoiceAccountError);
-  });
-
-  it("uses a linked OpenRouter connection without zero data retention", async () => {
+  it("uses a linked OpenRouter connection", async () => {
     const { deps: d } = deps({
       credentials: [credential("plain", 1_000, "openrouter")],
-      secrets: {
-        "secret-plain": serializeModelSecret({ kind: "api_key", key: "openrouter-key" }),
-      },
+      secrets: { "secret-plain": "openrouter-key" },
     });
     await expect(
       resolveVoiceKey(d, scope, "openrouter", modelConnectionVoiceSecret()),
@@ -121,40 +106,9 @@ describe("resolveVoiceKey", () => {
     }
   });
 
-  // A due refresh takes a Postgres advisory lock and calls the provider, so only a current
-  // sign-in is covered here.
-  it("uses the access token of a current Grok sign-in", async () => {
-    const secret = serializeModelSecret({
-      kind: "oauth",
-      credential: {
-        type: "oauth",
-        access: "grok-access-token",
-        refresh: "grok-refresh-token",
-        expires: Date.now() + 60 * 60_000,
-      },
-    } as Parameters<typeof serializeModelSecret>[0]);
-    const { prisma, deps: d } = deps({
-      credentials: [credential("signin", 1_000)],
-      secrets: { "secret-signin": secret },
-    });
-    await expect(resolveVoiceKey(d, scope, "xai", modelConnectionVoiceSecret())).resolves.toBe(
-      "grok-access-token",
-    );
-    expect(prisma.$transaction).not.toHaveBeenCalled();
-  });
-
   it.each([
     ["no model connection", {}],
     ["a model connection whose secret is gone", { credentials: [credential("gone", 1_000)] }],
-    [
-      "a model connection that needs reconnecting",
-      {
-        credentials: [credential("retired", 1_000)],
-        secrets: {
-          "secret-retired": serializeModelSecret({ kind: "oauth", reconnectRequired: true }),
-        },
-      },
-    ],
   ])("asks to connect xAI in Models settings for %s", async (_name, options) => {
     const { deps: d } = deps(options);
     const error = await resolveVoiceKey(d, scope, "xai", modelConnectionVoiceSecret()).catch(

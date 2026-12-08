@@ -6,7 +6,6 @@ import { reply, rpc } from "../api/client.ts";
 
 export const THINKING_LABELS: Record<ThinkingLevel, string> = {
   off: "Off",
-  minimal: "Minimal",
   low: "Low",
   medium: "Medium",
   high: "High",
@@ -39,7 +38,9 @@ export const botModelSources: Pick<Sources, "botModel" | "saveBotModel" | "saveB
     }));
     // A saved level the model in effect does not offer runs at the model's default.
     const thinking =
-      bot.thinkingLevel && state.thinkingLevels.includes(bot.thinkingLevel)
+      bot.thinkingLevel &&
+      bot.thinkingLevel !== "off" &&
+      state.thinkingLevels.includes(bot.thinkingLevel)
         ? bot.thinkingLevel
         : state.defaultThinkingLevel;
     return {

@@ -22,15 +22,10 @@ const PAGE_APP_PATH = /^\/page\/[A-Za-z0-9_-]{1,200}(?:\/print)?(?:\?space=[A-Za
 export const CONVERSATION_ASKS_PREFIX = "/app/c/";
 const CONVERSATION_ASKS_PATH = /^\/app\/c\/[A-Za-z0-9_-]{1,200}(?:\?space=[A-Za-z0-9_-]{1,200})?$/;
 
-// A Space invite link, an organization invitation's Join page, or a credit code to redeem.
-const INVITE_PATH =
-  /^\/(?:(?:invite|join)\/[A-Za-z0-9_-]{1,200}|redeem(?:\/[A-Za-z0-9_-]{1,64})?\/?)$/;
+// A Space invite link or an organization invitation's Join page.
+const INVITE_PATH = /^\/(?:invite|join)\/[A-Za-z0-9_-]{1,200}$/;
 
 const BOT_CHAT_PREFIX = "/app/";
-
-function isPlansDestination(next: string) {
-  return next.startsWith("/app?") && new URLSearchParams(next.slice("/app?".length)).has("plans");
-}
 
 function isMcpConsentDestination(next: string) {
   return next.startsWith(`${BOT_MCP_CONSENT_PATH}?`);
@@ -47,13 +42,11 @@ export function signInNext(next: string | null): string | null {
     next === API_KEYS_PAGE_PATH ||
     next === "/admin" ||
     next === "/admin/plugins" ||
-    next === "/admin/access" ||
     next === "/admin/defaults" ||
     // The model-connection email opens the connect step.
     next === "/onboarding/model" ||
     // The agent-import email opens the import.
     next === "/app?import" ||
-    isPlansDestination(next) ||
     isMcpConsentDestination(next) ||
     next.startsWith(`${MCP_OAUTH_CALLBACK_PATH}?`) ||
     next.startsWith(`${SLACK_INSTALL_CALLBACK_PATH}?`) ||
@@ -69,10 +62,8 @@ export function signInNext(next: string | null): string | null {
   return null;
 }
 
-/** Where a new account starts, carrying a selected plan into onboarding. */
+/** Where a new account starts. */
 export function newAccountDestination(next: string | null): string {
   if (next && (INVITE_PATH.test(next) || isMcpConsentDestination(next))) return next;
-  return next && isPlansDestination(next)
-    ? `/onboarding${next.slice("/app".length)}`
-    : "/onboarding";
+  return "/onboarding";
 }

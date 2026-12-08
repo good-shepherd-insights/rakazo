@@ -82,9 +82,9 @@ describe("antigravityAgent", () => {
 
   it("is a deployment model the operator configures with the CLI's own sign-in", () => {
     const model = resolveDeploymentModel({
-      PI_DEFAULT_PROVIDER: ANTIGRAVITY_CLI_PROVIDER_ID,
-      PI_DEFAULT_CREDENTIALS: "host",
-      PI_DEFAULT_MODEL: "gemini-model",
+      DEFAULT_MODEL_PROVIDER: ANTIGRAVITY_CLI_PROVIDER_ID,
+      DEFAULT_MODEL_CREDENTIALS: "host",
+      DEFAULT_MODEL: "gemini-model",
     });
 
     expect(model).toMatchObject({ configured: true, hostCredentials: true, key: undefined });

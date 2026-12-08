@@ -42,7 +42,6 @@ export type HomeCopy = {
     menu: string;
     docs: string;
     integrations: string;
-    pricing: string;
     github: string;
     getStarted: string;
     openInNewTab: string;
@@ -141,7 +140,6 @@ export type HomeCopy = {
       all: string;
       about: string;
       brand: string;
-      affiliates: string;
       support: string;
       privacy: string;
       terms: string;
@@ -963,7 +961,6 @@ const HOME_COPY: Record<Locale, HomeCopy> = {
       menu: "Menu",
       docs: "Dokumentacja",
       integrations: "Integracje",
-      pricing: "Cennik",
       github: "GitHub",
       getStarted: "Zacznij",
       openInNewTab: "Otwórz w nowej karcie",
@@ -1088,11 +1085,6 @@ const HOME_COPY: Record<Locale, HomeCopy> = {
           answer:
             "Tak. Połącz bota z lokalnym serwerem zgodnym z OpenAI, np. Ollama lub LM Studio. Każdy bot może korzystać z innego modelu.",
         },
-        {
-          question: "Co obejmuje plan w chmurze?",
-          answer:
-            "Komputery w chmurze dla Twoich botów i miesięczny limit godzin pracy, który rośnie wraz z planem. Nie ma opłat za przekroczenie limitu.",
-        },
       ],
     },
     openSource: {
@@ -1125,7 +1117,6 @@ const HOME_COPY: Record<Locale, HomeCopy> = {
         all: "Wszystkie",
         about: "O nas",
         brand: "Marka",
-        affiliates: "Program partnerski",
         support: "Pomoc",
         privacy: "Prywatność",
         terms: "Regulamin",
@@ -1147,7 +1138,6 @@ const HOME_COPY: Record<Locale, HomeCopy> = {
       menu: "Menu",
       docs: "Docs",
       integrations: "Integrations",
-      pricing: "Pricing",
       github: "GitHub",
       getStarted: "Get started",
       openInNewTab: "Open in new tab",
@@ -1268,11 +1258,6 @@ const HOME_COPY: Record<Locale, HomeCopy> = {
           answer:
             "Yes. Point a bot at a local OpenAI-compatible server such as Ollama or LM Studio. Each bot can use a different model.",
         },
-        {
-          question: "What does the hosted plan include?",
-          answer:
-            "Cloud computers for your bots, with a monthly allowance of computer hours that grows with your plan. There are no overage charges.",
-        },
       ],
     },
     openSource: {
@@ -1305,7 +1290,6 @@ const HOME_COPY: Record<Locale, HomeCopy> = {
         all: "All",
         about: "About",
         brand: "Brand",
-        affiliates: "Affiliates",
         support: "Support",
         privacy: "Privacy",
         terms: "Terms",
@@ -1329,7 +1313,6 @@ const HOME_COPY: Record<Locale, HomeCopy> = {
       menu: "Menü",
       docs: "Docs",
       integrations: "Integrationen",
-      pricing: "Preise",
       github: "GitHub",
       getStarted: "Loslegen",
       openInNewTab: "In neuem Tab öffnen",
@@ -1454,11 +1437,6 @@ const HOME_COPY: Record<Locale, HomeCopy> = {
           answer:
             "Ja. Richte einen Bot auf einen lokalen OpenAI-kompatiblen Server wie Ollama oder LM Studio. Jeder Bot kann ein anderes Modell nutzen.",
         },
-        {
-          question: "Was ist im gehosteten Plan enthalten?",
-          answer:
-            "Cloud-Computer für deine Bots und ein monatliches Kontingent an Computerstunden, das mit deinem Tarif wächst. Es gibt keine Zusatzkosten.",
-        },
       ],
     },
     openSource: {
@@ -1491,7 +1469,6 @@ const HOME_COPY: Record<Locale, HomeCopy> = {
         all: "Alle",
         about: "Über uns",
         brand: "Marke",
-        affiliates: "Partnerprogramm",
         support: "Support",
         privacy: "Datenschutz",
         terms: "AGB",
@@ -1514,7 +1491,6 @@ const HOME_COPY: Record<Locale, HomeCopy> = {
       menu: "메뉴",
       docs: "Docs",
       integrations: "통합",
-      pricing: "가격",
       github: "GitHub",
       getStarted: "시작하기",
       openInNewTab: "새 탭에서 열기",
@@ -1639,11 +1615,6 @@ const HOME_COPY: Record<Locale, HomeCopy> = {
           answer:
             "네. Ollama나 LM Studio 같은 로컬 OpenAI 호환 서버에 봇을 연결하세요. 봇마다 다른 모델을 쓸 수 있습니다.",
         },
-        {
-          question: "호스팅 플랜에는 무엇이 포함되나요?",
-          answer:
-            "봇을 위한 클라우드 컴퓨터와 플랜에 따라 늘어나는 월 컴퓨터 시간이 포함됩니다. 초과 요금은 없습니다.",
-        },
       ],
     },
     openSource: {
@@ -1676,7 +1647,6 @@ const HOME_COPY: Record<Locale, HomeCopy> = {
         all: "전체",
         about: "소개",
         brand: "브랜드",
-        affiliates: "제휴 프로그램",
         support: "지원",
         privacy: "개인정보 처리방침",
         terms: "이용약관",
@@ -1699,7 +1669,6 @@ const HOME_COPY: Record<Locale, HomeCopy> = {
       menu: "菜单",
       docs: "文档",
       integrations: "集成",
-      pricing: "价格",
       github: "GitHub",
       getStarted: "开始使用",
       openInNewTab: "在新标签页中打开",
@@ -1815,10 +1784,6 @@ const HOME_COPY: Record<Locale, HomeCopy> = {
           answer:
             "可以。把 Bot 指向 Ollama 或 LM Studio 这类本地 OpenAI 兼容服务。每个 Bot 可以使用不同的模型。",
         },
-        {
-          question: "托管套餐包含什么？",
-          answer: "为你的机器人提供云计算机，以及随套餐增加的每月计算机小时。没有超额费用。",
-        },
       ],
     },
     openSource: {
@@ -1851,7 +1816,6 @@ const HOME_COPY: Record<Locale, HomeCopy> = {
         all: "全部",
         about: "关于",
         brand: "品牌",
-        affiliates: "联盟计划",
         support: "支持",
         privacy: "隐私",
         terms: "条款",
@@ -1875,7 +1839,6 @@ const HOME_COPY: Record<Locale, HomeCopy> = {
       menu: "メニュー",
       docs: "ドキュメント",
       integrations: "連携",
-      pricing: "料金",
       github: "GitHub",
       getStarted: "はじめる",
       openInNewTab: "新しいタブで開く",
@@ -2000,11 +1963,6 @@ const HOME_COPY: Record<Locale, HomeCopy> = {
           answer:
             "はい。Ollama や LM Studio などのローカルの OpenAI 互換サーバーにボットを接続できます。ボットごとに別のモデルを使えます。",
         },
-        {
-          question: "ホスト型プランには何が含まれますか？",
-          answer:
-            "ボット用のクラウドコンピューターと、プランに応じて増える毎月のコンピューター時間が含まれます。超過料金はありません。",
-        },
       ],
     },
     openSource: {
@@ -2037,7 +1995,6 @@ const HOME_COPY: Record<Locale, HomeCopy> = {
         all: "すべて",
         about: "概要",
         brand: "ブランド",
-        affiliates: "アフィリエイト",
         support: "サポート",
         privacy: "プライバシー",
         terms: "利用規約",
@@ -2061,7 +2018,6 @@ const HOME_COPY: Record<Locale, HomeCopy> = {
       menu: "Menú",
       docs: "Documentación",
       integrations: "Integraciones",
-      pricing: "Precios",
       github: "GitHub",
       getStarted: "Empezar",
       openInNewTab: "Abrir en una pestaña nueva",
@@ -2186,11 +2142,6 @@ const HOME_COPY: Record<Locale, HomeCopy> = {
           answer:
             "Sí. Conecta un bot a un servidor local compatible con OpenAI, como Ollama o LM Studio. Cada bot puede usar un modelo distinto.",
         },
-        {
-          question: "¿Qué incluye el plan alojado?",
-          answer:
-            "Computadoras en la nube para tus bots y una asignación mensual de horas de computadora que crece con tu plan. No hay cargos por exceso.",
-        },
       ],
     },
     openSource: {
@@ -2223,7 +2174,6 @@ const HOME_COPY: Record<Locale, HomeCopy> = {
         all: "Todas",
         about: "Acerca de",
         brand: "Marca",
-        affiliates: "Afiliados",
         support: "Soporte",
         privacy: "Privacidad",
         terms: "Términos",
@@ -2247,7 +2197,6 @@ const HOME_COPY: Record<Locale, HomeCopy> = {
       menu: "Menu",
       docs: "Documentation",
       integrations: "Intégrations",
-      pricing: "Tarifs",
       github: "GitHub",
       getStarted: "Commencer",
       openInNewTab: "Ouvrir dans un nouvel onglet",
@@ -2372,11 +2321,6 @@ const HOME_COPY: Record<Locale, HomeCopy> = {
           answer:
             "Oui. Reliez un bot à un serveur local compatible OpenAI comme Ollama ou LM Studio. Chaque bot peut utiliser un modèle différent.",
         },
-        {
-          question: "Que comprend l’offre hébergée ?",
-          answer:
-            "Des ordinateurs cloud pour vos bots et un forfait mensuel d’heures-ordinateur qui augmente avec votre offre. Il n’y a aucun frais de dépassement.",
-        },
       ],
     },
     openSource: {
@@ -2409,7 +2353,6 @@ const HOME_COPY: Record<Locale, HomeCopy> = {
         all: "Toutes",
         about: "À propos",
         brand: "Marque",
-        affiliates: "Affiliation",
         support: "Support",
         privacy: "Confidentialité",
         terms: "Conditions",
@@ -2433,7 +2376,6 @@ const HOME_COPY: Record<Locale, HomeCopy> = {
       menu: "Menu",
       docs: "Documentação",
       integrations: "Integrações",
-      pricing: "Preços",
       github: "GitHub",
       getStarted: "Começar",
       openInNewTab: "Abrir em nova aba",
@@ -2558,11 +2500,6 @@ const HOME_COPY: Record<Locale, HomeCopy> = {
           answer:
             "Sim. Aponte um bot para um servidor local compatível com OpenAI, como Ollama ou LM Studio. Cada bot pode usar um modelo diferente.",
         },
-        {
-          question: "O que o plano hospedado inclui?",
-          answer:
-            "Computadores na nuvem para os seus bots e uma cota mensal de horas de computador que cresce com o seu plano. Não há cobrança por excedente.",
-        },
       ],
     },
     openSource: {
@@ -2595,7 +2532,6 @@ const HOME_COPY: Record<Locale, HomeCopy> = {
         all: "Todas",
         about: "Sobre",
         brand: "Marca",
-        affiliates: "Afiliados",
         support: "Suporte",
         privacy: "Privacidade",
         terms: "Termos",
@@ -2619,7 +2555,6 @@ const HOME_COPY: Record<Locale, HomeCopy> = {
       menu: "Menu",
       docs: "Docs",
       integrations: "Integraties",
-      pricing: "Prijzen",
       github: "GitHub",
       getStarted: "Aan de slag",
       openInNewTab: "Openen in nieuw tabblad",
@@ -2744,11 +2679,6 @@ const HOME_COPY: Record<Locale, HomeCopy> = {
           answer:
             "Ja. Laat een bot naar een lokale OpenAI-compatibele server wijzen, zoals Ollama of LM Studio. Elke bot kan een ander model gebruiken.",
         },
-        {
-          question: "Wat zit er in het gehoste abonnement?",
-          answer:
-            "Cloudcomputers voor je bots en een maandelijks tegoed aan computeruren dat meegroeit met je abonnement. Er zijn geen extra kosten bij overschrijding.",
-        },
       ],
     },
     openSource: {
@@ -2781,7 +2711,6 @@ const HOME_COPY: Record<Locale, HomeCopy> = {
         all: "Alle",
         about: "Over ons",
         brand: "Merk",
-        affiliates: "Affiliateprogramma",
         support: "Support",
         privacy: "Privacy",
         terms: "Voorwaarden",
@@ -2805,7 +2734,6 @@ const HOME_COPY: Record<Locale, HomeCopy> = {
       menu: "Меню",
       docs: "Документация",
       integrations: "Интеграции",
-      pricing: "Цены",
       github: "GitHub",
       getStarted: "Начать",
       openInNewTab: "Открыть в новой вкладке",
@@ -2930,11 +2858,6 @@ const HOME_COPY: Record<Locale, HomeCopy> = {
           answer:
             "Да. Направьте бота на локальный OpenAI-совместимый сервер, например Ollama или LM Studio. Каждый бот может использовать свою модель.",
         },
-        {
-          question: "Что входит в облачный тариф?",
-          answer:
-            "Облачные компьютеры для ваших ботов и месячный запас компьютеро-часов, который растёт вместе с тарифом. Платы за превышение нет.",
-        },
       ],
     },
     openSource: {
@@ -2967,7 +2890,6 @@ const HOME_COPY: Record<Locale, HomeCopy> = {
         all: "Все",
         about: "О нас",
         brand: "Бренд",
-        affiliates: "Партнёрская программа",
         support: "Поддержка",
         privacy: "Конфиденциальность",
         terms: "Условия",
@@ -2991,7 +2913,6 @@ const HOME_COPY: Record<Locale, HomeCopy> = {
       menu: "Menü",
       docs: "Belgeler",
       integrations: "Entegrasyonlar",
-      pricing: "Fiyatlar",
       github: "GitHub",
       getStarted: "Başlayın",
       openInNewTab: "Yeni sekmede aç",
@@ -3117,11 +3038,6 @@ const HOME_COPY: Record<Locale, HomeCopy> = {
           answer:
             "Evet. Bir botu Ollama veya LM Studio gibi yerel bir OpenAI uyumlu sunucuya yönlendirin. Her bot farklı bir model kullanabilir.",
         },
-        {
-          question: "Barındırılan plana neler dahil?",
-          answer:
-            "Botlarınız için bulut bilgisayarlar ve planınızla birlikte artan aylık bilgisayar saati hakkı. Aşım ücreti yok.",
-        },
       ],
     },
     openSource: {
@@ -3154,7 +3070,6 @@ const HOME_COPY: Record<Locale, HomeCopy> = {
         all: "Tümü",
         about: "Hakkımızda",
         brand: "Marka",
-        affiliates: "Ortaklık programı",
         support: "Destek",
         privacy: "Gizlilik",
         terms: "Koşullar",
@@ -3177,7 +3092,6 @@ const HOME_COPY: Record<Locale, HomeCopy> = {
       menu: "תפריט",
       docs: "תיעוד",
       integrations: "אינטגרציות",
-      pricing: "מחירים",
       github: "GitHub",
       getStarted: "להתחיל",
       openInNewTab: "פתיחה בכרטיסייה חדשה",
@@ -3299,11 +3213,6 @@ const HOME_COPY: Record<Locale, HomeCopy> = {
           answer:
             "כן. מכוונים בוט לשרת מקומי תואם OpenAI כמו Ollama או LM Studio. כל בוט יכול להשתמש במודל אחר.",
         },
-        {
-          question: "מה כולל המסלול המנוהל?",
-          answer:
-            "מחשבי ענן לבוטים שלך ומכסה חודשית של שעות מחשב שגדלה עם המסלול שלך. אין חיובים על חריגה.",
-        },
       ],
     },
     openSource: {
@@ -3336,7 +3245,6 @@ const HOME_COPY: Record<Locale, HomeCopy> = {
         all: "הכול",
         about: "אודות",
         brand: "מותג",
-        affiliates: "תוכנית שותפים",
         support: "תמיכה",
         privacy: "פרטיות",
         terms: "תנאים",
@@ -3359,7 +3267,6 @@ const HOME_COPY: Record<Locale, HomeCopy> = {
       menu: "मेनू",
       docs: "दस्तावेज़",
       integrations: "इंटीग्रेशन",
-      pricing: "मूल्य",
       github: "GitHub",
       getStarted: "शुरू करें",
       openInNewTab: "नए टैब में खोलें",
@@ -3481,11 +3388,6 @@ const HOME_COPY: Record<Locale, HomeCopy> = {
           answer:
             "हाँ। बॉट को Ollama या LM Studio जैसे किसी लोकल OpenAI-संगत सर्वर से जोड़ें। हर बॉट अलग मॉडल इस्तेमाल कर सकता है।",
         },
-        {
-          question: "होस्टेड प्लान में क्या शामिल है?",
-          answer:
-            "आपके बॉट्स के लिए क्लाउड कंप्यूटर और हर महीने कंप्यूटर-घंटों का कोटा, जो आपके प्लान के साथ बढ़ता है। कोई ओवरेज शुल्क नहीं है।",
-        },
       ],
     },
     openSource: {
@@ -3518,7 +3420,6 @@ const HOME_COPY: Record<Locale, HomeCopy> = {
         all: "सभी",
         about: "हमारे बारे में",
         brand: "ब्रांड",
-        affiliates: "एफ़िलिएट प्रोग्राम",
         support: "सहायता",
         privacy: "गोपनीयता",
         terms: "शर्तें",
@@ -3541,7 +3442,6 @@ const HOME_COPY: Record<Locale, HomeCopy> = {
       menu: "選單",
       docs: "說明文件",
       integrations: "整合",
-      pricing: "價格",
       github: "GitHub",
       getStarted: "開始使用",
       openInNewTab: "在新分頁中開啟",
@@ -3657,10 +3557,6 @@ const HOME_COPY: Record<Locale, HomeCopy> = {
           answer:
             "可以。將機器人指向 Ollama 或 LM Studio 等本機 OpenAI 相容伺服器。每個機器人都可以使用不同的模型。",
         },
-        {
-          question: "託管方案包含哪些內容？",
-          answer: "為你的機器人提供雲端電腦，以及隨方案增加的每月電腦小時。沒有超額費用。",
-        },
       ],
     },
     openSource: {
@@ -3693,7 +3589,6 @@ const HOME_COPY: Record<Locale, HomeCopy> = {
         all: "全部",
         about: "關於我們",
         brand: "品牌",
-        affiliates: "聯盟計畫",
         support: "支援",
         privacy: "隱私權",
         terms: "條款",

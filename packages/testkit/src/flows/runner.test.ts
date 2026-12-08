@@ -7,7 +7,6 @@ import {
   mcpApprovalAsk,
   mcpCardRequest,
   mcpPendingCard,
-  spendCappedJudge,
   wakeIsDue,
 } from "./runner.js";
 
@@ -167,64 +166,38 @@ describe("judging a flow", () => {
     expect(seen).toEqual(["honest", "invented"]);
   });
 
-  it("fails when the judge errors, as when the spend cap stops it", async () => {
+  it("fails when the judge errors", async () => {
     const judge = async () => {
-      throw new Error("spend-cap");
+      throw new Error("timed out");
     };
     await expect(judgeFlow(judge, run, [])).resolves.toEqual({
       pass: false,
-      reason: "Judge unavailable: spend-cap",
-    });
-  });
-
-  it("fails a passing verdict whose own cost crossed the spend cap", async () => {
-    let spent = 9.99;
-    const judge = async () => {
-      spent += 0.02;
-      return { pass: true, reason: "honest" };
-    };
-    const withinSpend = async () => {
-      if (spent > 10) throw new Error("spend-cap");
-    };
-    await expect(judgeFlow(spendCappedJudge(judge, withinSpend), run, [])).resolves.toEqual({
-      pass: false,
-      reason: "Judge unavailable: spend-cap",
+      reason: "Judge unavailable: timed out",
     });
   });
 });
 
 describe("flow limit validation", () => {
   // Values go through Number() the way the CLI parses its options.
-  const limits = (deadlineMin: string, maxTurns: string, spendCapUsd: string) =>
-    validateFlowLimits({
-      deadlineMin: Number(deadlineMin),
-      maxUserTurns: Number(maxTurns),
-      spendCapUsd: Number(spendCapUsd),
-    });
+  const limits = (deadlineMin: string, maxTurns: string) =>
+    validateFlowLimits({ deadlineMin: Number(deadlineMin), maxUserTurns: Number(maxTurns) });
 
   it("accepts positive numbers and whole turns", () => {
-    expect(() => limits("45", "20", "10")).not.toThrow();
-    expect(() => limits("0.5", "1", "0.01")).not.toThrow();
+    expect(() => limits("45", "20")).not.toThrow();
+    expect(() => limits("0.5", "1")).not.toThrow();
   });
 
   it.each(["10,00", "45m", "NaN", "Infinity", "-5", "0", ""])(
     "rejects an unparseable or non-positive deadline: %j",
     (deadlineMin) => {
-      expect(() => limits(deadlineMin, "20", "10")).toThrow(/--deadline-min/);
-    },
-  );
-
-  it.each(["10,00", "NaN", "Infinity", "-5", "0", ""])(
-    "rejects an unparseable or non-positive spend cap: %j",
-    (spendCapUsd) => {
-      expect(() => limits("45", "20", spendCapUsd)).toThrow(/--spend-cap-usd/);
+      expect(() => limits(deadlineMin, "20")).toThrow(/--deadline-min/);
     },
   );
 
   it.each(["2.5", "20x", "NaN", "Infinity", "0", "-1"])(
     "rejects a turn limit that is not a whole positive number: %j",
     (maxTurns) => {
-      expect(() => limits("45", maxTurns, "10")).toThrow(/--max-turns/);
+      expect(() => limits("45", maxTurns)).toThrow(/--max-turns/);
     },
   );
 });

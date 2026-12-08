@@ -37,7 +37,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- Picking "Rakazo credits" during onboarding with no credits on the account opens the plan choice instead of reloading the same step.
 - A bot can start background helpers after you answer its greeting card.
 - A local-vm computer starts when its home directory is mode 0700.
 - A run whose originating conversation no longer authorizes the task says so instead of showing a generic error.

@@ -1,6 +1,3 @@
-import type { Api, Model, SimpleStreamOptions } from "@earendil-works/pi-ai";
-import { fetchForRequest } from "../network/undici-fetch.js";
-
 /**
  * The shape of a model request a provider rejected, safe to log: key names, counts, part types,
  * numbers, booleans, a few known enum settings, and tool names with their definitions' sizes.
@@ -71,10 +68,11 @@ const TOKEN = /^[a-z][\w.:-]{0,63}$/i;
 const MAX_ITEMS = 120;
 /** The tool name rule the major model APIs share; a name outside it is a likely 400. */
 const VALID_TOOL_NAME = /^[\w-]{1,64}$/;
-const REQUEST_ID_HEADERS = ["x-request-id", "request-id", "x-amzn-requestid", "cf-ray"];
-const REQUEST_ID = /^[\w.:-]{1,128}$/;
+/** Response headers that carry the provider's request id. */
+export const REQUEST_ID_HEADERS = ["x-request-id", "request-id", "x-amzn-requestid", "cf-ray"];
+export const REQUEST_ID = /^[\w.:-]{1,128}$/;
 
-function token(value: unknown): string | undefined {
+export function token(value: unknown): string | undefined {
   return typeof value === "string" && TOKEN.test(value) ? value : undefined;
 }
 
@@ -312,80 +310,6 @@ export function summarizeProviderRequest(payload: unknown): ProviderRequestShape
   if (messages)
     shape.messages = { count: messages.length, items: compact(messages.map(describeMessage)) };
   return shape;
-}
-
-/**
- * Stream options that report each response: the request's shape when it was rejected with a
- * 4xx, and undefined when that model succeeded, so the rejections it recovered from drop.
- */
-export function withRejectedRequestCapture<O extends SimpleStreamOptions>(
-  options: O,
-  onRejected: (rejection: RejectedProviderRequest | undefined, model: Model<Api>) => void,
-): O {
-  let payload: unknown;
-  let sent: RejectedProviderRequest["sent"];
-  const { onPayload, onResponse, fetch: fetcher } = options;
-  return {
-    ...options,
-    // Some adapters reject a custom fetch, so only one already given is wrapped.
-    ...(fetcher
-      ? {
-          fetch: ((input, init) => {
-            sent = describeSentBody(input, init);
-            return fetchForRequest(fetcher, init)(input, init);
-          }) as typeof fetch,
-        }
-      : {}),
-    onPayload: async (body, model) => {
-      const replaced = await onPayload?.(body, model);
-      payload = replaced ?? body;
-      return replaced;
-    },
-    onResponse: async (response, model) => {
-      if (response.status >= 400 && response.status < 500) {
-        const headers = Object.fromEntries(
-          Object.entries(response.headers).map(([key, value]) => [key.toLowerCase(), value]),
-        );
-        const requestId = REQUEST_ID_HEADERS.map((name) => headers[name]).find(
-          (value) => value !== undefined && REQUEST_ID.test(value),
-        );
-        onRejected(
-          {
-            provider: model.provider,
-            model: model.id,
-            status: response.status,
-            ...(requestId ? { requestId } : {}),
-            transport: options.transport ?? "auto",
-            ...(sent ? { sent } : {}),
-            body: summarizeProviderRequest(payload),
-          },
-          model,
-        );
-      } else if (response.status >= 200 && response.status < 300) onRejected(undefined, model);
-      return onResponse?.(response, model);
-    },
-  };
-}
-
-function bodyBytes(body: unknown): number | undefined {
-  if (typeof body === "string") return Buffer.byteLength(body);
-  if (body instanceof ArrayBuffer || ArrayBuffer.isView(body)) return body.byteLength;
-  if (body instanceof Blob) return body.size;
-  return undefined;
-}
-
-/** The body's size on the wire and its content encoding, never its content or other headers. */
-function describeSentBody(
-  input: Parameters<typeof fetch>[0],
-  init: Parameters<typeof fetch>[1],
-): NonNullable<RejectedProviderRequest["sent"]> {
-  const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : {}));
-  const encoding = headers.get("content-encoding");
-  const bytes = bodyBytes(init?.body);
-  return {
-    ...(bytes === undefined ? {} : { bytes }),
-    contentEncoding: encoding ? (token(encoding) ?? "other") : "identity",
-  };
 }
 
 const rejections = new WeakMap<Error, RejectedProviderRequest[]>();

@@ -1,9 +1,8 @@
-// What a link opens over the app: an invite to a Space, an invitation to an organization, or a
-// credit code to redeem. Each is a sheet; joining moves the app into the Space it opens.
-use Page, Viewport, Reply from "../shapes.contract"
-use InvitePreview, Joined, Redeemed from "./shapes.contract"
-use PrimaryButton, TextButton from "../ui/buttons.contract"
-use TextField, FieldLabel from "../ui/fields.contract"
+// What a link opens over the app: an invite to a Space or an invitation to an organization.
+// Each is a sheet; joining moves the app into the Space it opens.
+use Page, Viewport from "../shapes.contract"
+use InvitePreview, Joined from "./shapes.contract"
+use PrimaryButton from "../ui/buttons.contract"
 use KeyIcon from "../ui/icons.contract"
 use sheetSide from "../ui/sheet.contract"
 
@@ -133,70 +132,3 @@ component OrganizationInviteScreen
           InviteError(message=joinError)
         PrimaryButton(label=(pending(accepted) ? "Joining…" : "Join"), enabled=(not pending(accepted)), press=join,
           testId="invite-join")
-
-// A credit code, typed or from its link. An account whose email is not confirmed yet is sent a code
-// to confirm it with, then the credit code is redeemed.
-component RedeemScreen
-  props
-    entry: Entry
-    code: string
-    email: string
-    close: action
-  state draft = ""
-  state edited = false
-  state otp = ""
-  state verifying = false
-  mutation redeemed as shape Redeemed then afterRedeem
-  mutation codeSent as shape Reply then afterSend
-  derive value = edited ? draft : code
-  derive added = match redeemed { case some(r) => r.added, case none => "" }
-  derive busy = pending(redeemed) or pending(codeSent)
-  derive sendError = match codeSent { case some(r) => r.error, case none => "" }
-  derive redeemError = match redeemed { case some(r) => r.error, case none => "" }
-  // Without email codes (an SSO-only server) the refusal itself is the answer.
-  derive unverified = match redeemed { case some(r) => r.unverified, case none => false }
-  derive error = sendError != "" ? sendError : verifying and unverified ? "" : redeemError
-  derive title = added != "" ? `${added} in credits added` : verifying ? "Check your email" : "Redeem a code"
-  action edit(v: string)
-    draft = v
-    edited = true
-  action editOtp(v: string)
-    otp = v
-  action redeem
-    if value.trim() != "" and not busy
-      send redeemed = redeemCode(value, verifying ? otp.trim() : "", email)
-  action afterRedeem
-    if unverified and not verifying
-      send codeSent = sendVerificationCode(email)
-    else if verifying
-      otp = ""
-      if match redeemed { case some(r) => r.verified, case none => false }
-        verifying = false
-  action afterSend
-    if sendError == ""
-      verifying = true
-  action resend
-    otp = ""
-    send codeSent = sendVerificationCode(email)
-  view
-    InviteSheet(entry=entry, title=title, close=close, testId="redeem")
-      if added != ""
-        PrimaryButton(label="Done", enabled=true, press=close, testId="redeem-done")
-      else if verifying
-        text `Enter the code sent to ${email}` color="muted-foreground" text-align="center" margin="-8px 0 0"
-          testId="redeem-sent-to"
-        TextField(value=otp, label="Code", placeholder="", kind="text", align="start", limit=12, focus=true,
-          disabled=busy, edit=editOtp, submit=redeem, testId="redeem-otp")
-        if error != ""
-          InviteError(message=error)
-        PrimaryButton(label="Redeem", enabled=(otp.trim() != "" and not busy), press=redeem, testId="redeem-submit")
-        row justify-content="center"
-          TextButton(label="Send a new code", enabled=(not busy), press=resend, testId="redeem-resend")
-      else
-        column
-          FieldLabel(label="Code")
-          TextField(value=value, label="Code", placeholder="", kind="text", align="start", limit=64, focus=true,
-            disabled=false, edit=edit, submit=redeem, testId="redeem-code")
-        if error != ""
-          InviteError(message=error)
-        PrimaryButton(label="Redeem", enabled=(value.trim() != "" and not busy), press=redeem, testId="redeem-submit")

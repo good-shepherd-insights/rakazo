@@ -14,7 +14,6 @@ import {
   assertSpaceNotPaused,
   canPageRequestRevision,
   lockPage,
-  memberHasModelAccess,
   pageRevisionBotSelect,
   pageRevisionPendingCutoff,
   recordUsage,
@@ -28,7 +27,6 @@ import {
 import { bestEffort, getLogger } from "@rakazo/logging";
 import { checkPageSource } from "@rakazo/page-kit/validate";
 import { aiRecipient } from "../models/ai-consent.js";
-import { modelCreditBillingEnabled } from "../runs/turn/run-model.js";
 import { PAGE_REVISION_INSTRUCTIONS, pageRevisionPrompt } from "./page-revision.prompt.js";
 
 const MODEL_TIMEOUT = 90_000;
@@ -82,7 +80,6 @@ type Request = Prisma.PageRevisionRequestGetPayload<{ select: typeof requestSele
 function pageRevisionRecipient(pageId: string, model: AgentRunRequest["model"]) {
   const recipient = aiRecipient({
     provider: model.provider,
-    baseUrl: model.baseUrl,
     use: "model",
   });
   if (!recipient) return null;
@@ -279,11 +276,6 @@ async function generateDraft(
   authorized: (model: AgentRunRequest["model"]) => Promise<boolean>,
 ) {
   const signal = deadlineSignal(MODEL_TIMEOUT, parentSignal);
-  if (
-    (await modelCreditBillingEnabled({ prisma: deps.prisma })) &&
-    !(await memberHasModelAccess(deps.prisma, scope))
-  )
-    return;
   const model = await withAbort(deps.resolveModel(scope), signal);
   if (!(await authorized(model))) return;
   signal.throwIfAborted();
@@ -318,10 +310,7 @@ async function generateDraft(
   const checked = checkPageSource(draftSource);
   if (
     !checked.ok ||
-    containsSecret(
-      [draftSource, checked.code],
-      [model.apiKey ?? "", ...Object.values(model.headers ?? {})].filter(Boolean),
-    )
+    containsSecret([draftSource, checked.code], [model.apiKey ?? ""].filter(Boolean))
   )
     return;
   return { draftSource, draftCode: checked.code };

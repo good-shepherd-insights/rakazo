@@ -1,6 +1,5 @@
 {
   "apps/web/src/components/account/SignupSurvey.tsx": 1,
-  "apps/web/src/components/billing/CreditChoice.tsx": 1,
   "apps/web/src/components/bot-templates/bot-templates-dialog.tsx": 1,
   "apps/web/src/components/integrations/IntegrationSetup.tsx": 1,
   "apps/web/src/components/integrations/plugin-marketplace.tsx": 3,
@@ -11,7 +10,6 @@
   "apps/web/src/pages/NavLinkPage.tsx": 1,
   "apps/web/src/pages/NotFound.tsx": 1,
   "apps/web/src/pages/SharedPage.tsx": 1,
-  "apps/web/src/pages/auth/AdminAccessPage.tsx": 1,
   "apps/web/src/pages/auth/AdminDefaultsPage.tsx": 1,
   "apps/web/src/pages/auth/AdminPage.tsx": 1,
   "apps/web/src/pages/auth/Auth.tsx": 1,

@@ -1,5 +1,4 @@
 import { ORPCError } from "@orpc/server";
-import type { CodexLiveCatalog } from "@rakazo/adapters";
 import { nativeCalendarDeviceDigest } from "@rakazo/adapters";
 import type { Actor } from "@rakazo/contracts";
 import { AttachmentValidationError, ClientError, MODEL_REQUIRED_SEND_ERROR } from "@rakazo/core";
@@ -27,7 +26,7 @@ export type UserSendInput = Parameters<typeof sendThreadMessage>[3] & {
  * model and teaching checks every such send passes before the message is saved and routed.
  */
 export async function sendAsUser(
-  deps: RouterDeps & { codexCatalog?: CodexLiveCatalog },
+  deps: RouterDeps,
   actor: Actor,
   input: UserSendInput,
   startRoutines?: Parameters<typeof sendThreadMessage>[5],
@@ -48,7 +47,7 @@ export async function sendAsUser(
     await assertTeachingSendAllowed(deps.prisma, actor.spaceId, target.botId);
   }
   const confirmingImages = input.imageHandling === "confirm" && Boolean(input.artifactIds?.length);
-  // Reuse the funding modelSetup resolved; a send never asks billing twice.
+  // Reuse the deployment access modelSetup resolved.
   const deployment = setup.hasDeployment
     ? { provider: deps.env.defaultProvider, model: deps.env.defaultModel }
     : null;
@@ -57,14 +56,7 @@ export async function sendAsUser(
     {
       ...deps,
       maxAttachmentsPerMessage: deps.env.maxAttachmentsPerMessage,
-      imageAdmission: confirmingImages
-        ? {
-            secrets: deps.secrets,
-            deployment,
-            hostedProvider: setup.creditsAvailable ? deployment?.provider : undefined,
-            codexCatalog: deps.codexCatalog,
-          }
-        : undefined,
+      imageAdmission: confirmingImages ? { secrets: deps.secrets, deployment } : undefined,
     },
     actor,
     target,

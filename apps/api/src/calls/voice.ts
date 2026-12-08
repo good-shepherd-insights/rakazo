@@ -1,6 +1,7 @@
 import { ORPCError } from "@orpc/server";
 import type { AdapterContext, SecretStore } from "@rakazo/adapter-kit";
 import { SecretStoreUnavailableError, VoiceAccountError } from "@rakazo/adapter-kit";
+import type { AgentRuntimeKind } from "@rakazo/adapters";
 import {
   createVoiceProvider,
   isModelConnectionVoiceSecret,
@@ -10,17 +11,13 @@ import {
   MAX_TRANSCRIBE_BYTES,
   modelConnectionVoiceSecret,
   NoVoiceConfigured,
-  OPENAI_COMPATIBLE_VOICE_PROVIDER_ID,
-  openAiCompatibleVoiceServer,
   resolveVoiceKey,
-  serializeOpenAiCompatibleVoiceSecret,
   VoiceProviderUnavailableError,
   voiceCatalogEntry,
 } from "@rakazo/adapters";
 import type { Actor, SettingsScope, VoiceCredential, VoiceStatus } from "@rakazo/contracts";
 import {
   AI_CONSENT_REQUIRED,
-  ConnectionSetupError,
   MIN_VOICE_API_KEY_LENGTH,
   SettingsScopeSchema,
 } from "@rakazo/contracts";
@@ -36,7 +33,6 @@ import {
   lockSpaceSettings,
   newestVoiceCredentialOrder,
   Prisma,
-  remainingSpeechAllowance,
   runAsSystemInTransaction,
   runAsTenant,
   saveVoicePreference,
@@ -52,38 +48,34 @@ import { readBoundedBody } from "../http/http-body.js";
 import { crossSiteCookieRequest } from "../http/rpc-route.js";
 import { hasCredentialVoiceConsent } from "../voice/credential-consent.js";
 import type { DeploymentVoice } from "../voice/deployment-config.js";
-import { hasDeploymentVoiceConsent } from "../voice/deployment-consent.js";
+import {
+  hasDeploymentVoiceConsent,
+  requireDeploymentVoiceConsent,
+} from "../voice/deployment-consent.js";
 import {
   decodeAudioBase64,
   optionalString,
   parseVoiceRequestBody,
 } from "../voice/http-audio-input.js";
 import { voiceHttpError } from "../voice/http-errors.js";
-import { TRANSCRIBE, withSpeechCost } from "../voice/operator-cost.js";
 import type { SpeechSummarizer } from "./speech-summary.js";
 import { voiceLinkOf } from "./voice-model-connection.js";
 
 export interface VoiceDeps {
   prisma: PrismaClient;
   secrets: SecretStore;
-  /** The instance flag (`MCP_ALLOW_PRIVATE_ENDPOINT`). */
-  env?: { mcpAllowPrivateEndpoint?: boolean; deploymentVoice?: DeploymentVoice };
+  env: {
+    deploymentVoice?: DeploymentVoice;
+    /** The deployment's runtime, whose stored sign-in refresh a linked model connection uses. */
+    agentRuntime: AgentRuntimeKind;
+  };
   /** Set only when `VOICE_SUMMARY_MIN_CHARS` turns spoken summaries on. */
   speechSummary?: { summarize: SpeechSummarizer; minChars: number };
 }
 
-/** A self-hosted speech server on a private address is limited like model endpoints. */
-async function voiceMayUsePrivateEndpoint(deps: VoiceDeps, provider: string) {
-  return (
-    provider === OPENAI_COMPATIBLE_VOICE_PROVIDER_ID && deps.env?.mcpAllowPrivateEndpoint === true
-  );
-}
-
-/** The voice adapter for a credential, with the caller's private-endpoint decision. */
-export async function voiceProviderFor(deps: VoiceDeps, provider: string) {
-  return createVoiceProvider(provider, {
-    allowPrivateEndpoint: await voiceMayUsePrivateEndpoint(deps, provider),
-  });
+/** What resolving a voice key reads. */
+function voiceKeyDeps(deps: VoiceDeps) {
+  return { prisma: deps.prisma, secretStore: deps.secrets };
 }
 
 const SPEAK_TIMEOUT_MS = 60_000;
@@ -124,7 +116,6 @@ export function toVoiceCredential(row: {
   isDefault: boolean;
   voiceId: string;
   speechModel?: string | null;
-  server?: ReturnType<typeof openAiCompatibleVoiceServer>;
   /** False when the connection uses the account's model connection instead of a key. */
   hasKey?: boolean;
   modelCredentialId?: string;
@@ -140,66 +131,16 @@ export function toVoiceCredential(row: {
     voiceId: row.voiceId,
     speechModel: row.speechModel ?? "",
     transcribe: Boolean(entry?.transcribe),
-    endpoint: row.server?.endpoint ?? "",
-    sttEndpoint: row.server?.sttEndpoint ?? "",
-    ttsModel: row.server?.ttsModel ?? "",
-    sttModel: row.server?.sttModel ?? "",
-    ...(row.server?.transcriptionVocabulary
-      ? { transcriptionVocabulary: row.server.transcriptionVocabulary }
-      : {}),
   };
 }
 
 /**
- * A self-hosted connection's editable settings, read from its secret. Undefined for
- * hosted providers and for a secret that cannot be read, which still lists the connection.
- */
-export async function voiceCredentialServer(
-  deps: VoiceDeps,
-  actor: Actor,
-  row: { provider: string; secretId: string },
-) {
-  if (row.provider !== OPENAI_COMPATIBLE_VOICE_PROVIDER_ID) return undefined;
-  try {
-    const secret = await deps.prisma.secret.findFirst({
-      where: { id: row.secretId, userId: actor.userId, spaceId: null },
-    });
-    if (!secret) return undefined;
-    return openAiCompatibleVoiceServer(await deps.secrets.load(secret.ciphertext, secret.id));
-  } catch {
-    // Reconnecting replaces an unreadable secret.
-    return undefined;
-  }
-}
-
-/**
- * Another server or speech model has its own voices, so saved voice choices cannot carry
- * over. Only self-hosted connections can change either while keeping the credential.
- */
-export function voiceChoicesChanged(previousPlaintext: string | undefined, plaintext: string) {
-  const previous = previousPlaintext ? openAiCompatibleVoiceServer(previousPlaintext) : undefined;
-  if (!previous) return false;
-  const next = openAiCompatibleVoiceServer(plaintext);
-  return previous.endpoint !== next?.endpoint || previous.ttsModel !== next?.ttsModel;
-}
-
-/**
- * The secret to store. Hosted providers keep the bare key, or a marker to use the account's
- * model connection when the provider can and no key was given; a self-hosted server stores
- * its base URL, optional key, and model ids, validated like model connections.
+ * The secret to store: the bare key, or a marker to use the account's model connection
+ * when the provider can and no key was given.
  */
 export function voiceCredentialPlaintext(input: {
   provider: string;
   plaintext: string;
-  baseUrl?: string;
-  sttBaseUrl?: string;
-  sttApiKey?: string;
-  ttsModel?: string;
-  sttModel?: string;
-  transcriptionVocabulary?: string;
-  /** The stored secret for this provider; blank fields keep its key and models. */
-  previousPlaintext?: string;
-  allowPrivateEndpoint?: boolean;
   /** With no key, the account's model connection to use; omitted uses the preferred one. */
   modelCredentialId?: string;
 }): string {
@@ -207,34 +148,14 @@ export function voiceCredentialPlaintext(input: {
     // The credential row is what selects the provider; it has no key to keep.
     return input.provider;
   }
-  if (input.provider !== OPENAI_COMPATIBLE_VOICE_PROVIDER_ID) {
-    const key = input.plaintext.trim();
-    if (!key && voiceCatalogEntry(input.provider)?.modelConnection) {
-      return modelConnectionVoiceSecret(input.modelCredentialId);
-    }
-    if (key.length < MIN_VOICE_API_KEY_LENGTH) {
-      throw new ORPCError("BAD_REQUEST", { message: "Enter an API key." });
-    }
-    return input.plaintext;
+  const key = input.plaintext.trim();
+  if (!key && voiceCatalogEntry(input.provider)?.modelConnection) {
+    return modelConnectionVoiceSecret(input.modelCredentialId);
   }
-  try {
-    return serializeOpenAiCompatibleVoiceSecret(
-      {
-        baseUrl: input.baseUrl ?? "",
-        sttBaseUrl: input.sttBaseUrl,
-        apiKey: input.plaintext,
-        sttApiKey: input.sttApiKey,
-        ttsModel: input.ttsModel,
-        sttModel: input.sttModel,
-        transcriptionVocabulary: input.transcriptionVocabulary,
-      },
-      input.previousPlaintext,
-      { allowPrivate: input.allowPrivateEndpoint },
-    );
-  } catch (error) {
-    if (error instanceof ConnectionSetupError) throw new ClientError("BAD_REQUEST", error.message);
-    throw error;
+  if (key.length < MIN_VOICE_API_KEY_LENGTH) {
+    throw new ORPCError("BAD_REQUEST", { message: "Enter an API key." });
   }
+  return input.plaintext;
 }
 
 /** Empty clears the speech model override. Anything else must be a header-safe model id. */
@@ -247,7 +168,7 @@ export function speechModelValue(speechModel: string): string | null {
   return trimmed;
 }
 
-/** A configured service is available while the organization's plan has speech allowance left. */
+/** The deployment's configured service, for the account scope. */
 export async function includedVoice(
   deps: VoiceDeps,
   actor: Pick<Actor, "userId" | "spaceId">,
@@ -257,14 +178,10 @@ export async function includedVoice(
   if (!deployment) return undefined;
   const target = await voicePreferenceTarget(deps.prisma, actor, scope);
   if (target.scope !== "account") return undefined;
-  const remaining = await remainingSpeechAllowance(deps.prisma, actor.spaceId);
-  const affords = (micros: number) => remaining === null || remaining >= BigInt(micros);
   return {
     deployment,
-    synthesize: affords(deployment.pricing.synthesize.maxRequestMicros),
-    transcribe:
-      Boolean(catalogEntry(deployment.provider)?.transcribe) &&
-      affords(deployment.pricing.transcribe.maxRequestMicros),
+    synthesize: true,
+    transcribe: Boolean(catalogEntry(deployment.provider)?.transcribe),
   };
 }
 
@@ -289,10 +206,9 @@ export async function loadDefaultVoiceCredential(
   deps: VoiceDeps,
   actor: Pick<Actor, "userId" | "spaceId">,
   scope?: SettingsScope,
-  signal?: AbortSignal,
   operation: "synthesize" | "transcribe" = "synthesize",
 ) {
-  return loadVoiceCredential(deps, actor, undefined, scope, signal, operation);
+  return loadVoiceCredential(deps, actor, undefined, scope, operation);
 }
 
 /** Keep refresh failures and linked-connection refusals safe for display. */
@@ -348,14 +264,13 @@ export async function loadVoiceCredential(
   actor: Pick<Actor, "userId" | "spaceId">,
   provider?: string,
   scope?: SettingsScope,
-  signal?: AbortSignal,
   operation: "synthesize" | "transcribe" = "synthesize",
 ) {
   const cred = provider
     ? await findVoiceCredential(deps.prisma, actor, provider, scope)
     : await findDefaultVoiceCredential(deps.prisma, actor, scope);
   if (!cred) {
-    // Named connections never fall back to operator funding.
+    // Named connections never fall back to the deployment voice.
     if (provider) return null;
     const included = await includedVoice(deps, actor, scope);
     const deployment = included?.[operation] ? included.deployment : undefined;
@@ -363,7 +278,6 @@ export async function loadVoiceCredential(
     const apiKey = voiceCredentialPlaintext({
       provider: deployment.provider,
       ...deployment.connection,
-      allowPrivateEndpoint: deps.env?.mcpAllowPrivateEndpoint,
     });
     if (isModelConnectionVoiceSecret(apiKey))
       throw new Error("Deployment voice requires a server-owned connection");
@@ -371,7 +285,7 @@ export async function loadVoiceCredential(
       cred: {
         provider: deployment.provider,
         voiceId: deployment.voiceId,
-        speechModel: deployment.pricing.synthesize.model,
+        speechModel: deployment.connection.ttsModel,
       },
       apiKey,
       linked: false,
@@ -386,13 +300,12 @@ export async function loadVoiceCredential(
   const linked =
     isModelConnectionVoiceSecret(plaintext) &&
     Boolean(voiceCatalogEntry(cred.provider)?.modelConnection);
-  const apiKey = await withVoiceConnection(cred.provider, linked, () =>
+  const apiKey = await withVoiceConnection(cred.provider, linked, async () =>
     resolveVoiceKey(
-      { prisma: deps.prisma, secretStore: deps.secrets },
+      voiceKeyDeps(deps),
       { userId: actor.userId, spaceId: actor.spaceId },
       cred.provider,
       plaintext,
-      signal,
     ),
   );
   return { cred, apiKey, linked, deployment: false };
@@ -413,7 +326,7 @@ export async function resolveVoiceTarget(
     if (!bot) throw new IsolationError();
     botVoiceId = bot.voiceId;
   }
-  const loaded = await loadDefaultVoiceCredential(deps, actor, input.scope, input.signal);
+  const loaded = await loadDefaultVoiceCredential(deps, actor, input.scope);
   if (!loaded) throw new NoVoiceConfigured("key");
   const voiceId = input.voiceId || botVoiceId || loaded.cred.voiceId;
   if (!voiceId) throw new NoVoiceConfigured("voice");
@@ -430,12 +343,6 @@ export async function persistVoiceCredential(
     modelCredentialId?: string;
     voiceId?: string;
     speechModel?: string;
-    baseUrl?: string;
-    sttBaseUrl?: string;
-    sttApiKey?: string;
-    ttsModel?: string;
-    sttModel?: string;
-    transcriptionVocabulary?: string;
     /** Which copy the connection becomes the default voice in; omitted is what applies. */
     scope?: SettingsScope;
     signal?: AbortSignal;
@@ -444,35 +351,19 @@ export async function persistVoiceCredential(
   if (!isVoiceProviderId(input.provider)) {
     throw new ORPCError("BAD_REQUEST", { message: "Unknown voice provider." });
   }
-  const previous =
-    input.provider === OPENAI_COMPATIBLE_VOICE_PROVIDER_ID
-      ? // An unreadable old secret only means nothing is inherited; the form must be complete.
-        await loadVoiceCredential(deps, actor, input.provider).catch(() => null)
-      : null;
-  const allowPrivateEndpoint = await voiceMayUsePrivateEndpoint(deps, input.provider);
-  const plaintext = voiceCredentialPlaintext({
-    ...input,
-    previousPlaintext: previous?.apiKey,
-    allowPrivateEndpoint,
-  });
-  const server =
-    input.provider === OPENAI_COMPATIBLE_VOICE_PROVIDER_ID
-      ? openAiCompatibleVoiceServer(plaintext)
-      : undefined;
-  const choicesChanged = voiceChoicesChanged(previous?.apiKey, plaintext);
+  const plaintext = voiceCredentialPlaintext(input);
   const requestedSpeechModel =
     voiceCatalogEntry(input.provider)?.speechModel && input.speechModel !== undefined
       ? speechModelValue(input.speechModel)
       : undefined;
-  const provider = createVoiceProvider(input.provider, { allowPrivateEndpoint });
+  const provider = createVoiceProvider(input.provider);
   let apiKey: string;
   try {
     apiKey = await resolveVoiceKey(
-      { prisma: deps.prisma, secretStore: deps.secrets },
+      voiceKeyDeps(deps),
       { userId: actor.userId, spaceId: actor.spaceId },
       input.provider,
       plaintext,
-      input.signal,
     );
   } catch (error) {
     if (error instanceof VoiceAccountError) throw new ClientError("BAD_REQUEST", error.message);
@@ -506,8 +397,7 @@ export async function persistVoiceCredential(
         : (verified.message ?? "That key was rejected."),
     });
   }
-  let voiceId = choicesChanged ? "" : (input.voiceId?.trim() ?? "");
-  let validVoiceIds: string[] = [];
+  let voiceId = input.voiceId?.trim() ?? "";
   if (!voiceId) {
     const voices = await withVoiceConnection(
       input.provider,
@@ -518,7 +408,6 @@ export async function persistVoiceCredential(
         }),
     );
     voiceId = voices[0]?.id ?? "";
-    validVoiceIds = voices.map((voice) => voice.id);
   }
   const stored = await deps.secrets.put(plaintext, voiceContext(actor, input.signal));
   const cred = await withTransactionRetry(() =>
@@ -554,42 +443,12 @@ export async function persistVoiceCredential(
         const previousPreference = existing
           ? await findVoicePreference(tx, target, existing.id)
           : null;
-        const selectedVoiceId =
-          voiceId || (choicesChanged ? "" : previousPreference?.voiceId) || "";
+        const selectedVoiceId = voiceId || previousPreference?.voiceId || "";
         const speechModel =
           requestedSpeechModel !== undefined
             ? requestedSpeechModel
             : previousPreference?.speechModel;
         await selectVoicePreference(tx, target, credential.id, selectedVoiceId, speechModel);
-        if (existing && choicesChanged) {
-          // The credential is account-wide but the account and each Space that overrides
-          // voice keep their own voice. Move every other copy whose voice the new server
-          // or model lacks onto the new default.
-          const stale = {
-            userId: actor.userId,
-            credentialId: existing.id,
-            voiceId: { notIn: validVoiceIds },
-          };
-          if (target.scope === "space") {
-            await tx.userVoicePreference.updateMany({
-              where: stale,
-              data: { voiceId: selectedVoiceId },
-            });
-          }
-          await runAsSystemInTransaction(
-            tx,
-            "move a voice connection's other Spaces onto its new server",
-            () =>
-              tx.spaceVoicePreference.updateMany({
-                where: {
-                  ...stale,
-                  spaceMember: { settingOverrides: { some: { setting: "voice" } } },
-                  ...(target.scope === "space" ? { spaceId: { not: actor.spaceId } } : {}),
-                },
-                data: { voiceId: selectedVoiceId },
-              }),
-          );
-        }
         if (existing) {
           await deleteUnreferencedCredentialSecret(tx, {
             credentialKind: "voice",
@@ -602,7 +461,6 @@ export async function persistVoiceCredential(
           isDefault: true,
           voiceId: selectedVoiceId,
           speechModel: speechModel ?? "",
-          server,
         };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
@@ -710,9 +568,9 @@ async function voicesOfSpeechModel(
   input: { provider: string; scope?: SettingsScope; signal?: AbortSignal },
   speechModel: string | null,
 ) {
-  const loaded = await loadVoiceCredential(deps, actor, input.provider, input.scope, input.signal);
+  const loaded = await loadVoiceCredential(deps, actor, input.provider, input.scope);
   if (!loaded) return undefined;
-  const provider = await voiceProviderFor(deps, input.provider);
+  const provider = createVoiceProvider(input.provider);
   return withVoiceConnection(input.provider, loaded.linked, () =>
     provider.listVoices(loaded.apiKey, voiceContext(actor, input.signal), {
       model: speechModel ?? undefined,
@@ -764,7 +622,6 @@ export async function synthesizeVoice(
     voiceId?: string;
     botId?: string;
     scope?: SettingsScope;
-    callId?: string;
     signal?: AbortSignal;
   },
 ) {
@@ -777,30 +634,23 @@ export async function synthesizeVoice(
   }
   if (
     !target.deployment &&
-    !(await hasCredentialVoiceConsent(
-      deps.prisma,
-      actor,
-      target.cred.provider,
-      target.apiKey,
-      "synthesize",
-    ))
+    !(await hasCredentialVoiceConsent(deps.prisma, actor, target.cred.provider))
   ) {
     throw new ClientError("FORBIDDEN", AI_CONSENT_REQUIRED, "AI_CONSENT_REQUIRED");
   }
-  const provider = await voiceProviderFor(deps, target.cred.provider);
-  const speech = { operation: "synthesize" as const, text };
-  return withSpeechCost(deps, { ...actor, callId: input.callId }, target, speech, () =>
-    withVoiceConnection(target.cred.provider, target.linked, () =>
-      provider.synthesize(
-        {
-          text,
-          voiceId: target.voiceId,
-          apiKey: target.apiKey,
-          model: target.cred.speechModel || undefined,
-          signal: input.signal,
-        },
-        voiceContext(actor, input.signal),
-      ),
+  const provider = createVoiceProvider(target.cred.provider);
+  const deployment = target.deployment ? deps.env?.deploymentVoice : undefined;
+  if (deployment) await requireDeploymentVoiceConsent(deps.prisma, actor, deployment, "synthesize");
+  return withVoiceConnection(target.cred.provider, target.linked, () =>
+    provider.synthesize(
+      {
+        text,
+        voiceId: target.voiceId,
+        apiKey: target.apiKey,
+        model: target.cred.speechModel || undefined,
+        signal: input.signal,
+      },
+      voiceContext(actor, input.signal),
     ),
   );
 }
@@ -812,26 +662,19 @@ export async function transcribeVoice(
     audio: Uint8Array;
     mimeType: string;
     language?: string;
-    callId?: string;
     signal?: AbortSignal;
   },
 ) {
   input.signal?.throwIfAborted();
-  const loaded = await loadDefaultVoiceCredential(
-    deps,
-    actor,
-    undefined,
-    input.signal,
-    "transcribe",
-  );
+  const loaded = await loadDefaultVoiceCredential(deps, actor, undefined, "transcribe");
   if (!loaded) throw new NoVoiceConfigured("key");
   if (
     !loaded.deployment &&
-    !(await hasCredentialVoiceConsent(deps.prisma, actor, loaded.cred.provider, loaded.apiKey))
+    !(await hasCredentialVoiceConsent(deps.prisma, actor, loaded.cred.provider))
   ) {
     throw new ClientError("FORBIDDEN", AI_CONSENT_REQUIRED, "AI_CONSENT_REQUIRED");
   }
-  const provider = await voiceProviderFor(deps, loaded.cred.provider);
+  const provider = createVoiceProvider(loaded.cred.provider);
   if (!provider.transcribe) {
     throw new ORPCError("BAD_REQUEST", {
       message: "This voice provider does not transcribe audio. Use on-device dictation instead.",
@@ -840,21 +683,19 @@ export async function transcribeVoice(
   if (input.audio.byteLength === 0 || input.audio.byteLength > MAX_TRANSCRIBE_BYTES) {
     throw new ORPCError("BAD_REQUEST", { message: "That recording is empty or too large." });
   }
-  return withSpeechCost(deps, { ...actor, callId: input.callId }, loaded, TRANSCRIBE, () =>
-    withVoiceConnection(loaded.cred.provider, loaded.linked, () =>
-      provider.transcribe!(
-        {
-          audio: input.audio,
-          model: loaded.deployment
-            ? deps.env?.deploymentVoice?.pricing.transcribe.model
-            : undefined,
-          mimeType: input.mimeType || "audio/webm",
-          language: input.language,
-          apiKey: loaded.apiKey,
-          signal: input.signal,
-        },
-        voiceContext(actor, input.signal),
-      ),
+  const deployment = loaded.deployment ? deps.env?.deploymentVoice : undefined;
+  if (deployment) await requireDeploymentVoiceConsent(deps.prisma, actor, deployment, "transcribe");
+  return withVoiceConnection(loaded.cred.provider, loaded.linked, () =>
+    provider.transcribe!(
+      {
+        audio: input.audio,
+        model: deployment?.connection.sttModel,
+        mimeType: input.mimeType || "audio/webm",
+        language: input.language,
+        apiKey: loaded.apiKey,
+        signal: input.signal,
+      },
+      voiceContext(actor, input.signal),
     ),
   );
 }
@@ -871,13 +712,7 @@ export async function transcribeInboundVoice(
   input: { audio: Uint8Array; mimeType: string; signal?: AbortSignal },
 ): Promise<string | null> {
   if (input.audio.byteLength > MAX_TRANSCRIBE_BYTES) return null;
-  const loaded = await loadDefaultVoiceCredential(
-    deps,
-    owner,
-    undefined,
-    input.signal,
-    "transcribe",
-  );
+  const loaded = await loadDefaultVoiceCredential(deps, owner, undefined, "transcribe");
   if (!loaded) return null;
   if (loaded.deployment) {
     const deployment = deps.env?.deploymentVoice;
@@ -889,27 +724,21 @@ export async function transcribeInboundVoice(
       }))
     )
       return null;
-  } else if (
-    !(await hasCredentialVoiceConsent(deps.prisma, owner, loaded.cred.provider, loaded.apiKey))
-  ) {
+  } else if (!(await hasCredentialVoiceConsent(deps.prisma, owner, loaded.cred.provider))) {
     return null;
   }
-  const provider = await voiceProviderFor(deps, loaded.cred.provider);
+  const provider = createVoiceProvider(loaded.cred.provider);
   if (!provider.transcribe) return null;
-  const { text } = await withSpeechCost(deps, owner, loaded, TRANSCRIBE, () =>
-    withVoiceConnection(loaded.cred.provider, loaded.linked, () =>
-      provider.transcribe!(
-        {
-          audio: input.audio,
-          model: loaded.deployment
-            ? deps.env?.deploymentVoice?.pricing.transcribe.model
-            : undefined,
-          mimeType: input.mimeType,
-          apiKey: loaded.apiKey,
-          signal: input.signal,
-        },
-        voiceContext(owner, input.signal),
-      ),
+  const { text } = await withVoiceConnection(loaded.cred.provider, loaded.linked, () =>
+    provider.transcribe!(
+      {
+        audio: input.audio,
+        model: loaded.deployment ? deps.env?.deploymentVoice?.connection.sttModel : undefined,
+        mimeType: input.mimeType,
+        apiKey: loaded.apiKey,
+        signal: input.signal,
+      },
+      voiceContext(owner, input.signal),
     ),
   );
   return text;
@@ -938,7 +767,6 @@ export function mountVoiceHttpRoutes(
       const clip = await runAsTenant(actor, () =>
         synthesizeVoice(deps, actor, {
           text: String((body as { text?: unknown }).text ?? ""),
-          callId: optionalString(body.callId)?.slice(0, 200),
           voiceId: optionalString((body as { voiceId?: unknown }).voiceId),
           botId: optionalString((body as { botId?: unknown }).botId),
           scope: SettingsScopeSchema.safeParse((body as { scope?: unknown }).scope).data,
@@ -979,7 +807,6 @@ export function mountVoiceHttpRoutes(
           audio,
           mimeType: String((body as { mimeType?: unknown }).mimeType ?? "audio/webm"),
           language,
-          callId: optionalString(body.callId)?.slice(0, 200),
           signal: c.req.raw.signal,
         }),
       );

@@ -17,7 +17,7 @@ describe("prompt version", () => {
     expect(promptVersionOf(promptVersionParts())).toBe(promptVersionOf(promptVersionParts()));
   });
 
-  it("changes when a template or the history format changes", () => {
+  it("changes when a template changes", () => {
     const parts = promptVersionParts();
     expect(promptVersionOf({ ...parts, computerUse: `${parts.computerUse} ` })).not.toBe(
       PROMPT_VERSION,
@@ -26,15 +26,6 @@ describe("prompt version", () => {
     const [first, ...rest] = parts.tools;
     const schemaChanged = [first![0], first![1], { ...(first![2] as object), extra: true }];
     expect(promptVersionOf({ ...parts, tools: [schemaChanged, ...rest] })).not.toBe(PROMPT_VERSION);
-    expect(promptVersionOf({ ...parts, historyFormat: parts.historyFormat + 1 })).not.toBe(
-      PROMPT_VERSION,
-    );
-    expect(
-      promptVersionOf({
-        ...parts,
-        context: { ...parts.context, recentToolResultsToKeep: 99 },
-      }),
-    ).not.toBe(PROMPT_VERSION);
   });
 
   it("renders the full system prompt templates", () => {

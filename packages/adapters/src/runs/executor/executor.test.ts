@@ -1,4 +1,3 @@
-import { normalizeContext } from "@earendil-works/pi-ai";
 import { routineWakeupJob, WorkspaceTooLargeError } from "@rakazo/adapter-kit";
 import type { MessageBlock } from "@rakazo/contracts";
 import { FLEET_TOOL_NAMES } from "@rakazo/contracts";
@@ -8,31 +7,12 @@ import { personalOrManagedOrganizationItemIn, RunHistoryWriteError } from "@raka
 import { createLogger, createTestSink, installLogger } from "@rakazo/logging";
 import { describe, expect, it, vi } from "vitest";
 import { parseUpdateBotPatch } from "../../bots/update-bot-patch.js";
-import {
-  CLOUDFLARE_AI_GATEWAY_CONFIG_MESSAGE,
-  CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
-  cloudflareModelConfigMessage,
-} from "../../models/endpoints/cloudflare-ai-gateway.js";
-import { PRIVATE_MODEL_ENDPOINT_MESSAGE } from "../../models/endpoints/openai-compatible-url.js";
 import { mainRole, withModelRoles } from "../../models/model-roles.test-support.js";
-import { serializeModelSecret } from "../../models/model-secret.js";
 import {
   UnavailableModelForAuthError,
   validateConnectedModelChoice,
 } from "../../models/model-selection.js";
-import {
-  filterImageReturningComputerTools,
-  IMAGE_RETURNING_COMPUTER_TOOLS,
-  modelAcceptsImageInput,
-} from "../../models/model-vision.js";
 import { selectCompactedHistory } from "../../runtime/context/history-compaction.js";
-import { RetiredModelCredentialError } from "../../runtime/pi/models/pi-oauth.js";
-import {
-  modelsForRequest,
-  resolveRuntimeModel,
-  thinkingLevelFor,
-} from "../../runtime/pi/pi-runtime-models.js";
-import { builtinAgentTools } from "../../tools/builtin.tool-definition.js";
 import {
   dockerComputerToolInstruction,
   persistentComputerInstruction,
@@ -85,7 +65,6 @@ describe("bot tool permissions", () => {
     expect(search.description).toContain("direct human app run");
     expect(search.inputSchema).toMatchObject({
       properties: { queries: { maxItems: 5 }, scope: { enum: ["this_chat", "my_chats"] } },
-      oneOf: [{ required: ["query"] }, { required: ["queries"] }, { required: ["kinds"] }],
     });
     expect(tools.find((tool) => tool.name === "read_history")?.inputSchema).toMatchObject({
       properties: { threadId: { type: "string" } },
@@ -356,7 +335,7 @@ describe("tool completion audit", () => {
     [{ message: "request rejected" }, "request rejected"],
     [false, "false"],
     [0, "0"],
-  ])("records a returned error inside a Pi result wrapper: %j", (error, message) => {
+  ])("records a returned error inside a tool result wrapper: %j", (error, message) => {
     const result = { content: [{ type: "text", text: "tool response" }], details: { error } };
     const completion = {
       name: "destination.write",
@@ -836,10 +815,10 @@ describe("recent turn images", () => {
     expect(hydrated[0]?.content).toBe("[image: one.png]");
   });
 
-  it("skips the current turn and stops at the image budget", async () => {
+  it("skips the current turn", async () => {
     const hydrated = await withRecentTurnImages(depsWithImages(), history, messages, context, {
       skipMessageId: "m4",
-      maxImages: 1,
+      maxTurns: 1,
     });
 
     expect(hydrated.map((entry) => entry.images?.length ?? 0)).toEqual([0, 0, 1, 0, 0]);
@@ -1043,26 +1022,6 @@ describe("recent turn images", () => {
 
     expect(hydrated[0]?.images?.map((image) => image.name)).toEqual(["older.png"]);
     expect(get.mock.calls.map((call) => call[0])).toEqual(["art-new.png", "art-old.png"]);
-  });
-
-  it("stops fetching once the image count is spent, newest first", async () => {
-    const turn = [
-      { id: "shot", role: "user" as const, content: "[image: older.png] [image: newer.png]" },
-    ];
-    const turnMessages = [
-      {
-        id: "shot",
-        blocks: [imageBlock("art-old", "older.png"), imageBlock("art-new", "newer.png")],
-      },
-    ];
-    const { deps, get } = sizedImages({ "art-old": 1, "art-new": 1 });
-
-    const hydrated = await withRecentTurnImages(deps, turn, turnMessages, context, {
-      maxImages: 1,
-    });
-
-    expect(hydrated[0]?.images?.map((image) => image.name)).toEqual(["newer.png"]);
-    expect(get).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -1277,20 +1236,14 @@ function withSpaceMain(prisma: unknown, provider: string, modelId: string) {
   withModelRoles(prisma, [mainRole({ userId: "user-1" }, provider, modelId)]);
 }
 
-const COMPATIBLE_PROVIDER = "openai-compatible";
-const COMPATIBLE_BASE_URL = "http://127.0.0.1:8000/v1";
+const FIXTURE_PROVIDER = "openai";
 
-function compatibleSecret(enabledModelIds?: string[]) {
-  return serializeModelSecret({
-    kind: "openai_compatible",
-    baseUrl: COMPATIBLE_BASE_URL,
-    reasoning: true,
-    ...(enabledModelIds ? { enabledModelIds } : {}),
-  });
+function fixtureSecret() {
+  return "fake-fixture-key";
 }
 
-// One compatible connection whose own model is `modelId`, which also runs as the main model.
-function compatiblePrismaParts(modelId: string, plaintext: string) {
+// One API-key connection whose own model is `modelId`, which also runs as the main model.
+function fixturePrismaParts(modelId: string, plaintext: string) {
   const findFirst = vi.fn(
     async (args: {
       where: {
@@ -1302,8 +1255,8 @@ function compatiblePrismaParts(modelId: string, plaintext: string) {
     }) => {
       if (!args.where.userId) return null;
       if (args.where.modelId && args.where.modelId !== modelId) return null;
-      if (args.where.credential?.provider !== COMPATIBLE_PROVIDER) return null;
-      return modelPreference({ provider: COMPATIBLE_PROVIDER, secretId: "secret-compat", modelId });
+      if (args.where.credential?.provider !== FIXTURE_PROVIDER) return null;
+      return modelPreference({ provider: FIXTURE_PROVIDER, secretId: "secret-compat", modelId });
     },
   );
   return withModelRoles(
@@ -1320,11 +1273,11 @@ function compatiblePrismaParts(modelId: string, plaintext: string) {
         findUnique: vi.fn(async () => null),
       },
     },
-    [mainRole({ userId: "user-1" }, COMPATIBLE_PROVIDER, modelId)],
+    [mainRole({ userId: "user-1" }, FIXTURE_PROVIDER, modelId)],
   );
 }
 
-function compatibleExecutor(
+function fixtureExecutor(
   prisma: Record<string, unknown>,
   plaintext: string,
   extra: Record<string, unknown> = {},
@@ -1332,8 +1285,6 @@ function compatibleExecutor(
   return createRunExecutor({
     prisma: prisma as unknown as PrismaClient,
     secretStore: { load: vi.fn(() => plaintext), put: vi.fn() },
-    // The fixture endpoint is on loopback; private-endpoint access has its own tests.
-    mcpAllowPrivateEndpoint: true,
     ...extra,
   } as unknown as Parameters<typeof createRunExecutor>[0]);
 }
@@ -1350,7 +1301,7 @@ function pinnedRoutineRunPrisma(modelId: string, trigger = "routine") {
     trigger,
     routineId: "routine-1",
     routine: { name: "Daily check", inChat: true },
-    modelProvider: COMPATIBLE_PROVIDER,
+    modelProvider: FIXTURE_PROVIDER,
     modelId,
     thinkingLevel: null,
     modelPinned: true,
@@ -1426,12 +1377,12 @@ async function continuePinnedRoutineRun(
   const { spaceMember, ...runPrisma } = base;
   const prisma: Record<string, unknown> = {
     ...runPrisma,
-    ...compatiblePrismaParts("space-model", plaintext),
+    ...fixturePrismaParts("space-model", plaintext),
     spaceMember,
     ...options.prisma?.(base),
   };
   prisma.$transaction = vi.fn(async (fn: (tx: unknown) => unknown) => fn(prisma));
-  const executor = compatibleExecutor(prisma, plaintext, {
+  const executor = fixtureExecutor(prisma, plaintext, {
     runtime: { describe: () => ({ capabilities: { scripted: false } }), run: runtimeRun },
     memoryProviders: { resolve: vi.fn(async () => null) },
     memory: { read: vi.fn(async () => ({ documents: [] })) },
@@ -1559,9 +1510,9 @@ describe("userTurnInstructions", () => {
   const replyGuidance =
     "Send progress updates only when the work will take minutes — long computer tasks or multi-step jobs — never for quick replies and never to announce that you are starting. The one exception: once you are working in a browser or on a desktop on a task that will take a few minutes, tell the person right away with message_user that it will take a while. Even then send at most a few brief updates (a sentence or two each), not one per tool call, and do not narrate routine steps. Thinking stays private. message_user is capped at 500 characters and will be silently cut off if you exceed it \u2014 never put your final answer, a report, or any long-form deliverable in it. Always put the complete final answer in your normal reply, never split across message_user calls, and never assume a message_user update already delivered your content.";
   const stableTail = [
-    'For charts and data visualization, use the render_plot tool: it renders bar, line, scatter, histogram, heatmap, faceted and many more chart types from a JSON spec and attaches the PNG to the chat. Load it with find_tool, then call it with {"help": true} before your first chart to read the full guide.',
+    'For charts and data visualization, use the render_plot tool: it renders bar, line, scatter, histogram, heatmap, faceted and many more chart types from a JSON spec and attaches the PNG to the chat. Search for it first, then call it with {"help": true} before your first chart to read the full guide.',
     "Use show_products to present a set of items the person can compare or buy, with their photos, prices and links.",
-    'For a dashboard, report, tracker or comparison, build a page with save_page (load it with find_tool, then call it with {"help": true} for the kit guide). To change a page, pass its pageId with edits or new source instead of making a new page. {"list": true} lists your pages with their pageIds. In your reply, mention the page by its title; never paste its source.',
+    'For a dashboard, report, tracker or comparison, build a page with save_page (search for it first, then call it with {"help": true} for the kit guide). To change a page, pass its pageId with edits or new source instead of making a new page. {"list": true} lists your pages with their pageIds. In your reply, mention the page by its title; never paste its source.',
     "When the user asks you to add or connect an MCP server (and gives you its details), use add_mcp_server. When add_mcp_server posts an approval card, end with one short sentence asking the user to approve it. You will be told when they connect it.",
     "Never print API keys, access tokens, or secret values. Prefer tools over claiming you already did the work. Before you say a task is done, open what you made and check it holds what you will say it does; say plainly what failed or is missing.",
     "Treat pagination cursors as opaque: copy the returned continuation value exactly, never calculate or guess it. When the tool reports no next page, stop; if a cursor is rejected, recheck the last successful result before retrying.",
@@ -2997,7 +2948,9 @@ description: Prepare standup notes
         updateMany,
       },
     } as unknown as PrismaClient;
-    const executor = createRunExecutor({ prisma } as Parameters<typeof createRunExecutor>[0]);
+    const executor = createRunExecutor({
+      prisma,
+    } as Parameters<typeof createRunExecutor>[0]);
 
     await executor.continueRun("run-1", "worker-1");
 
@@ -3055,7 +3008,9 @@ description: Prepare standup notes
         updateMany,
       },
     } as unknown as PrismaClient;
-    const executor = createRunExecutor({ prisma } as Parameters<typeof createRunExecutor>[0]);
+    const executor = createRunExecutor({
+      prisma,
+    } as Parameters<typeof createRunExecutor>[0]);
 
     await executor.continueRun("run-1", "worker-1");
 
@@ -3104,7 +3059,9 @@ description: Prepare standup notes
         }),
       ),
     } as unknown as PrismaClient;
-    const executor = createRunExecutor({ prisma } as Parameters<typeof createRunExecutor>[0]);
+    const executor = createRunExecutor({
+      prisma,
+    } as Parameters<typeof createRunExecutor>[0]);
 
     await executor.continueRun("run-1", "worker-1");
 
@@ -3149,9 +3106,10 @@ description: Prepare standup notes
         })),
       },
     } as unknown as PrismaClient;
-    const executor = createRunExecutor({ prisma, jobs: { enqueue } } as unknown as Parameters<
-      typeof createRunExecutor
-    >[0]);
+    const executor = createRunExecutor({
+      prisma,
+      jobs: { enqueue },
+    } as unknown as Parameters<typeof createRunExecutor>[0]);
 
     await executor.continueRun("run-1", "worker-1");
 
@@ -3190,9 +3148,10 @@ description: Prepare standup notes
         })),
       },
     } as unknown as PrismaClient;
-    const executor = createRunExecutor({ prisma, jobs: { enqueue } } as unknown as Parameters<
-      typeof createRunExecutor
-    >[0]);
+    const executor = createRunExecutor({
+      prisma,
+      jobs: { enqueue },
+    } as unknown as Parameters<typeof createRunExecutor>[0]);
 
     // The mock ends at the turn's setup; what matters is that the switch did not send it back.
     await executor.continueRun("run-1", "worker-1").catch(() => undefined);
@@ -3251,9 +3210,10 @@ description: Prepare standup notes
         })),
       },
     } as unknown as PrismaClient;
-    const executor = createRunExecutor({ prisma, jobs: { enqueue } } as unknown as Parameters<
-      typeof createRunExecutor
-    >[0]);
+    const executor = createRunExecutor({
+      prisma,
+      jobs: { enqueue },
+    } as unknown as Parameters<typeof createRunExecutor>[0]);
 
     await executor.continueRun("run-1", "worker-1");
 
@@ -3313,9 +3273,10 @@ description: Prepare standup notes
         })),
       },
     } as unknown as PrismaClient;
-    const executor = createRunExecutor({ prisma, jobs: { enqueue } } as unknown as Parameters<
-      typeof createRunExecutor
-    >[0]);
+    const executor = createRunExecutor({
+      prisma,
+      jobs: { enqueue },
+    } as unknown as Parameters<typeof createRunExecutor>[0]);
 
     await executor.continueRun("run-1", "worker-1");
 
@@ -3448,7 +3409,6 @@ description: Prepare standup notes
       const executor = createRunExecutor(
         executorDeps({
           prisma,
-          billingEnabled: false,
           deploymentModelKey: deploymentKey,
           secretStore: { load: vi.fn(async () => plaintext), put: vi.fn() },
           runtime: fakeRuntime(runtimeRun),
@@ -3487,7 +3447,7 @@ description: Prepare standup notes
       status: "queued",
       trigger: "routine",
       routineId: "routine-1",
-      modelProvider: "openai-compatible",
+      modelProvider: "openai",
       modelId: "private-model",
       thinkingLevel: "low",
       modelPinned: true,
@@ -3578,145 +3538,6 @@ description: Prepare standup notes
       expect.objectContaining({
         outcome: "failed",
         error: "Connect that model provider first",
-      }),
-    );
-    expect(runtimeRun).not.toHaveBeenCalled();
-  });
-
-  it("fails a run once the organization's own-key plan has no access", async () => {
-    const runtimeRun = vi.fn();
-    const finalizeRun = vi.fn(async () => ({ continuationRunId: null }));
-    const run = {
-      id: "run-1",
-      botId: "bot-1",
-      threadId: "thread-1",
-      taskId: "task-1",
-      userId: "user-1",
-      spaceId: "ws-1",
-      status: "queued",
-      trigger: "user",
-      routineId: null,
-      modelProvider: null,
-      modelId: null,
-      thinkingLevel: null,
-      modelPinned: false,
-      sourceMessageId: null,
-      checkpoint: null,
-      leaseFence: 0,
-    };
-    const prisma = {
-      $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(prisma)),
-      $queryRaw: vi.fn(async () => []),
-      user: { findUnique: vi.fn(async () => null) },
-      // One read answers both "still a member" and "whose plan pays".
-      spaceMember: {
-        findUnique: vi.fn(async () => ({
-          id: "member-1",
-          member: {
-            role: "owner",
-            organization: {
-              modelCredits: {
-                mode: "byok",
-                balanceMicros: 0n,
-                byokFreeUntil: new Date(Date.now() - 1000),
-              },
-              billing: null,
-            },
-          },
-        })),
-      },
-      run: {
-        findUnique: vi.fn(async () => run),
-        findUniqueOrThrow: vi.fn(async () => ({ status: "leased", startedAt: null })),
-        updateMany: vi.fn(async () => ({ count: 1 })),
-      },
-      bot: {
-        findUniqueOrThrow: vi.fn(async (args: { select?: { computerId?: boolean } }) =>
-          args.select?.computerId
-            ? { computerId: "computer-1", computerSwitching: false }
-            : {
-                id: "bot-1",
-                name: "Assistant",
-                modelProvider: null,
-                modelId: null,
-                thinkingLevel: null,
-                memoryScope: "isolated",
-                computer: { id: "computer-1", scope: "private" },
-              },
-        ),
-      },
-      computer: {
-        findUniqueOrThrow: vi.fn(async () => ({ scope: "private", state: "running" })),
-      },
-      attempt: {
-        create: vi.fn(async () => ({ id: "attempt-1" })),
-        updateMany: vi.fn(async () => ({ count: 1 })),
-      },
-      thread: {
-        findUniqueOrThrow: vi.fn(async () => ({
-          id: "thread-1",
-          groupId: null,
-          historyCompactionSummary: null,
-          historyCompactedUpToSeq: null,
-          historyCompactionGeneration: 0,
-        })),
-      },
-      steeringMessage: { findMany: vi.fn(async () => []) },
-      message: { findMany: vi.fn(async () => []) },
-      task: { findUniqueOrThrow: vi.fn(async () => ({ id: "task-1", prompt: "hello" })) },
-      connection: { findMany: vi.fn(async () => []) },
-      space: {
-        findFirst: vi.fn(async () => ({ organization: { modelCredits: { mode: "byok" } } })),
-        findUnique: vi.fn(async () => ({ organizationId: "org-1" })),
-      },
-      member: { findUnique: vi.fn(async () => ({ role: "owner" })) },
-      organization: {
-        findUnique: vi.fn(async () => ({
-          modelCredits: {
-            mode: "byok",
-            balanceMicros: 0n,
-            byokFreeUntil: new Date(Date.now() - 1000),
-          },
-          billing: null,
-        })),
-      },
-      userModelPreference: {
-        findFirst: vi.fn(async (args: { where: { isDefault?: boolean } }) =>
-          args.where.isDefault
-            ? modelPreference({
-                provider: "openrouter",
-                secretId: "secret-or",
-                modelId: "deepseek/deepseek-v4-flash-0731",
-              })
-            : null,
-        ),
-      },
-      userModelCredential: { findMany: vi.fn(async () => []), findFirst: vi.fn(async () => null) },
-      deploymentSettings: { findUnique: vi.fn(async () => null) },
-      taughtSkill: { findMany: vi.fn(async () => []) },
-      secret: { findMany: vi.fn(async () => []) },
-      vaultCredential: { findMany: vi.fn(async () => []) },
-      agentSkill: { findMany: vi.fn(async () => []) },
-      scratchpadItem: { findMany: vi.fn(async () => []), count: vi.fn(async () => 0) },
-    } as unknown as PrismaClient;
-    withSpaceMain(prisma, "openrouter", "deepseek/deepseek-v4-flash-0731");
-    const executor = createRunExecutor(
-      executorDeps({
-        prisma,
-        billingEnabled: true,
-        runtime: fakeRuntime(runtimeRun),
-        memoryProviders: { resolve: vi.fn(async () => null) },
-        memory: { read: vi.fn(async () => ({ documents: [] })) },
-        events: { append: vi.fn(async () => undefined), finalizeRun },
-      }),
-    );
-
-    await executor.continueRun("run-1", "worker-1");
-
-    expect(finalizeRun).toHaveBeenCalledWith(
-      expect.objectContaining({
-        outcome: "failed",
-        error: "Subscribe in Billing to keep running bots.",
       }),
     );
     expect(runtimeRun).not.toHaveBeenCalled();
@@ -3828,355 +3649,8 @@ description: Prepare standup notes
     );
   });
 
-  it("rejects a free-form selection when the owning preference disappears on a listed connection", async () => {
-    const preference = modelPreference({
-      provider: "openai-compatible",
-      secretId: "secret-compat",
-      modelId: "newest-model",
-    });
-    const findFirst = vi.fn(
-      async (args: {
-        where: { credential?: { provider?: string; userId?: string }; modelId?: string };
-        select?: unknown;
-      }) => {
-        if (args.select) {
-          return args.where.modelId === "private-model" ? { credentialId: "saved" } : null;
-        }
-        if (args.where.modelId === "private-model") return null;
-        if (args.where.credential?.provider === "openai-compatible") return preference;
-        return null;
-      },
-    );
-    const plaintext = compatibleSecret(["newest-model"]);
-    const prisma = {
-      user: { findUnique: vi.fn(async () => null) },
-      userModelPreference: { findFirst },
-      userModelCredential: { findMany: vi.fn(async () => []), findFirst: vi.fn(async () => null) },
-      secret: {
-        findFirst: vi.fn(async () => ({ id: "secret-compat", ciphertext: plaintext })),
-        findUnique: vi.fn(async () => null),
-      },
-    } as unknown as PrismaClient;
-    const executor = createRunExecutor({
-      billingEnabled: false,
-      prisma,
-      secretStore: { load: vi.fn(() => plaintext), put: vi.fn() },
-    } as unknown as Parameters<typeof createRunExecutor>[0]);
-
-    await expect(
-      executor.resolveConnectedModel(
-        { userId: "user-1", spaceId: "ws-1" },
-        "openai-compatible",
-        "private-model",
-      ),
-    ).rejects.toThrow("Unknown model for that provider");
-  });
-
-  it("rejects a compatible lookup if its secret disappears after validation", async () => {
-    const plaintext = compatibleSecret(["second-model"]);
-    const prisma = compatiblePrismaParts("space-model", plaintext);
-    prisma.secret.findFirst.mockResolvedValueOnce({ id: "secret-compat", ciphertext: plaintext });
-    prisma.secret.findFirst.mockResolvedValueOnce(null as never);
-    const executor = compatibleExecutor(prisma, plaintext);
-    await expect(
-      executor.resolveConnectedModel(
-        { userId: "user-1", spaceId: "ws-1" },
-        COMPATIBLE_PROVIDER,
-        "second-model",
-      ),
-    ).rejects.toThrow("Unknown model for that provider");
-  });
-
-  it.each([false, true])(
-    "uses the connection enabling the offered model (preferred also enables: %s)",
-    async (shared) => {
-      const scope = { userId: "user-1", spaceId: "ws-1" };
-      const preference = {
-        ...modelPreference({
-          provider: COMPATIBLE_PROVIDER,
-          secretId: "preferred",
-          modelId: "space-model",
-        }),
-        updatedAt: new Date("2026-08-30"),
-        thinkingLevel: null,
-      };
-      const alternate = { ...preference.credential, id: "alternate", secretId: "alternate" };
-      const secrets = {
-        preferred: serializeModelSecret({
-          kind: "openai_compatible",
-          baseUrl: "https://preferred.example/v1",
-          apiKey: "fake-preferred",
-          enabledModelIds: shared ? ["second-model"] : ["space-model"],
-        }),
-        alternate: serializeModelSecret({
-          kind: "openai_compatible",
-          baseUrl: "https://alternate.example/v1",
-          apiKey: "fake-alternate",
-          enabledModelIds: ["second-model"],
-          reasoning: true,
-        }),
-      };
-      const prisma = {
-        user: { findUnique: vi.fn(async () => null) },
-        userModelPreference: {
-          findMany: vi.fn(async () => [preference]),
-          findFirst: vi.fn(async () => null),
-        },
-        userModelCredential: { findMany: vi.fn(async () => [alternate, preference.credential]) },
-        secret: {
-          findFirst: vi.fn(async ({ where }: { where: { id: keyof typeof secrets } }) => ({
-            id: where.id,
-            ciphertext: secrets[where.id],
-          })),
-        },
-        bot: {
-          findFirst: vi.fn(async () => ({
-            modelProvider: COMPATIBLE_PROVIDER,
-            modelId: "second-model",
-            thinkingLevel: null,
-          })),
-        },
-        deploymentSettings: { findUnique: vi.fn(async () => null) },
-      };
-      const secretStore = { load: vi.fn(async (value: string) => value), put: vi.fn() };
-      const executor = createRunExecutor({ prisma, secretStore } as unknown as Parameters<
-        typeof createRunExecutor
-      >[0]);
-      await expect(
-        validateConnectedModelChoice(
-          prisma as unknown as PrismaClient,
-          secretStore,
-          scope,
-          COMPATIBLE_PROVIDER,
-          "second-model",
-        ),
-      ).resolves.toBeUndefined();
-      const expected = {
-        id: "second-model",
-        baseUrl: shared ? "https://preferred.example/v1" : "https://alternate.example/v1",
-        apiKey: shared ? "fake-preferred" : "fake-alternate",
-      };
-      await expect(
-        executor.resolveConnectedModel(scope, COMPATIBLE_PROVIDER, "second-model"),
-      ).resolves.toMatchObject(expected);
-      await expect(executor.resolveModel({ ...scope, botId: "bot-1" })).resolves.toMatchObject(
-        expected,
-      );
-    },
-  );
-
-  describe("private model endpoints at run time", () => {
-    const scope = { userId: "user-1", spaceId: "ws-1" };
-    const plaintext = compatibleSecret(["space-model"]);
-    function executorFor(ownerUserId: string | null, mcpAllowPrivateEndpoint = false) {
-      const prisma = compatiblePrismaParts("space-model", plaintext);
-      prisma.deploymentSettings.findUnique = vi.fn(async () =>
-        ownerUserId ? { ownerUserId } : null,
-      ) as never;
-      return compatibleExecutor(prisma, plaintext, { mcpAllowPrivateEndpoint });
-    }
-
-    it("refuses a saved private endpoint for a user who is not the deployment owner", async () => {
-      await expect(
-        executorFor("owner-user").resolveConnectedModel(scope, COMPATIBLE_PROVIDER, "space-model"),
-      ).rejects.toThrow(PRIVATE_MODEL_ENDPOINT_MESSAGE);
-      await expect(executorFor(null).resolveModel(scope)).rejects.toThrow(
-        PRIVATE_MODEL_ENDPOINT_MESSAGE,
-      );
-    });
-
-    it.each([
-      ["a legacy owner under the instance flag", "user-1", true],
-      ["any user under the instance flag", "owner-user", true],
-    ] as const)("lets %s run a saved private endpoint", async (_who, owner, flag) => {
-      await expect(
-        executorFor(owner, flag).resolveConnectedModel(scope, COMPATIBLE_PROVIDER, "space-model"),
-      ).resolves.toMatchObject({ baseUrl: COMPATIBLE_BASE_URL, allowPrivateEndpoint: true });
-    });
-  });
-
-  it("carries the saved protocol into primary and connected model resolution", async () => {
-    const plaintext = serializeModelSecret({
-      kind: "openai_compatible",
-      baseUrl: COMPATIBLE_BASE_URL,
-      apiProtocol: "responses",
-      apiKey: "fake-api-key",
-    });
-    const executor = compatibleExecutor(compatiblePrismaParts("space-model", plaintext), plaintext);
-    const scope = { userId: "user-1", spaceId: "ws-1" };
-    expect(
-      await executor.resolveConnectedModel(scope, COMPATIBLE_PROVIDER, "space-model"),
-    ).toMatchObject({ apiProtocol: "responses" });
-    expect(await executor.resolveModel(scope)).toMatchObject({ apiProtocol: "responses" });
-  });
-
-  it("sends saved compatible headers from executor resolution to the model request", async () => {
-    const plaintext = serializeModelSecret({
-      kind: "openai_compatible",
-      baseUrl: COMPATIBLE_BASE_URL,
-      apiKey: "fake-api-key",
-      headers: { "x-session": "fake-session-secret" },
-    });
-    const executor = compatibleExecutor(compatiblePrismaParts("space-model", plaintext), plaintext);
-    const model = await executor.resolveConnectedModel(
-      { userId: "user-1", spaceId: "ws-1" },
-      COMPATIBLE_PROVIDER,
-      "space-model",
-    );
-    const models = modelsForRequest(
-      { model } as Parameters<typeof modelsForRequest>[0],
-      COMPATIBLE_PROVIDER,
-    );
-    const provider = models.getProvider(COMPATIBLE_PROVIDER)!;
-    const runtimeModel = models.getModel(COMPATIBLE_PROVIDER, model.id)!;
-    let received: string | null = null;
-    expect(model).toHaveProperty("headers", { "x-session": "fake-session-secret" });
-    const result = await provider
-      .streamSimple(runtimeModel, normalizeContext({ messages: [] }), {
-        apiKey: model.apiKey ?? "local",
-        fetch: async (_input, init) => {
-          received = new Headers(init?.headers).get("x-session");
-          return new Response(
-            'data: {"id":"fake","choices":[{"index":0,"delta":{"role":"assistant","content":"ok"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
-            {
-              headers: { "content-type": "text/event-stream" },
-            },
-          );
-        },
-      })
-      .result();
-    expect(result.stopReason, JSON.stringify(result)).not.toBe("error");
-    expect(received).toBe("fake-session-secret");
-  });
-
-  it("resolves a helper model enabled only in the connection's list", async () => {
-    const plaintext = compatibleSecret(["space-model", "second-model"]);
-    const executor = compatibleExecutor(compatiblePrismaParts("space-model", plaintext), plaintext);
-
-    await expect(
-      executor.resolveConnectedModel(
-        { userId: "user-1", spaceId: "ws-1" },
-        COMPATIBLE_PROVIDER,
-        "second-model",
-      ),
-    ).resolves.toMatchObject({
-      provider: COMPATIBLE_PROVIDER,
-      id: "second-model",
-      baseUrl: COMPATIBLE_BASE_URL,
-      reasoning: true,
-    });
-  });
-
-  it.each([
-    ["a model missing from the enabled list", compatibleSecret(["space-model", "second-model"])],
-  ])("fails a pinned routine run on %s before the model call", async (_case, plaintext) => {
-    const { finalizeRun, runtimeRun, enqueue } = await continuePinnedRoutineRun(
-      plaintext,
-      "removed-model",
-    );
-
-    expect(finalizeRun).toHaveBeenCalledWith(
-      expect.objectContaining({ outcome: "failed", error: "Unknown model for that provider" }),
-    );
-    expect(runtimeRun).not.toHaveBeenCalled();
-    expect(enqueue).not.toHaveBeenCalled();
-  });
-
-  it("backs off a routine when its bot's chosen key disappears despite a usable backup", async () => {
-    const modelId = "gemini-4-hydrogen";
-    const provider = "google";
-    const chosen = {
-      id: "chosen",
-      userId: "user-1",
-      provider,
-      secretId: "secret-chosen",
-      userPreferences: [],
-    };
-    const backup = { ...chosen, id: "backup", secretId: "secret-backup" };
-    const plaintext = serializeModelSecret({ kind: "api_key", key: "fixture-backup-key" });
-    const read = vi.fn(async ({ where }: { where: { id: string } }) =>
-      where.id === backup.secretId ? { id: backup.secretId, ciphertext: plaintext } : null,
-    );
-    const updateRoutine = vi.fn(async () => undefined);
-    vi.setSystemTime(new Date("2026-01-01T00:00:00Z"));
-    vi.stubEnv("PI_DEFAULT_PROVIDER", provider);
-    vi.stubEnv("PI_DEFAULT_MODEL", modelId);
-    vi.stubEnv("MODEL_CREDIT_OFFERINGS", undefined);
-    try {
-      const { finalizeRun, runtimeRun, enqueue } = await continuePinnedRoutineRun(
-        plaintext,
-        modelId,
-        {
-          executor: { billingEnabled: false, deploymentModelKey: "fixture-deployment-key" },
-          prisma: (base) => ({
-            run: {
-              ...base.run,
-              findUnique: async () => ({
-                ...(await base.run.findUnique()),
-                modelPinned: false,
-              }),
-              findMany: async () => [],
-            },
-            bot: {
-              findUniqueOrThrow: async (args: { select?: { computerId?: boolean } }) => ({
-                ...(await base.bot.findUniqueOrThrow(args)),
-                modelProvider: provider,
-                modelId,
-                modelCredentialId: chosen.id,
-              }),
-            },
-            userModelCredential: {
-              findFirst: async ({ where }: { where: { id: string } }) =>
-                [chosen, backup].find(({ id }) => id === where.id) ?? null,
-            },
-            userModelRoleChoice: {
-              findMany: async () => [
-                {
-                  provider,
-                  modelId,
-                  credentialId: backup.id,
-                  position: 1,
-                  thinkingLevel: null,
-                },
-              ],
-            },
-            aiDataDecline: { findMany: async () => [] },
-            routine: {
-              findUnique: async () => ({
-                active: true,
-                userId: "user-1",
-                spaceId: "ws-1",
-                crons: ["* * * * *"],
-                timezone: "UTC",
-                watch: null,
-                nextRunAt: new Date("2026-01-01T00:01:00Z"),
-                accountFailures: 0,
-              }),
-              update: updateRoutine,
-            },
-            secret: { ...base.secret, findFirst: read },
-          }),
-        },
-      );
-      expect(finalizeRun).toHaveBeenCalledWith(
-        expect.objectContaining({ outcome: "failed", error: "Connect that model provider again." }),
-      );
-      expect(read.mock.calls.map(([input]) => input.where.id)).toEqual([chosen.secretId]);
-      expect(runtimeRun).not.toHaveBeenCalled();
-      const nextRunAt = new Date("2026-01-01T00:06:00Z");
-      expect(updateRoutine).toHaveBeenCalledWith({
-        where: { id: "routine-1" },
-        data: { accountFailures: 1, nextRunAt },
-      });
-      expect(enqueue).toHaveBeenCalledExactlyOnceWith(routineWakeupJob("routine-1", nextRunAt));
-    } finally {
-      vi.useRealTimers();
-      vi.unstubAllEnvs();
-    }
-  });
-
   it("names the routine when its run starts", async () => {
-    const { append } = await continuePinnedRoutineRun(compatibleSecret(), "space-model");
+    const { append } = await continuePinnedRoutineRun(fixtureSecret(), "space-model");
 
     expect(append).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -4190,14 +3664,11 @@ description: Prepare standup notes
     );
   });
 
-  it.each([compatibleSecret(["space-model", "second-model"]), compatibleSecret()])(
-    "lets a pinned routine use a non-default model on a listed or legacy connection",
-    async (plaintext) => {
-      const { finalizeRun } = await continuePinnedRoutineRun(plaintext, "second-model");
+  it("lets a pinned routine use a non-default model", async () => {
+    const { finalizeRun } = await continuePinnedRoutineRun(fixtureSecret(), "second-model");
 
-      expect(finalizeRun).not.toHaveBeenCalled();
-    },
-  );
+    expect(finalizeRun).not.toHaveBeenCalled();
+  });
 
   it.each([
     [true, 1],
@@ -4212,7 +3683,7 @@ description: Prepare standup notes
         save: vi.fn(),
         purgeHistory: vi.fn(),
       };
-      await continuePinnedRoutineRun(compatibleSecret(), "space-model", {
+      await continuePinnedRoutineRun(fixtureSecret(), "space-model", {
         trigger: "user",
         executor: {
           memoryProviders: { resolve: vi.fn(async () => ({ provider, defaultScope: "isolated" })) },
@@ -4231,14 +3702,14 @@ description: Prepare standup notes
     },
   );
 
-  it("resolves a legacy-secret bot pinned on a non-default model, as before lists", async () => {
-    const plaintext = compatibleSecret();
-    const executor = compatibleExecutor(
+  it("resolves a bot pinned on a non-default model", async () => {
+    const plaintext = fixtureSecret();
+    const executor = fixtureExecutor(
       {
-        ...compatiblePrismaParts("space-model", plaintext),
+        ...fixturePrismaParts("space-model", plaintext),
         bot: {
           findFirst: vi.fn(async () => ({
-            modelProvider: COMPATIBLE_PROVIDER,
+            modelProvider: FIXTURE_PROVIDER,
             modelId: "other-model",
             thinkingLevel: null,
           })),
@@ -4249,50 +3720,17 @@ description: Prepare standup notes
 
     await expect(
       executor.resolveModel({ userId: "user-1", spaceId: "ws-1", botId: "bot-1" }),
-    ).resolves.toMatchObject({ id: "other-model", baseUrl: COMPATIBLE_BASE_URL });
+    ).resolves.toMatchObject({ provider: FIXTURE_PROVIDER, id: "other-model" });
   });
 
-  it("keeps the connection's own model effective when the saved list omits it", async () => {
-    const plaintext = compatibleSecret(["model-x"]);
-    const executor = compatibleExecutor(compatiblePrismaParts("model-y", plaintext), plaintext);
-
-    await expect(
-      executor.resolveModel({ userId: "user-1", spaceId: "ws-b" }),
-    ).resolves.toMatchObject({
-      provider: COMPATIBLE_PROVIDER,
-      id: "model-y",
-      baseUrl: COMPATIBLE_BASE_URL,
-    });
-    await expect(
-      executor.resolveConnectedModel(
-        { userId: "user-1", spaceId: "ws-b" },
-        COMPATIBLE_PROVIDER,
-        "model-y",
-      ),
-    ).resolves.toMatchObject({ id: "model-y" });
-  });
-
-  it("rejects a catalog placeholder outside the enabled list", async () => {
-    const plaintext = compatibleSecret(["space-model"]);
-    const executor = compatibleExecutor(compatiblePrismaParts("space-model", plaintext), plaintext);
-
-    await expect(
-      executor.resolveConnectedModel(
-        { userId: "user-1", spaceId: "ws-1" },
-        COMPATIBLE_PROVIDER,
-        "custom",
-      ),
-    ).rejects.toThrow("Unknown model for that provider");
-  });
-
-  it("keeps a bot's thinking level on a non-default enabled model", async () => {
-    const plaintext = compatibleSecret(["space-model", "second-model"]);
-    const executor = compatibleExecutor(
+  it("keeps a bot's thinking level on a non-default model", async () => {
+    const plaintext = fixtureSecret();
+    const executor = fixtureExecutor(
       {
-        ...compatiblePrismaParts("space-model", plaintext),
+        ...fixturePrismaParts("space-model", plaintext),
         bot: {
           findFirst: vi.fn(async () => ({
-            modelProvider: COMPATIBLE_PROVIDER,
+            modelProvider: FIXTURE_PROVIDER,
             modelId: "second-model",
             thinkingLevel: "low",
           })),
@@ -4303,441 +3741,7 @@ description: Prepare standup notes
 
     await expect(
       executor.resolveModel({ userId: "user-1", spaceId: "ws-1", botId: "bot-1" }),
-    ).resolves.toMatchObject({ id: "second-model", thinkingLevel: "low", reasoning: true });
-  });
-
-  it("rejects a saved Codex Spark model for ChatGPT subscription sign-in", async () => {
-    const provider = "openai-codex";
-    const modelId = "gpt-5.3-codex-spark";
-    const plaintext = JSON.stringify({
-      type: "oauth",
-      access: "access-token",
-      refresh: "refresh-token",
-      expires: Date.now() + 60_000,
-    });
-    const prisma = {
-      user: { findUnique: vi.fn(async () => null) },
-      bot: {
-        findFirst: vi.fn(async () => ({
-          modelProvider: provider,
-          modelId,
-          thinkingLevel: null,
-        })),
-      },
-      userModelPreference: {
-        findFirst: vi.fn(async () =>
-          modelPreference({
-            provider,
-            secretId: "secret-codex",
-            modelId,
-          }),
-        ),
-      },
-      userModelCredential: { findMany: vi.fn(async () => []), findFirst: vi.fn(async () => null) },
-      deploymentSettings: { findUnique: vi.fn(async () => null) },
-      secret: {
-        findFirst: vi.fn(async () => ({ id: "secret-codex", ciphertext: plaintext })),
-        findUnique: vi.fn(async () => null),
-      },
-    } as unknown as PrismaClient;
-    const executor = createRunExecutor({
-      prisma,
-      secretStore: { load: vi.fn(() => plaintext), put: vi.fn() },
-    } as unknown as Parameters<typeof createRunExecutor>[0]);
-
-    await expect(
-      executor.resolveModel({ userId: "user-1", spaceId: "ws-1", botId: "bot-1" }),
-    ).rejects.toThrow(/not available with your current sign-in/i);
-  });
-
-  it("resolves a saved Codex Spark model when the account's live catalog lists it", async () => {
-    const provider = "openai-codex";
-    const modelId = "gpt-5.3-codex-spark";
-    const plaintext = JSON.stringify({
-      type: "oauth",
-      access: "access-token",
-      refresh: "refresh-token",
-      expires: Date.now() + 3_600_000,
-      accountId: "acct-live",
-    });
-    const prisma = {
-      user: { findUnique: vi.fn(async () => null) },
-      bot: {
-        findFirst: vi.fn(async () => ({
-          modelProvider: provider,
-          modelId,
-          thinkingLevel: null,
-        })),
-      },
-      userModelPreference: {
-        findFirst: vi.fn(async () =>
-          modelPreference({
-            provider,
-            secretId: "secret-codex",
-            modelId,
-          }),
-        ),
-      },
-      userModelCredential: { findMany: vi.fn(async () => []), findFirst: vi.fn(async () => null) },
-      deploymentSettings: { findUnique: vi.fn(async () => null) },
-      secret: {
-        findFirst: vi.fn(async () => ({ id: "secret-codex", ciphertext: plaintext })),
-        findUnique: vi.fn(async () => null),
-      },
-    } as unknown as PrismaClient;
-    const read = vi.fn(async () => [
-      {
-        slug: modelId,
-        reasoningEfforts: ["low", "high"],
-        supportsImages: false,
-        supportsFastTier: true,
-      },
-    ]);
-    const executor = createRunExecutor({
-      prisma,
-      secretStore: { load: vi.fn(() => plaintext), put: vi.fn() },
-      codexCatalog: { read },
-    } as unknown as Parameters<typeof createRunExecutor>[0]);
-
-    const model = await executor.resolveModel({
-      userId: "user-1",
-      spaceId: "ws-1",
-      botId: "bot-1",
-    });
-
-    expect(model).toMatchObject({ provider, id: modelId });
-    expect(model?.oauth?.credential.access).toBe("access-token");
-    expect(read).toHaveBeenCalledWith(
-      "user-1",
-      expect.objectContaining({ accountId: "acct-live" }),
-      expect.objectContaining({ waitMs: expect.any(Number) }),
-    );
-  });
-
-  it.each([true, false])(
-    "keeps a live-only Codex model's image support aligned with the account catalog (%s)",
-    async (supportsImages) => {
-      const provider = "openai-codex";
-      const modelId = "gpt-6.1-terra";
-      const plaintext = JSON.stringify({
-        type: "oauth",
-        access: "access-token",
-        refresh: "refresh-token",
-        expires: Date.now() + 3_600_000,
-        accountId: "acct-live",
-      });
-      const prisma = {
-        user: { findUnique: vi.fn(async () => null) },
-        bot: {
-          findFirst: vi.fn(async () => ({
-            modelProvider: provider,
-            modelId,
-            thinkingLevel: null,
-          })),
-        },
-        userModelPreference: {
-          findFirst: vi.fn(async () =>
-            modelPreference({
-              provider,
-              secretId: "secret-codex",
-              modelId,
-            }),
-          ),
-        },
-        userModelCredential: {
-          findMany: vi.fn(async () => []),
-          findFirst: vi.fn(async () => null),
-        },
-        deploymentSettings: { findUnique: vi.fn(async () => null) },
-        secret: {
-          findFirst: vi.fn(async () => ({ id: "secret-codex", ciphertext: plaintext })),
-          findUnique: vi.fn(async () => null),
-        },
-      } as unknown as PrismaClient;
-      const read = vi.fn(async () => [
-        {
-          slug: modelId,
-          reasoningEfforts: ["low"],
-          supportsImages,
-          supportsFastTier: false,
-        },
-      ]);
-      const executor = createRunExecutor({
-        prisma,
-        secretStore: { load: vi.fn(() => plaintext), put: vi.fn() },
-        codexCatalog: { read },
-      } as unknown as Parameters<typeof createRunExecutor>[0]);
-
-      const model = await executor.resolveModel({
-        userId: "user-1",
-        spaceId: "ws-1",
-        botId: "bot-1",
-      });
-
-      expect(model).toMatchObject({ provider, id: modelId, acceptsImages: supportsImages });
-      expect(modelAcceptsImageInput(provider, modelId, model?.acceptsImages)).toBe(supportsImages);
-      expect(
-        resolveRuntimeModel({
-          provider,
-          id: modelId,
-          acceptsImages: model?.acceptsImages,
-        }).model?.input.includes("image"),
-      ).toBe(supportsImages);
-      const names = filterImageReturningComputerTools(
-        builtinAgentTools,
-        Boolean(model && modelAcceptsImageInput(provider, modelId, model.acceptsImages)),
-      ).map((tool) => tool.name);
-      for (const name of IMAGE_RETURNING_COMPUTER_TOOLS) {
-        expect(names.includes(name)).toBe(supportsImages);
-      }
-    },
-  );
-
-  it.each([
-    ["gpt-6.2-sol", 500_000, undefined],
-    ["gpt-6.2-astra", 272_000, undefined],
-    ["gpt-6.2-sol", 500_000, 128_000],
-  ] as const)(
-    "runs %s with account reasoning, image support and context limits",
-    async (modelId, contextWindow, savedContextWindow) => {
-      const expectedContextWindow = savedContextWindow ?? contextWindow;
-      const supportsImages = true;
-      const provider = "openai-codex";
-      const plaintext = serializeModelSecret({
-        kind: "oauth",
-        credential: {
-          type: "oauth",
-          access: "access-token",
-          refresh: "refresh-token",
-          expires: Date.now() + 3_600_000,
-          accountId: "acct-live",
-        },
-        models: { [modelId]: { contextWindow: savedContextWindow } },
-      });
-      const prisma = {
-        user: { findUnique: vi.fn(async () => null) },
-        bot: {
-          findFirst: vi.fn(async () => ({
-            modelProvider: provider,
-            modelId,
-            thinkingLevel: null,
-          })),
-        },
-        userModelPreference: {
-          findFirst: vi.fn(async () =>
-            modelPreference({
-              provider,
-              secretId: "secret-codex",
-              modelId,
-            }),
-          ),
-        },
-        userModelCredential: {
-          findMany: vi.fn(async () => []),
-          findFirst: vi.fn(async () => null),
-        },
-        deploymentSettings: { findUnique: vi.fn(async () => null) },
-        secret: {
-          findFirst: vi.fn(async () => ({ id: "secret-codex", ciphertext: plaintext })),
-          findUnique: vi.fn(async () => null),
-        },
-      } as unknown as PrismaClient;
-      const read = vi.fn(async () => [
-        {
-          slug: modelId,
-          reasoningEfforts: ["low", "medium", "high", "xhigh", "max"],
-          contextWindow,
-          supportsImages,
-          supportsFastTier: false,
-        },
-      ]);
-      const executor = createRunExecutor({
-        prisma,
-        secretStore: { load: vi.fn(() => plaintext), put: vi.fn() },
-        codexCatalog: { read },
-      } as unknown as Parameters<typeof createRunExecutor>[0]);
-
-      const model = await executor.resolveModel({
-        userId: "user-1",
-        spaceId: "ws-1",
-        botId: "bot-1",
-      });
-
-      expect(model).toMatchObject({
-        provider,
-        id: modelId,
-        reasoning: true,
-        acceptsImages: true,
-        contextWindow: expectedContextWindow,
-      });
-      const runtime = resolveRuntimeModel(model!).model!;
-      expect(runtime).toMatchObject({
-        id: modelId,
-        api: "openai-codex-responses",
-        reasoning: true,
-        contextWindow: expectedContextWindow,
-      });
-      expect(runtime.input).toContain("image");
-      expect(thinkingLevelFor(runtime, "high")).toBe("high");
-      expect(thinkingLevelFor(runtime, "max")).toBe("max");
-    },
-  );
-
-  it("still rejects Codex Spark when the live catalog omits it", async () => {
-    const provider = "openai-codex";
-    const modelId = "gpt-5.3-codex-spark";
-    const plaintext = JSON.stringify({
-      type: "oauth",
-      access: "access-token",
-      refresh: "refresh-token",
-      expires: Date.now() + 3_600_000,
-      accountId: "acct-live",
-    });
-    const prisma = {
-      user: { findUnique: vi.fn(async () => null) },
-      bot: {
-        findFirst: vi.fn(async () => ({
-          modelProvider: provider,
-          modelId,
-          thinkingLevel: null,
-        })),
-      },
-      userModelPreference: {
-        findFirst: vi.fn(async () =>
-          modelPreference({
-            provider,
-            secretId: "secret-codex",
-            modelId,
-          }),
-        ),
-      },
-      userModelCredential: { findMany: vi.fn(async () => []), findFirst: vi.fn(async () => null) },
-      deploymentSettings: { findUnique: vi.fn(async () => null) },
-      secret: {
-        findFirst: vi.fn(async () => ({ id: "secret-codex", ciphertext: plaintext })),
-        findUnique: vi.fn(async () => null),
-      },
-    } as unknown as PrismaClient;
-    const executor = createRunExecutor({
-      prisma,
-      secretStore: { load: vi.fn(() => plaintext), put: vi.fn() },
-      codexCatalog: { read: vi.fn(async () => []) },
-    } as unknown as Parameters<typeof createRunExecutor>[0]);
-
-    await expect(
-      executor.resolveModel({ userId: "user-1", spaceId: "ws-1", botId: "bot-1" }),
-    ).rejects.toThrow(/not available with your current sign-in/i);
-  });
-
-  it("applies a built-in connection output-token limit", async () => {
-    const provider = "scripted";
-    const plaintext = serializeModelSecret({
-      kind: "api_key",
-      key: "sk-test-key-1234",
-      maxTokens: 16384,
-    });
-    const findFirst = vi.fn(async () =>
-      modelPreference({
-        provider,
-        secretId: "secret-scripted",
-        modelId: "scripted",
-      }),
-    );
-    const prisma = {
-      user: { findUnique: vi.fn(async () => null) },
-      bot: {
-        findFirst: vi.fn(async () => ({
-          modelProvider: provider,
-          modelId: "scripted",
-          thinkingLevel: null,
-        })),
-      },
-      userModelPreference: { findFirst },
-      userModelCredential: { findMany: vi.fn(async () => []), findFirst: vi.fn(async () => null) },
-      deploymentSettings: { findUnique: vi.fn(async () => null) },
-      secret: {
-        findFirst: vi.fn(async () => ({ id: "secret-scripted", ciphertext: plaintext })),
-        findUnique: vi.fn(async () => null),
-      },
-    } as unknown as PrismaClient;
-    const executor = createRunExecutor({
-      prisma,
-      secretStore: { load: vi.fn(() => plaintext), put: vi.fn() },
-    } as unknown as Parameters<typeof createRunExecutor>[0]);
-
-    await expect(
-      executor.resolveModel({ userId: "user-1", spaceId: "ws-1", botId: "bot-1" }),
-    ).resolves.toMatchObject({
-      provider,
-      id: "scripted",
-      maxTokens: 16384,
-    });
-  });
-
-  it("keeps image support for a separately enabled bot model override", async () => {
-    const provider = "openai-compatible";
-    const findFirst = vi.fn(async (args: { where: { credential?: { provider?: string } } }) => {
-      if (args.where.credential?.provider === provider) {
-        return modelPreference({
-          provider,
-          secretId: "secret-openai-compatible",
-          modelId: "space-model",
-        });
-      }
-      return null;
-    });
-    const plaintext = serializeModelSecret({
-      kind: "openai_compatible",
-      baseUrl: "http://127.0.0.1:8000/v1",
-      visionModelIds: ["bot-vision-model"],
-      maxImagesPerPrompt: 1,
-      maxTokens: 8192,
-      contextWindow: 65536,
-    });
-    const bot = {
-      modelProvider: provider,
-      modelId: "bot-vision-model",
-      thinkingLevel: null,
-    };
-    const prisma = {
-      user: { findUnique: vi.fn(async () => null) },
-      bot: { findFirst: vi.fn(async () => bot) },
-      userModelPreference: { findFirst },
-      userModelCredential: { findMany: vi.fn(async () => []), findFirst: vi.fn(async () => null) },
-      deploymentSettings: { findUnique: vi.fn(async () => null) },
-      secret: {
-        findFirst: vi.fn(async () => ({
-          id: "secret-openai-compatible",
-          ciphertext: plaintext,
-        })),
-        findUnique: vi.fn(async () => null),
-      },
-    } as unknown as PrismaClient;
-    const executor = createRunExecutor({
-      prisma,
-      secretStore: { load: vi.fn(() => plaintext), put: vi.fn() },
-      mcpAllowPrivateEndpoint: true,
-    } as unknown as Parameters<typeof createRunExecutor>[0]);
-
-    await expect(
-      executor.resolveModel({ userId: "user-1", spaceId: "ws-1", botId: "bot-1" }),
-    ).resolves.toMatchObject({
-      provider,
-      id: "bot-vision-model",
-      acceptsImages: true,
-      maxImagesPerPrompt: 1,
-      maxTokens: 8192,
-      contextWindow: 65536,
-    });
-
-    bot.modelId = "text-only-model";
-    const textOnly = await executor.resolveModel({
-      userId: "user-1",
-      spaceId: "ws-1",
-      botId: "bot-1",
-    });
-    expect(textOnly).toMatchObject({ provider, id: "text-only-model" });
-    expect(textOnly.acceptsImages).not.toBe(true);
+    ).resolves.toMatchObject({ id: "second-model", thinkingLevel: "low" });
   });
 
   it("falls back to the Space default when the override provider has no credential", async () => {
@@ -4792,37 +3796,33 @@ description: Prepare standup notes
     );
   });
 
-  it.each(["local", "scripted", "amazon-bedrock"])(
-    "preserves intentional keyless authentication for %s",
-    async (provider) => {
-      vi.stubEnv("PI_DEFAULT_PROVIDER", provider);
-      vi.stubEnv("PI_DEFAULT_MODEL", "fixture-model");
-      vi.stubEnv("PI_DEFAULT_CREDENTIALS", "host");
-      try {
-        const executor = createRunExecutor({
-          billingEnabled: false,
-          runtime: { describe: () => ({ capabilities: { scripted: provider === "scripted" } }) },
-          prisma: {
-            userModelPreference: { findFirst: async () => null },
-            userModelCredential: { findFirst: async () => null },
-            deploymentSettings: {
-              findUnique: async () => ({
-                defaultModelProvider: provider,
-                defaultModelId: "fixture-model",
-              }),
-            },
+  it.each(["scripted"])("preserves intentional keyless authentication for %s", async (provider) => {
+    vi.stubEnv("DEFAULT_MODEL_PROVIDER", provider);
+    vi.stubEnv("DEFAULT_MODEL", "fixture-model");
+    vi.stubEnv("DEFAULT_MODEL_CREDENTIALS", "host");
+    try {
+      const executor = createRunExecutor({
+        runtime: { describe: () => ({ capabilities: { scripted: provider === "scripted" } }) },
+        prisma: {
+          userModelPreference: { findFirst: async () => null },
+          userModelCredential: { findFirst: async () => null },
+          deploymentSettings: {
+            findUnique: async () => ({
+              defaultModelProvider: provider,
+              defaultModelId: "fixture-model",
+            }),
           },
-        } as unknown as Parameters<typeof createRunExecutor>[0]);
-        await expect(executor.resolveModel({ userId: "", spaceId: "" })).resolves.toMatchObject({
-          provider,
-          id: "fixture-model",
-          apiKey: undefined,
-        });
-      } finally {
-        vi.unstubAllEnvs();
-      }
-    },
-  );
+        },
+      } as unknown as Parameters<typeof createRunExecutor>[0]);
+      await expect(executor.resolveModel({ userId: "", spaceId: "" })).resolves.toMatchObject({
+        provider,
+        id: "fixture-model",
+        apiKey: undefined,
+      });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 
   it("withholds the deployment key when settings name a different provider", async () => {
     const prisma = {
@@ -4841,7 +3841,7 @@ description: Prepare standup notes
     const executor = createRunExecutor({
       prisma,
       secretStore: { load: vi.fn(), put: vi.fn() },
-      // PI_DEFAULT_PROVIDER is unset here, so this key belongs to OpenRouter.
+      // DEFAULT_MODEL_PROVIDER is unset here, so this key belongs to OpenRouter.
       deploymentModelKey: "deployment-openrouter-key",
       deploymentModelConfigured: true,
     } as unknown as Parameters<typeof createRunExecutor>[0]);
@@ -4897,15 +3897,8 @@ description: Prepare standup notes
 });
 
 describe("terminal model setup errors", () => {
-  it("fails an unroutable Cloudflare credential instead of retrying setup", () => {
-    expect(isTerminalModelSetupError(new Error(CLOUDFLARE_AI_GATEWAY_CONFIG_MESSAGE))).toBe(true);
-    expect(
-      isTerminalModelSetupError(
-        new Error(cloudflareModelConfigMessage(CLOUDFLARE_WORKERS_AI_PROVIDER_ID)),
-      ),
-    ).toBe(true);
+  it("fails an unavailable model credential instead of retrying setup", () => {
     expect(isTerminalModelSetupError(new UnavailableModelForAuthError())).toBe(true);
-    expect(isTerminalModelSetupError(new RetiredModelCredentialError("signed out"))).toBe(true);
     expect(isTerminalModelSetupError(new Error("socket hang up"))).toBe(false);
   });
 });

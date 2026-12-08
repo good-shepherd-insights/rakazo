@@ -339,6 +339,7 @@ describe("createBackgroundJobHandlers", () => {
   });
 
   it("resolves the deployment model when no user credential is configured", async () => {
+    vi.stubEnv("DEFAULT_MODEL", "anthropic/claude-haiku-5.5");
     const prisma = {
       userModelPreference: { findFirst: vi.fn(async () => null) },
       spaceMember: { findUnique: vi.fn(async () => null) },
@@ -362,38 +363,6 @@ describe("createBackgroundJobHandlers", () => {
       baseUrl: undefined,
       thinkingLevel: null,
       oauth: undefined,
-      billing: "deployment",
-    });
-  });
-
-  it("preserves a configured local model when resolving background compaction", async () => {
-    const prisma = {
-      userModelPreference: { findFirst: vi.fn(async () => null) },
-      spaceMember: { findUnique: vi.fn(async () => null) },
-      spaceSettingOverride: { findUnique: vi.fn(async () => null) },
-      userModelRoleChoice: { findMany: vi.fn(async () => []) },
-      userModelCredential: { findFirst: vi.fn(async () => null) },
-      deploymentSettings: {
-        findUnique: vi.fn(async () => ({
-          defaultModelProvider: "local",
-          defaultModelId: "qwen3:4b",
-        })),
-      },
-    } as unknown as PrismaClient;
-    const executor = createRunExecutor({
-      prisma,
-    } as Parameters<typeof createRunExecutor>[0]);
-
-    await expect(
-      executor.resolveModel({ userId: "user-1", spaceId: "workspace-1" }),
-    ).resolves.toEqual({
-      provider: "local",
-      id: "qwen3:4b",
-      apiKey: undefined,
-      baseUrl: undefined,
-      thinkingLevel: null,
-      oauth: undefined,
-      billing: "deployment",
     });
   });
 });
@@ -649,30 +618,5 @@ describe("memory.retain-turn", () => {
       "run-1",
       expect.objectContaining({ generation: 3 }),
     );
-  });
-});
-
-describe("lifecycle email job", () => {
-  const job = {
-    kind: "model-credit",
-    organizationId: "org-1",
-    userId: "user-1",
-    message: { subject: "Subject", text: "Text" },
-  } as const;
-  const handlers = (lifecycleEmail?: (payload: typeof job) => Promise<void>) =>
-    createBackgroundJobHandlers({ lifecycleEmail } as unknown as Parameters<
-      typeof createBackgroundJobHandlers
-    >[0]);
-
-  it("is dropped where account mail is not configured", async () => {
-    await expect(handlers()["email.lifecycle"](job)).resolves.toBeUndefined();
-  });
-
-  it("hands the job to the sender outside any Space", async () => {
-    const sent = vi.fn(async (_payload: typeof job) => {
-      expect(currentDbContext()).toMatchObject({ kind: "system" });
-    });
-    await handlers(sent)["email.lifecycle"](job);
-    expect(sent).toHaveBeenCalledWith(job);
   });
 });

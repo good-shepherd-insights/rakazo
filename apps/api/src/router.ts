@@ -13,8 +13,8 @@ import type {
   TransactionalEmailProvider,
 } from "@rakazo/adapter-kit";
 import type {
+  AgentRuntimeKind,
   CloudAgentConnection,
-  CodexLiveCatalog,
   ComputerSignInClient,
   ConnectorRegistry,
   createPageRevisions,
@@ -32,12 +32,9 @@ import type {
   MessagingDelivery,
   MessagingInstallations,
   PhoneCallService,
-  PiOAuthLogins,
-  PlanLimitsReader,
   PluginRepoFetcher,
   PluginTextReader,
   ProtectedBrowserLauncher,
-  ProviderCatalogCache,
   PushTokenStore,
   RemoteConnectorDependencies,
   TicketChangeNotifier,
@@ -48,10 +45,8 @@ import type {
 } from "@rakazo/adapters";
 import { computerProviderRegistry, computerSignInClient } from "@rakazo/adapters";
 import type { Auth } from "@rakazo/auth";
-import type { LabFeature, ModelCredential, NavLink } from "@rakazo/contracts";
+import type { LabFeature, NavLink } from "@rakazo/contracts";
 import type { BoardEvents, PrismaClient, ThreadEvents } from "@rakazo/db";
-import type { BillingService } from "./billing/billing.js";
-import type { CreditCode } from "./billing/credit-codes.js";
 import { apiKeysRoutes } from "./bot-access/api-key-routes.js";
 import type { VoiceDeps } from "./calls/voice.js";
 import type { AppEnv } from "./env.js";
@@ -128,24 +123,12 @@ export interface RouterDeps {
     launch: ProtectedBrowserLauncher;
     encryption: EncryptedSecretStore;
   };
-  oauthLogins: PiOAuthLogins<ModelCredential>;
-  /** Live Codex catalog seam; defaults to the shared per-process cache. */
-  codexCatalog?: CodexLiveCatalog;
-  providerCatalog?: ProviderCatalogCache;
-  /** Subscription allowance readings; defaults to the shared per-process cache. */
-  planLimits?: PlanLimitsReader;
   /** HTTP transport for model connection checks and catalog probes. */
   modelConnectionFetch?: typeof fetch;
   /** One real request proving a newly keyed model can serve agents; absent skips it. */
   modelConnectionCheck?: typeof verifyModelServesAgents;
   /** Site icons for links; defaults to the per-process cache that fetches them. */
   favicons?: FaviconResolver;
-  /** Detached refresh for an expired bearer, so the live catalog never refreshes inline. */
-  refreshExpiredModelCredential?: (
-    scope: { userId: string; spaceId: string },
-    secretId: string,
-    provider: string,
-  ) => void;
   integrationSettings?: IntegrationProviderSettings;
   mcpOAuth?: McpOAuthBroker;
   /** The default OAuth clients `mcpOAuth` reads, which admins edit. */
@@ -169,8 +152,6 @@ export interface RouterDeps {
     resolveAddresses?: (signal?: AbortSignal) => Promise<Record<string, string>>;
     openSignup: boolean;
   };
-  /** Present only when the deployment bills; self-hosted installs leave it unset. */
-  billing?: BillingService;
   email?: TransactionalEmailProvider;
   onEmailError?: (error: unknown) => void;
   speechSummary?: VoiceDeps["speechSummary"];
@@ -182,7 +163,6 @@ export interface RouterDeps {
     publishedInboundOrigin?: string;
     navLinks?: NavLink[];
     adminEmails?: string[];
-    creditCodes?: Map<string, CreditCode>;
     /** Labs features this deployment turns on for every account. */
     deploymentLabs?: LabFeature[];
     phoneCallsEnabled?: boolean;
@@ -191,7 +171,7 @@ export interface RouterDeps {
     maxAttachmentsPerMessage?: number;
     maxApiKeysPerAccount?: number;
     apiKeyRequestsPerMinute?: number;
-    agentRuntime: string;
+    agentRuntime: AgentRuntimeKind;
     teamChatJudgeProvider?: string;
     teamChatJudgeModel?: string;
     defaultProvider: string;
@@ -265,7 +245,6 @@ export function routerEnv(env: AppEnv): RouterDeps["env"] {
     phoneCallRingSeconds: env.phoneCallRingSeconds,
     navLinks: env.navLinks,
     adminEmails: env.adminEmails,
-    creditCodes: env.creditCodes,
     maxUploadSizeBytes: env.maxUploadSizeBytes,
     maxAttachmentsPerMessage: env.maxAttachmentsPerMessage,
     maxApiKeysPerAccount: env.maxApiKeysPerAccount,

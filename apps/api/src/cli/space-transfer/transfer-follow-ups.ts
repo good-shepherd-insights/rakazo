@@ -126,7 +126,7 @@ export class FollowUpCollector {
   keptOrganizations(ids: readonly string[]) {
     for (const id of ids)
       this.note(
-        "Organizations `delete-source` keeps on the source, because its billing records name them",
+        "Organizations `delete-source` keeps on the source, because records it keeps name them",
         id,
       );
   }

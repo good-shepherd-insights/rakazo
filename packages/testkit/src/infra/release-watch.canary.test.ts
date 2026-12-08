@@ -36,7 +36,7 @@ describeLive("live release-watch eval (GPT 5.6 Luna + GitHub emulator)", () => {
 
   it("writes a concrete routine and reads seeded releases via GitHub tools, not the browser", async () => {
     const { modelId, label } = resolveReleaseWatchEvalModelId(process.env);
-    process.env.PI_DEFAULT_MODEL = modelId;
+    process.env.DEFAULT_MODEL = modelId;
 
     const { createApp } = await import("@rakazo/api/app");
     dataDir = mkdtempSync(path.join(tmpdir(), "rakazo-release-watch-"));
@@ -44,7 +44,7 @@ describeLive("live release-watch eval (GPT 5.6 Luna + GitHub emulator)", () => {
       databaseUrl: process.env.DATABASE_URL!,
       dataDir,
       sandboxProvider: "fake",
-      agentRuntime: "pi",
+      agentRuntime: "mastra",
       composio,
     });
     stop = handles.stop;

@@ -2,9 +2,6 @@ import { ConnectionSetupError } from "../integrations/connection-setup-error.js"
 
 export const MODEL_KEY_REJECTED_ERROR = "API key was rejected by the provider.";
 
-/** A subscription sign-in whose code ran out before the person finished. */
-export const MODEL_SIGN_IN_EXPIRED_ERROR = "This code expired. Start again.";
-
 export const MODEL_KEY_FORMAT_ERROR = "That doesn't look like an API key. Paste only the key.";
 
 /**
@@ -16,13 +13,13 @@ export function assertHeaderSafeApiKey(apiKey: string | undefined): void {
     throw new ConnectionSetupError(MODEL_KEY_FORMAT_ERROR);
 }
 
-/** Resolve saved provider IDs after the Pi catalog's Azure rename. */
-export function canonicalPiProviderId(provider: string): string {
+/** Resolve saved provider IDs after the bundled catalog's Azure rename. */
+export function canonicalProviderId(provider: string): string {
   return provider === "azure-openai-responses" ? "azure" : provider;
 }
 
 /** IDs that may already own credentials for this provider in storage. */
-export function storedPiProviderIds(provider: string): string[] {
-  const canonical = canonicalPiProviderId(provider);
+export function storedProviderIds(provider: string): string[] {
+  const canonical = canonicalProviderId(provider);
   return canonical === "azure" ? ["azure", "azure-openai-responses"] : [provider];
 }

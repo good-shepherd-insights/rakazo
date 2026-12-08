@@ -1,29 +1,6 @@
-import type {
-  AgentModelOAuthCredential,
-  AgentRunRequest,
-  AgentRuntime,
-  ModelBilling,
-  ModelCredentialFailedState,
-  ModelCredentialRetireReason,
-} from "@rakazo/adapter-kit";
-import {
-  canonicalPiProviderId,
-  creditOfferingFromConnectionId,
-  OPENAI_COMPATIBLE_PROVIDER_ID,
-} from "@rakazo/contracts";
-import { MISSING_MODEL_RUN_ERROR, savedThinkingLevel } from "@rakazo/core";
-import {
-  approvedModelCreditOffering,
-  modelCreditOfferings,
-} from "../../model-credits/offerings.js";
-import {
-  approvedModelCreditMaterial,
-  ModelCreditConnectionUnavailableError,
-} from "../../model-credits/routing.js";
-import {
-  HostedModelCreditsRequiredError,
-  hostedModelCreditObserver,
-} from "../../models/credits/model-credit-observer.js";
+import type { AgentRunRequest, AgentRuntime } from "@rakazo/adapter-kit";
+import { canonicalProviderId } from "@rakazo/contracts";
+import { MISSING_MODEL_RUN_ERROR } from "@rakazo/core";
 import type { SavedDeploymentModel } from "../../models/deployment-model.js";
 import {
   loadAdminDeploymentModelKey,
@@ -31,53 +8,24 @@ import {
   resolveDeploymentModel,
 } from "../../models/deployment-model.js";
 import {
-  CLOUDFLARE_AI_GATEWAY_CONFIG_MESSAGE,
-  CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
-  cloudflareModelConfigMessage,
-  cloudflareProviderEnv,
-} from "../../models/endpoints/cloudflare-ai-gateway.js";
-import { assertAllowedOpenAiCompatibleUrl } from "../../models/endpoints/openai-compatible-url.js";
-import {
-  kickModelCredentialRefresh,
-  persistRefreshedModelCredential,
-  refreshStoredModelCredential,
-  resolveStoredModelAuth,
-  retireToReconnectMarker,
-  withModelCredentialLock,
-} from "../../models/model-credential-refresh.js";
-import {
   MODEL_PROVIDER_NOT_ALLOWED_ERROR,
   modelProviderAllowed,
   modelProviderAllowlist,
 } from "../../models/model-provider-allowlist.js";
 import {
-  memberHoldsUnspentCreditGrant,
   ORGANIZATION_MODEL_CONNECTION_PREFIX,
   resolveMemberMainModel,
   selectConfiguredModel,
   selectedOrganizationModelConnection,
 } from "../../models/model-roles.js";
-import type { StoredModelSecret } from "../../models/model-secret.js";
-import { modelBilling, parseModelSecret, secretValuesToRedact } from "../../models/model-secret.js";
 import {
-  enabledOpenAiCompatibleModelIds,
   findConnectedModelCredential,
-  hasHostedModelCredits,
+  loadStoredModelSecret,
   ModelConnectionGoneError,
   PINNED_PROVIDER_NOT_CONNECTED,
-  UNKNOWN_PROVIDER_MODEL,
   UnavailableModelForAuthError,
   validateConnectedModelChoice,
-  validateModelAuthAvailability,
 } from "../../models/model-selection.js";
-import { connectionModelSettings } from "../../models/model-settings.js";
-import { codexLiveModel } from "../../runtime/pi/models/pi-codex-catalog.js";
-import { LOCAL_PROVIDER_ID } from "../../runtime/pi/models/pi-local-provider.js";
-import {
-  CHATGPT_OAUTH_PROVIDER,
-  isRetiredModelCredentialError,
-  RetiredModelCredentialError,
-} from "../../runtime/pi/models/pi-oauth.js";
 import type { FleetPrepareDeps } from "../../tools/fleet-tools.js";
 import type { ExecutorDeps } from "../executor/executor-deps.js";
 
@@ -86,39 +34,18 @@ export function runtimeFallbackModel(runtime: AgentRuntime) {
 }
 
 export function isTerminalModelSetupError(error: unknown): boolean {
-  return (
-    error instanceof UnavailableModelForAuthError ||
-    error instanceof ModelCreditConnectionUnavailableError ||
-    error instanceof HostedModelCreditsRequiredError ||
-    isRetiredModelCredentialError(error) ||
-    (error instanceof Error &&
-      (error.message === CLOUDFLARE_AI_GATEWAY_CONFIG_MESSAGE ||
-        error.message === cloudflareModelConfigMessage(CLOUDFLARE_WORKERS_AI_PROVIDER_ID)))
-  );
+  return error instanceof UnavailableModelForAuthError;
 }
 
 export async function fleetPrepareDeps(
   deps: ExecutorDeps,
   scope: { userId: string; spaceId: string },
 ): Promise<FleetPrepareDeps> {
-  const hostedProvider = (await modelCreditBillingEnabled(deps))
-    ? resolveDeploymentModel().provider
-    : undefined;
   return {
     prisma: deps.prisma,
     ...(deps.inboundEmailDomain ? { inboundEmailDomain: deps.inboundEmailDomain } : {}),
     modelChange: {
-      hostedProvider,
       secretStore: deps.secretStore,
-      codexCatalog: deps.codexCatalog,
-      refreshExpiredCredential: (credentialScope, secretId, provider) =>
-        kickModelCredentialRefresh(
-          deps.prisma,
-          deps.secretStore,
-          credentialScope,
-          secretId,
-          provider,
-        ),
       defaultModel: async () => {
         const [main, settings] = await Promise.all([
           resolveMemberMainModel(deps, scope),
@@ -128,12 +55,9 @@ export async function fleetPrepareDeps(
           override: null,
           overrideCredential: null,
           main,
-          hostedProvider,
           defaults: {
             settings,
             deployment: deps.deploymentModelConfigured ? resolveDeploymentModel() : null,
-            unspentCreditGrant:
-              Boolean(hostedProvider) && (await memberHoldsUnspentCreditGrant(deps.prisma, scope)),
           },
         });
         return { provider: selected.provider ?? null, model: selected.id ?? null };
@@ -144,43 +68,6 @@ export async function fleetPrepareDeps(
 
 function operatorModelKey(deps: ExecutorDeps, provider: string) {
   return provider === resolveDeploymentModel().provider ? deps.deploymentModelKey : undefined;
-}
-
-/**
- * A run can afford a longer catalog wait than the models.list read bound — the
- * account answer decides whether a statically excluded model is allowed at all.
- * Still bounded well under the fetch's own abort timeout.
- */
-const CODEX_LIVE_RUN_WAIT_MS = 8_000;
-
-// Listed connections serve enabled ids and their space default; legacy connections serve any id.
-function assertCompatibleModelEnabled(
-  credential: { provider: string; defaultModel?: string | null },
-  secret: StoredModelSecret,
-  modelId: string,
-) {
-  if (credential.provider !== OPENAI_COMPATIBLE_PROVIDER_ID) return;
-  if (secret.kind !== "openai_compatible") return;
-  if (secret.enabledModelIds !== undefined) {
-    if (!enabledOpenAiCompatibleModelIds(secret, credential.defaultModel).includes(modelId)) {
-      throw new UnavailableModelForAuthError(UNKNOWN_PROVIDER_MODEL);
-    }
-    return;
-  }
-}
-
-export async function modelCreditBillingEnabled(
-  deps: Pick<ExecutorDeps, "prisma" | "billingEnabled">,
-): Promise<boolean> {
-  if (deps.billingEnabled !== undefined) return deps.billingEnabled;
-  return (
-    (
-      await deps.prisma.deploymentSettings.findUnique({
-        where: { id: "default" },
-        select: { modelCreditsEnabled: true },
-      })
-    )?.modelCreditsEnabled === true
-  );
 }
 
 export async function resolveModelKey(...args: Parameters<typeof resolveModelKeyMaterial>) {
@@ -196,45 +83,14 @@ export async function resolveModelKey(...args: Parameters<typeof resolveModelKey
       args[6],
     );
   }
-  const operatorFunded = args[7]?.operatorFunded === true;
-  if (operatorFunded && (args[3] || args[7]?.creditOfferingId || args[7]?.requireStoredSecret))
-    throw new UnavailableModelForAuthError("Conflicting model funding sources");
-  const billingEnabled = !operatorFunded && (await modelCreditBillingEnabled(deps));
-  const scope = { userId, spaceId };
-  if (
-    modelCreditOfferings() &&
-    !args[3] &&
-    args[7]?.requireStoredSecret &&
-    !args[7]?.creditOfferingId
-  )
-    throw new UnavailableModelForAuthError("Selected personal connection is unavailable");
-  if (!args[3] && billingEnabled && (await hasHostedModelCredits(deps.prisma, scope, provider))) {
-    args[3] = null;
-    // Funded managed backups use deployment credentials just like the primary.
-    args[7] = { ...args[7], requireStoredSecret: false };
-  }
-  const creditOfferingId = args[7]?.creditOfferingId;
-  if (creditOfferingId) {
-    if (
-      args[3] ||
-      !billingEnabled ||
-      approvedModelCreditOffering(provider, args[5])?.id !== creditOfferingId ||
-      !(await hasHostedModelCredits(deps.prisma, scope, provider, true))
-    )
-      throw new UnavailableModelForAuthError("Selected credit offering is unavailable");
-    args[7] = { ...args[7], requireStoredSecret: false };
-  }
   const credential = args[3];
   const material = await resolveModelKeyMaterial(...args);
   const deployment = resolveDeploymentModel();
-  // Local and compatible endpoints can intentionally be keyless. Host auth is
-  // allowed only for the deployment provider that explicitly opted into it.
+  // Host auth is allowed only for the deployment provider that explicitly opted into it.
   const keyless =
-    provider === LOCAL_PROVIDER_ID ||
-    (provider === OPENAI_COMPATIBLE_PROVIDER_ID && Boolean(material.baseUrl)) ||
     (provider === "scripted" && deps.runtime?.describe().capabilities.scripted) ||
     (!credential && deployment.provider === provider && deployment.hostCredentials);
-  // Match Pi's OpenRouter fallback only when no explicit key overrides it.
+  // Use the OpenRouter fallback only when no explicit key overrides it.
   const runtimeKey =
     material.apiKey === undefined && (provider === "openrouter" || provider === "scripted")
       ? process.env.OPENROUTER_API_KEY
@@ -244,28 +100,16 @@ export async function resolveModelKey(...args: Parameters<typeof resolveModelKey
   }
   const apiKey = material.apiKey ?? runtimeKey;
   if (apiKey) args[6]?.([apiKey]);
-  const callObserver =
-    !credential && billingEnabled
-      ? await hostedModelCreditObserver(deps.prisma, scope, deps.analytics)
-      : undefined;
-  const fundingOfferingId =
-    creditOfferingId ??
-    (!operatorFunded && !credential
-      ? approvedModelCreditOffering(provider, args[5])?.id
-      : undefined);
-  if (callObserver || fundingOfferingId) material.billing = modelBilling({ credits: true });
-  material.billing ??= modelBilling({});
   return {
     ...material,
     apiKey,
     redact: [...new Set([...material.redact, ...(apiKey ? [apiKey] : [])])],
-    callObserver,
-    connectionId: fundingOfferingId ? `credits:${fundingOfferingId}` : credential?.id,
+    connectionId: credential?.id,
   };
 }
 
 export async function resolveOrganizationModelKey(
-  deps: Pick<ExecutorDeps, "prisma" | "secretStore" | "mcpAllowPrivateEndpoint">,
+  deps: Pick<ExecutorDeps, "prisma" | "secretStore">,
   scope: { userId: string; spaceId: string },
   connectionId: string,
   provider: string,
@@ -274,7 +118,6 @@ export async function resolveOrganizationModelKey(
 ): Promise<
   Awaited<ReturnType<typeof resolveModelKeyMaterial>> & {
     connectionId: string;
-    callObserver?: undefined;
   }
 > {
   if (!modelProviderAllowed(modelProviderAllowlist(), provider))
@@ -290,74 +133,15 @@ export async function resolveOrganizationModelKey(
     throw new UnavailableModelForAuthError(
       "Choose an available organization model or switch to your saved model.",
     );
-  const plaintext = await deps.secretStore.load(row.ciphertext, row.secretId);
-  const secret = parseModelSecret(plaintext);
-  const redact = secretValuesToRedact(secret);
+  const stored = await deps.secretStore.load(row.ciphertext, row.secretId);
+  // compat-shim(after v0.20.0): organization connections saved before keys were stored bare
+  const apiKey = stored.startsWith("{")
+    ? ((JSON.parse(stored) as { key?: string }).key ?? "")
+    : stored;
+  const redact = [apiKey];
   registerSecrets?.(redact);
-  if (secret.kind === "oauth")
-    throw new UnavailableModelForAuthError("The organization model requires an API key.");
-  const authError = validateModelAuthAvailability(provider, modelId, plaintext);
-  if (authError) throw new UnavailableModelForAuthError(authError);
-  const apiKey = secret.kind === "api_key" ? secret.key : secret.apiKey;
-  if (!apiKey?.trim()) throw new UnavailableModelForAuthError(MISSING_MODEL_RUN_ERROR);
-  return {
-    ...storedModelRunFields(deps, secret, provider, modelId, {
-      defaultModel: modelId,
-      supportsImages: row.supportsImages,
-    }),
-    apiKey,
-    billing: "organization",
-    redact,
-    connectionId,
-  };
-}
-
-function storedModelRunFields(
-  deps: Pick<ExecutorDeps, "mcpAllowPrivateEndpoint">,
-  secret: StoredModelSecret,
-  provider: string,
-  modelId: string,
-  credential: NonNullable<Parameters<typeof connectionModelSettings>[3]>,
-) {
-  const endpoint = secret.kind === "openai_compatible" ? secret : undefined;
-  const apiKeySecret = secret.kind === "api_key" ? secret : undefined;
-  const baseUrl = endpoint?.baseUrl;
-  const allowPrivateEndpoint = baseUrl ? deps.mcpAllowPrivateEndpoint === true : undefined;
-  if (baseUrl) {
-    try {
-      // The public gate stays with the request-time fetch guard.
-      assertAllowedOpenAiCompatibleUrl(baseUrl, {
-        allowPublic: true,
-        allowPrivate: allowPrivateEndpoint,
-      });
-    } catch (error) {
-      throw new UnavailableModelForAuthError((error as Error).message);
-    }
-  }
-  const settings = connectionModelSettings(secret, provider, modelId, credential);
-  cloudflareProviderEnv({
-    provider,
-    accountId: apiKeySecret?.accountId,
-    gatewayId: apiKeySecret?.gatewayId,
-  });
-  return {
-    baseUrl,
-    headers: endpoint?.headers,
-    apiProtocol: endpoint?.apiProtocol,
-    allowPrivateEndpoint,
-    accountId: apiKeySecret?.accountId,
-    gatewayId: apiKeySecret?.gatewayId,
-    projectId: apiKeySecret?.projectId,
-    region: apiKeySecret?.region,
-    zeroDataRetention: apiKeySecret?.zeroDataRetention,
-    cacheCapabilities: secret.kind !== "oauth" ? secret.cacheCapabilities : undefined,
-    acceptsImages: settings.images,
-    maxImagesPerPrompt: settings.maxImagesPerPrompt,
-    contextWindow: settings.contextWindow,
-    maxTokens: settings.maxTokens,
-    reasoning: settings.reasoning,
-    thinkingLevel: settings.thinkingLevel,
-  };
+  if (!apiKey.trim()) throw new UnavailableModelForAuthError(MISSING_MODEL_RUN_ERROR);
+  return { apiKey, redact, connectionId };
 }
 
 async function resolveModelKeyMaterial(
@@ -369,8 +153,6 @@ async function resolveModelKeyMaterial(
     secretId: string;
     provider: string;
     defaultModel?: string | null;
-    thinkingLevel?: string | null;
-    supportsImages?: boolean;
   } | null,
   provider: string,
   modelId: string,
@@ -378,188 +160,57 @@ async function resolveModelKeyMaterial(
   {
     requireStoredSecret = false,
     fixedPersonalConnection = false,
-    operatorFunded = false,
     adminSettings,
   }: {
     requireStoredSecret?: boolean;
-    creditOfferingId?: string;
     connectionId?: string;
     fixedPersonalConnection?: boolean;
-    operatorFunded?: boolean;
     /** The same settings snapshot used to choose the deployment fallback. */
     adminSettings?: SavedDeploymentModel | null;
   } = {},
 ): Promise<{
   apiKey?: string;
-  accountId?: string;
-  gatewayId?: string;
-  projectId?: string;
-  region?: string;
-  zeroDataRetention?: boolean;
-  baseUrl?: string;
-  apiProtocol?: AgentRunRequest["model"]["apiProtocol"];
-  headers?: Record<string, string>;
-  allowPrivateEndpoint?: boolean;
-  cacheCapabilities?: AgentRunRequest["model"]["cacheCapabilities"];
-  contextWindow?: number;
-  reasoning?: boolean;
-  /** The level for runs that pick none: the model's own, else its connection's for that model. */
-  thinkingLevel?: string | null;
-  maxTokens?: number;
-  acceptsImages?: boolean;
-  maxImagesPerPrompt?: number;
-  oauth?: AgentModelOAuthCredential;
-  persistOAuth?: (credential: AgentModelOAuthCredential) => Promise<void>;
-  refreshOAuth?: NonNullable<NonNullable<AgentRunRequest["model"]["oauth"]>["refresh"]>;
-  retireOAuth?: (
-    reason: ModelCredentialRetireReason,
-    detail?: string,
-    failed?: ModelCredentialFailedState,
-  ) => Promise<boolean | undefined>;
   /** The key is the user's own stored connection, not the deployment's. */
   ownCredential?: true;
-  billing?: ModelBilling;
   redact: string[];
 }> {
   if (credential) {
-    if (canonicalPiProviderId(credential.provider) !== canonicalPiProviderId(provider))
+    if (canonicalProviderId(credential.provider) !== canonicalProviderId(provider))
       throw new UnavailableModelForAuthError("Model connection does not match provider");
     if (!modelProviderAllowed(modelProviderAllowlist(), credential.provider))
       throw new UnavailableModelForAuthError(MODEL_PROVIDER_NOT_ALLOWED_ERROR);
-    return withModelCredentialLock(credential.secretId, async () => {
-      const row = await deps.prisma.secret.findFirst({
-        where: { id: credential.secretId, userId, spaceId: null },
-      });
-      if (!row) {
-        if (fixedPersonalConnection)
-          throw new RetiredModelCredentialError("Connect that model provider again.");
-        if (modelCreditOfferings() || (await modelCreditBillingEnabled(deps)))
-          throw new ModelConnectionGoneError("Connect that model provider again.");
-        if (requireStoredSecret)
-          throw new ModelConnectionGoneError("Backup model credential is no longer available");
-        if (credential.provider === OPENAI_COMPATIBLE_PROVIDER_ID) {
-          throw new UnavailableModelForAuthError(UNKNOWN_PROVIDER_MODEL);
-        }
-        cloudflareProviderEnv({ provider });
-        return { apiKey: operatorModelKey(deps, provider), redact: [] };
-      }
-      const plaintext = await deps.secretStore.load(row.ciphertext, row.id);
-      registerSecrets?.(secretValuesToRedact(parseModelSecret(plaintext)));
-      const retire = retireToReconnectMarker(
-        deps.prisma,
-        deps.secretStore,
-        { userId, spaceId },
-        credential,
-      );
-      const resolveAuth = () =>
-        resolveStoredModelAuth(
-          deps.prisma,
-          deps.secretStore,
-          { userId, spaceId },
-          credential,
-          plaintext,
-          credential.provider,
-        );
-      let resolved: Awaited<ReturnType<typeof resolveAuth>> | undefined;
-      let liveCodex: Awaited<ReturnType<typeof codexLiveModel>> | undefined;
-      const authError = validateModelAuthAvailability(provider, modelId, plaintext);
-      if (authError) {
-        // A statically excluded Codex model may still run when the backend's
-        // per-account catalog lists it for this credential. The catalog path
-        // never refreshes or writes credentials, so resolve inside this lock
-        // first — rotating a stale token the way any run would — then ask.
-        if (deps.codexCatalog && parseModelSecret(plaintext).kind === "oauth") {
-          resolved = await resolveAuth();
-          liveCodex = await codexLiveModel(deps.codexCatalog, userId, resolved.secret, modelId, {
-            waitMs: CODEX_LIVE_RUN_WAIT_MS,
-          });
-        }
-        if (!liveCodex) throw new UnavailableModelForAuthError(authError);
-      }
-      resolved ??= await resolveAuth();
-      if (
-        !liveCodex &&
-        deps.codexCatalog &&
-        provider === CHATGPT_OAUTH_PROVIDER &&
-        resolved.secret.kind === "oauth"
-      ) {
-        liveCodex = await codexLiveModel(deps.codexCatalog, userId, resolved.secret, modelId, {
-          waitMs: CODEX_LIVE_RUN_WAIT_MS,
-        });
-      }
-      assertCompatibleModelEnabled(credential, resolved.secret, modelId);
-      const oauth = resolved.secret.kind === "oauth" ? resolved.secret.credential : undefined;
-      const fields = storedModelRunFields(deps, resolved.secret, provider, modelId, credential);
-      // The live catalog can describe models absent from the bundled catalog.
-      return {
-        ...fields,
-        apiKey: resolved.apiKey,
-        contextWindow: fields.contextWindow ?? liveCodex?.contextWindow,
-        reasoning: liveCodex?.reasoningEfforts.length ? true : fields.reasoning,
-        thinkingLevel: savedThinkingLevel(
-          fields.thinkingLevel,
-          { modelId: credential.defaultModel, thinkingLevel: credential.thinkingLevel },
-          modelId,
-        ),
-        acceptsImages: liveCodex?.supportsImages ?? fields.acceptsImages,
-        oauth,
-        persistOAuth: oauth
-          ? persistRefreshedModelCredential(
-              deps.prisma,
-              deps.secretStore,
-              { userId, spaceId },
-              credential.secretId,
-            )
-          : undefined,
-        refreshOAuth: oauth
-          ? refreshStoredModelCredential(
-              deps.prisma,
-              deps.secretStore,
-              { userId, spaceId },
-              credential,
-              credential.provider,
-            )
-          : undefined,
-        retireOAuth: retire,
-        ownCredential: true,
-        billing: modelBilling({ secret: resolved.secret }),
-        redact: [...secretValuesToRedact(resolved.secret), resolved.apiKey].filter(
-          (value): value is string => Boolean(value),
-        ),
-      };
-    });
+    const secret = await loadStoredModelSecret(
+      deps.prisma,
+      deps.secretStore,
+      userId,
+      credential.secretId,
+    );
+    if (secret.status === "missing") {
+      if (fixedPersonalConnection)
+        throw new ModelConnectionGoneError("Connect that model provider again.");
+      if (requireStoredSecret)
+        throw new ModelConnectionGoneError("Backup model credential is no longer available");
+      return { apiKey: operatorModelKey(deps, provider), redact: [] };
+    }
+    if (secret.status === "unreadable")
+      throw new Error("Stored model credential is corrupt. Connect the provider again.");
+    registerSecrets?.([secret.plaintext]);
+    return { apiKey: secret.plaintext, ownCredential: true, redact: [secret.plaintext] };
   }
   if (requireStoredSecret)
     throw new ModelConnectionGoneError("Backup model credential is no longer available");
-  if (modelCreditOfferings() && !operatorFunded) {
-    if (!(await modelCreditBillingEnabled(deps)))
-      throw new UnavailableModelForAuthError(MISSING_MODEL_RUN_ERROR);
-    // Credits a member chose follow the allowlist like their own connections do.
-    if (!modelProviderAllowed(modelProviderAllowlist(), provider))
-      throw new UnavailableModelForAuthError(MODEL_PROVIDER_NOT_ALLOWED_ERROR);
-    const material = await approvedModelCreditMaterial(
-      deps.prisma,
-      deps.secretStore,
-      provider,
-      modelId,
-    );
-    registerSecrets?.(material!.redact);
-    return material!;
-  }
-  cloudflareProviderEnv({ provider });
-  const admin = !operatorFunded && matchingAdminDeploymentModel(adminSettings, provider, modelId);
+  const admin = matchingAdminDeploymentModel(adminSettings, provider, modelId);
   return {
-    apiKey:
-      admin && !(await modelCreditBillingEnabled(deps))
-        ? await loadAdminDeploymentModelKey(deps.secretStore, admin.cipher)
-        : operatorModelKey(deps, provider),
+    apiKey: admin
+      ? await loadAdminDeploymentModelKey(deps.secretStore, admin.cipher)
+      : operatorModelKey(deps, provider),
     redact: [],
   };
 }
 
 /**
- * Translate resolved credentials and capabilities consistently for every run path. A run that
- * chose no thinking level runs at the model's own, else its connection's for that model.
+ * Translate resolved credentials consistently for every run path. The thinking level is only
+ * the chat, bot or role choice.
  */
 export function resolvedModelRunFields(
   resolved: Awaited<ReturnType<typeof resolveModelKey>>,
@@ -567,40 +218,13 @@ export function resolvedModelRunFields(
 ): Omit<AgentRunRequest["model"], "provider" | "id"> {
   return {
     connectionId: resolved.connectionId,
-    billing: resolved.billing,
-    apiKey: resolved.oauth ? undefined : resolved.apiKey,
-    callObserver: resolved.callObserver,
-    ...(resolved.accountId ? { accountId: resolved.accountId } : {}),
-    ...(resolved.gatewayId ? { gatewayId: resolved.gatewayId } : {}),
-    ...(resolved.projectId ? { projectId: resolved.projectId } : {}),
-    ...(resolved.region ? { region: resolved.region } : {}),
-    ...(resolved.zeroDataRetention ? { zeroDataRetention: true } : {}),
-    baseUrl: resolved.baseUrl,
-    apiProtocol: resolved.apiProtocol,
-    headers: resolved.headers,
-    allowPrivateEndpoint: resolved.allowPrivateEndpoint,
-    cacheCapabilities: resolved.cacheCapabilities,
-    contextWindow: resolved.contextWindow,
-    reasoning: resolved.reasoning,
-    maxTokens: resolved.maxTokens,
-    acceptsImages: resolved.acceptsImages,
-    maxImagesPerPrompt: resolved.maxImagesPerPrompt,
-    thinkingLevel: (thinkingLevel ??
-      resolved.thinkingLevel ??
-      null) as AgentRunRequest["model"]["thinkingLevel"],
-    oauth: resolved.oauth
-      ? {
-          credential: resolved.oauth,
-          persist: resolved.persistOAuth,
-          refresh: resolved.refreshOAuth,
-          retire: resolved.retireOAuth,
-        }
-      : undefined,
+    apiKey: resolved.apiKey,
+    thinkingLevel: (thinkingLevel ?? null) as AgentRunRequest["model"]["thinkingLevel"],
   };
 }
 
 /**
- * A role row's model on its own connection, or on the deployment's for its funded provider.
+ * A role row's model on its own connection, or on the deployment's.
  * The connection is returned with the key so a run can record which one served it.
  */
 export async function resolveConnectedModelKey(
@@ -629,31 +253,15 @@ export async function resolveConnectedModelKey(
         registerSecrets,
       ),
     };
-  const creditOfferingId = creditOfferingFromConnectionId(credentialId);
-  if (creditOfferingId) {
-    const resolved = await resolveModelKey(
-      deps,
-      scope.userId,
-      scope.spaceId,
-      null,
-      provider,
-      modelId,
-      registerSecrets,
-      { creditOfferingId },
-    );
-    return { credential: null, resolved };
-  }
-  const billingEnabled = await modelCreditBillingEnabled(deps);
-  const hostedProvider = billingEnabled ? resolveDeploymentModel().provider : undefined;
   const validationError = await validateConnectedModelChoice(
     deps.prisma,
     deps.secretStore,
     scope,
     provider,
     modelId,
-    { hostedProvider, credentialId, codexCatalog: deps.codexCatalog },
+    { credentialId },
   );
-  if (validationError === PINNED_PROVIDER_NOT_CONNECTED && !credentialId && !billingEnabled) {
+  if (validationError === PINNED_PROVIDER_NOT_CONNECTED && !credentialId) {
     const adminSettings = await deps.prisma.deploymentSettings.findUnique({
       where: { id: "default" },
     });
@@ -680,9 +288,7 @@ export async function resolveConnectedModelKey(
     modelId,
     { credentialId },
   );
-  if (credentialId && !credential) throw new Error(PINNED_PROVIDER_NOT_CONNECTED);
-  if (!credential && provider !== hostedProvider && !approvedModelCreditOffering(provider, modelId))
-    throw new Error(PINNED_PROVIDER_NOT_CONNECTED);
+  if (!credential) throw new Error(PINNED_PROVIDER_NOT_CONNECTED);
   const resolved = await resolveModelKey(
     deps,
     scope.userId,
@@ -766,15 +372,9 @@ export async function resolveRunModel(
     override,
     overrideCredential,
     main,
-    hostedProvider: (await modelCreditBillingEnabled(deps))
-      ? resolveDeploymentModel().provider
-      : undefined,
     defaults: {
       settings,
       deployment: deps.deploymentModelConfigured ? resolveDeploymentModel() : null,
-      unspentCreditGrant:
-        (await modelCreditBillingEnabled(deps)) &&
-        (await memberHoldsUnspentCreditGrant(deps.prisma, scope)),
     },
   });
   const { credential, thinkingLevel } = selected;
@@ -798,10 +398,7 @@ export async function resolveRunModel(
       adminSettings: settings,
       connectionId: selected.connectionId,
       fixedPersonalConnection: selected.fixedPersonalConnection,
-      creditOfferingId: creditOfferingFromConnectionId(selected.connectionId),
-      requireStoredSecret: Boolean(
-        selected.connectionId && !creditOfferingFromConnectionId(selected.connectionId),
-      ),
+      requireStoredSecret: Boolean(selected.connectionId),
     },
   );
   return {

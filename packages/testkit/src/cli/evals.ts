@@ -4,7 +4,13 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import type { AgentContextStrategy, AgentRunRequest } from "@rakazo/adapter-kit";
-import { ModelConnectInputSchema, ReplyModeSchema } from "@rakazo/contracts";
+import { agentRuntimeKind } from "@rakazo/adapters/agent-runtime-kind";
+import { defaultModelId } from "@rakazo/adapters/default-model-env";
+import {
+  DEFAULT_MODEL_CONTEXT_WINDOW,
+  ModelConnectInputSchema,
+  ReplyModeSchema,
+} from "@rakazo/contracts";
 import { loadRootEnv } from "@rakazo/core/node/load-root-env";
 import { z } from "zod";
 import type { EvalCase } from "../evals/cases.js";
@@ -18,25 +24,15 @@ import {
   PRODUCT_JUDGE_VERSION,
   wakesRoutines,
 } from "../evals/cases.js";
-import {
-  caseFingerprint,
-  caseKey,
-  codeRevision,
-  firstRequestFetch,
-  requestBodyFetch,
-  runFingerprint,
-  workingDiffHash,
-} from "../evals/fingerprint.js";
-import { regradeTrial } from "../evals/grading.js";
+import { codeRevision, workingDiffHash } from "../evals/fingerprint.js";
 import { GROUP_ROUTING_EVAL_CASES, GROUP_ROUTING_FIXTURE_VERSION } from "../evals/group-routing.js";
 import { HISTORY_FIXTURE_VERSION, HISTORY_JUDGE_VERSION } from "../evals/history-fixtures.js";
 import type { DiagnosticToolObservation, HistoryDiagnostic } from "../evals/history-observer.js";
 import { observeSyntheticHistory } from "../evals/history-observer.js";
 import type { EvalJudge, JudgeInput } from "../evals/judge.js";
 import { createEvalJudge, judgeSettings } from "../evals/judge.js";
-import type { CacheDecisionMeasurement, EvalPricing, MeasuredCall } from "../evals/measurement.js";
+import type { EvalPricing, MeasuredCall } from "../evals/measurement.js";
 import { measureCalls, SpendBudget, validatePricing } from "../evals/measurement.js";
-import type { TrialResult } from "../evals/report.js";
 import {
   emptyTrial,
   holdBackJudged,
@@ -46,7 +42,6 @@ import {
   validateControls,
 } from "../evals/report.js";
 import { ROUTINE_MODE_SUITE } from "../evals/routine-mode.js";
-import type { CasePlan } from "../evals/run-store.js";
 import { RunStore } from "../evals/run-store.js";
 import {
   APPS_EVAL_CASES,
@@ -126,8 +121,6 @@ import {
   WEBHOOK_SILENCE_JUDGE_VERSION,
 } from "../evals/suites/webhook-silence.js";
 import type { ObservedToolCall, ObservedToolList } from "../evals/tool-calls.js";
-import type { DiagnosticWireObservation } from "../evals/wire-observer.js";
-import { diagnosticWireFetch } from "../evals/wire-observer.js";
 import { APPROVAL_OPTIONS, refuseApprovalOptions, runApprovalSuite } from "./approval-eval.js";
 import type { DisposablePostgres } from "./postgres.js";
 import { disposableDatabaseEnv, startPostgres } from "./postgres.js";
@@ -139,11 +132,9 @@ async function main() {
       strategy: { type: "string", multiple: true },
       pricing: { type: "string" },
       "cache-probe": { type: "boolean", default: false },
-      "cache-capabilities": { type: "string" },
       "spend-cap-usd": { type: "string", default: "5" },
       live: { type: "boolean", default: false },
       "stop-on-failure": { type: "boolean", default: false },
-      "wire-diagnostics": { type: "boolean", default: false },
       list: { type: "boolean", default: false },
       connection: { type: "string" },
       "judge-connection": { type: "string" },
@@ -151,21 +142,16 @@ async function main() {
       provider: { type: "string" },
       model: { type: "string" },
       "api-key-env": { type: "string" },
-      "base-url": { type: "string" },
-      /** JSON object merged into every eval model request body, such as a gateway's routing. */
-      "request-body": { type: "string" },
-      "context-window": { type: "string" },
-      "max-output-tokens": { type: "string" },
       trials: { type: "string", default: "1" },
       case: { type: "string", multiple: true },
       "cases-file": { type: "string" },
       "timeout-ms": { type: "string", default: "180000" },
       "max-tool-calls": { type: "string", default: "30" },
+      runtime: { type: "string", default: "mastra" },
       "reply-mode": { type: "string" },
       output: { type: "string", default: "test-report/evals/report.json" },
-      /** A private folder of finished runs; reuses stored trials whose fingerprint matches. */
+      /** A private folder of finished runs. */
       store: { type: "string" },
-      fresh: { type: "boolean", default: false },
       /** Adds an existing report file to the store, without running anything. */
       import: { type: "string" },
       label: { type: "string" },
@@ -182,7 +168,6 @@ async function main() {
     console.log(`Stored ${entry.legacy ? "legacy " : ""}run ${entry.fingerprint}`);
     return;
   }
-  if (values.fresh && !store) throw new Error("--fresh only applies with --store");
   refuseApprovalOptions(values);
   if (values.suite === "approval")
     return runApprovalSuite(values, {
@@ -300,8 +285,6 @@ async function main() {
     : suite.fixtureVersion;
   if (new Set(cases.map((c) => c.id)).size !== cases.length)
     throw new Error("Case ids must be unique across the suite and --cases-file");
-  if (values["wire-diagnostics"] && values.suite !== "history")
-    throw new Error("Synthetic wire diagnostics require the history suite");
   const strategies = [...new Set(values.strategy?.length ? values.strategy : ["current"])];
   if (
     strategies.some(
@@ -343,19 +326,15 @@ async function main() {
   const output = path.resolve(values.output!);
   let budget: SpendBudget | undefined;
   let probeTotals: { costUsd: number | null; modelCalls: number } | undefined;
-  const standIns: TrialResult[] = [];
   const judgeCalls = new Map<string, MeasuredCall>();
   const report = {
     version: 2,
     kind: "real-model-product-eval",
     suite: values.suite!,
     startedAt: new Date().toISOString(),
-    model: values.model ?? process.env.PI_DEFAULT_MODEL ?? null,
+    model: values.model ?? defaultModelId() ?? null,
     provider: values.provider ?? null,
-    modelLimits: {
-      contextWindow: values["context-window"] ? Number(values["context-window"]) : null,
-      maxOutputTokens: values["max-output-tokens"] ? Number(values["max-output-tokens"]) : null,
-    },
+    modelLimits: { contextWindow: DEFAULT_MODEL_CONTEXT_WINDOW, maxOutputTokens: null },
     controls,
     replyMode: replyMode.data,
     strategy: strategies.length === 1 ? strategies[0] : "comparison",
@@ -372,15 +351,6 @@ async function main() {
     ),
     codeRevision: codeRevision(),
     workingDiffHash: workingDiffHash(),
-    /**
-     * Per case and strategy: a hash of the first model request as sent (ids and dates
-     * normalized), the model settings, the case's fixture version and data, and the trial
-     * controls. The run's combines them. The judge is separate, so a new rubric regrades.
-     */
-    fingerprint: {
-      run: null as string | null,
-      cases: {} as Record<string, string | null>,
-    },
     promptOrder: "stable guidance before changing context",
     pricing: null as EvalPricing | null,
     judge: null as null | {
@@ -418,19 +388,14 @@ async function main() {
     summary: summarize(trials),
   };
   const save = () => {
-    report.fingerprint.run = runFingerprint(report.fingerprint.cases);
     report.summary = summarize(report.trials);
     if (report.judge) {
       const measured = measureCalls([...judgeCalls.values()], report.judge.pricing ?? undefined);
       report.judge.modelCalls = measured.modelCalls;
       report.judge.costUsd = measured.costUsd;
     }
-    // Only new spend: stored trials were paid for by the run that made them, and a stand-in pays
-    // only for calls before its first turn, since the calls it stopped never reached the provider.
-    const attempted = [
-      ...trials.filter((trial) => trial.status !== "not-run" && !trial.origin),
-      ...standIns.filter((trial) => (trial.costUsd ?? 0) > 0),
-    ];
+    // Only new spend: stored trials were paid for by the run that made them.
+    const attempted = trials.filter((trial) => trial.status !== "not-run" && !trial.origin);
     const costs = [
       ...attempted.map((trial) => trial.costUsd),
       ...(probeTotals ? [probeTotals.costUsd] : []),
@@ -468,17 +433,13 @@ async function main() {
     ? readConnection(values.connection)
     : {
         provider: values.provider,
-        modelId: values.model ?? process.env.PI_DEFAULT_MODEL,
+        modelId: values.model ?? defaultModelId(),
         apiKey: values["api-key-env"] ? process.env[values["api-key-env"]] : undefined,
-        baseUrl: values["base-url"],
-        cacheCapabilities: values["cache-capabilities"]
-          ? readConnection(values["cache-capabilities"])
-          : undefined,
-        contextWindow: values["context-window"] ? Number(values["context-window"]) : undefined,
-        maxTokens: values["max-output-tokens"] ? Number(values["max-output-tokens"]) : undefined,
         label: "Eval model",
       };
   const { personalCliRuntime } = await import("@rakazo/adapters/personal-cli-runtime");
+  const runtimes = await import("@rakazo/adapters/agent-runtime-factory");
+  const subjectRuntime = agentRuntimeKind(values.runtime);
   /**
    * A connection, and for a model the person runs through their own signed-in CLI, how to route
    * calls to it. That model needs no key. Every account in this run's disposable database is a
@@ -490,7 +451,7 @@ async function main() {
     const onPlan =
       named.success &&
       named.data.modelId?.trim() &&
-      personalCliRuntime(named.data.provider, named.data.modelId, async () => undefined);
+      personalCliRuntime(named.data.provider, async () => undefined);
     if (onPlan) return { connection: named.data, onPlan };
     const parsed = ModelConnectInputSchema.safeParse(raw);
     return parsed.success && parsed.data.modelId?.trim()
@@ -500,13 +461,9 @@ async function main() {
   const subject = readModel(rawConnection);
   if (!subject)
     return notRun(
-      "A valid model connection is required: --connection with models/connect JSON, or --provider --model --api-key-env (and --base-url for compatible servers). All trials remain not-run.",
+      "A valid model connection is required: --connection with models/connect JSON, or --provider --model --api-key-env. All trials remain not-run.",
     );
   const subjectOnPlan = subject.onPlan;
-  if (subjectOnPlan && (subject.connection.contextWindow || subject.connection.maxTokens))
-    return notRun(
-      "A model on your own plan runs with its own context and output limits; drop them. All trials remain not-run.",
-    );
   // Usage on the person's own plan has no per-token price: its cost stays unknown, never $0.
   let pricing: EvalPricing | undefined;
   try {
@@ -521,18 +478,10 @@ async function main() {
   }
   report.pricing = pricing ?? null;
   budget = new SpendBudget(report.spendCapUsd, pricing);
-  const liveBudget = budget;
   const connection = subject.connection;
-  const requestBody = values["request-body"]
-    ? z.record(z.string(), z.unknown()).parse(JSON.parse(values["request-body"]))
-    : undefined;
   report.model = connection.modelId!;
   report.provider = connection.provider;
-  Object.assign(report, { cacheCapabilities: connection.cacheCapabilities ?? null });
-  report.modelLimits = {
-    contextWindow: connection.contextWindow ?? null,
-    maxOutputTokens: connection.maxTokens ?? null,
-  };
+  Object.assign(report, { cacheCapabilities: null });
   let judge: EvalJudge | undefined;
   let heldBack = new Set<string>();
   const judged = new Set(selected.filter((c) => c.judge).map((c) => c.id));
@@ -582,9 +531,6 @@ async function main() {
     const judgeModel = {
       ...judgeConnection,
       id: judgeConnection.modelId!,
-      allowPrivateEndpoint: true,
-      maxImagesPerPrompt: judgeConnection.maxImagesPerPrompt ?? undefined,
-      maxTokens: judgeConnection.maxTokens ?? 2048,
     };
     report.judge = {
       model: judgeConnection.modelId!,
@@ -596,26 +542,7 @@ async function main() {
       modelCalls: 0,
       costUsd: null,
     };
-    const { PiAgentRuntime } = await import("../../../adapters/src/runtime/pi/pi-runtime.ts");
-    const runtime = new PiAgentRuntime({
-      modelCallObserver: {
-        beforeCall: (call) => {
-          if (
-            call.provider !== judgeConnection.provider ||
-            call.modelId !== judgeConnection.modelId
-          )
-            throw new Error("Judge model has no configured pricing");
-          if (!judgePricing) return liveBudget.reserveCostBound(0);
-          return liveBudget.reserve(
-            call.inputTokensEstimate,
-            call.maxOutputTokens,
-            call.cacheWriteRetention,
-            judgePricing,
-          );
-        },
-        afterCall: (id, usage) => liveBudget.settleUsage(id, usage),
-      },
-    });
+    const runtime = await runtimes.createAgentRuntime("mastra");
     const collect: NonNullable<AgentRunRequest["onUsage"]> = (usage) => {
       if (usage.callId) judgeCalls.set(usage.callId, { id: usage.callId, ...usage });
     };
@@ -624,7 +551,7 @@ async function main() {
       judgeModel,
       collect,
     );
-    const judgeSecrets = [judgeConnection.apiKey ?? "", judgeConnection.baseUrl ?? ""];
+    const judgeSecrets = [judgeConnection.apiKey ?? ""];
     judge = async (input, signal) => {
       try {
         const verdict = await rawJudge(input, signal);
@@ -658,46 +585,15 @@ async function main() {
   save();
   if (values["cache-probe"]) {
     if (!pricing) return notRun("The cache probe prices each call, so it needs --pricing");
-    const { PiAgentRuntime } = await import("../../../adapters/src/runtime/pi/pi-runtime.ts");
     const { runCachePrefixProbe } = await import("../evals/cache-probe.js");
-    const decisions: CacheDecisionMeasurement[] = [];
-    const runtime = new PiAgentRuntime({
-      onContextDecision: (decision) => {
-        const measured = measureCalls([{ id: "call", ...decision.usage }], pricing);
-        decisions.push({
-          predictedCache: decision.predictedCache,
-          observedReuse: decision.observedReuse,
-          estimatedInputTokens: decision.estimatedInputTokens,
-          droppedMessages: decision.droppedMessages,
-          truncatedToolResults: decision.truncatedToolResults,
-          costUsd: measured.costUsd,
-          cacheReadTokens: decision.usage.cacheReadTokens ?? null,
-        });
-      },
-      modelCallObserver: {
-        beforeCall: (call) => {
-          if (call.provider !== connection.provider || call.modelId !== connection.modelId)
-            throw new Error("Eval model has no configured pricing");
-          return liveBudget.reserve(
-            call.inputTokensEstimate,
-            call.maxOutputTokens,
-            call.cacheWriteRetention,
-          );
-        },
-        afterCall: (id, usage) => liveBudget.settleUsage(id, usage),
-      },
-    });
+    const runtime = await runtimes.createAgentRuntime("mastra");
     const probe = await runCachePrefixProbe(
       runtime,
       {
         ...connection,
         id: connection.modelId!,
-        allowPrivateEndpoint: true,
-        maxImagesPerPrompt: connection.maxImagesPerPrompt ?? undefined,
-        maxTokens: connection.maxTokens ?? undefined,
       },
       pricing,
-      decisions,
     );
     trials.length = 0;
     probeTotals = probe;
@@ -731,6 +627,7 @@ async function main() {
   // This CLI owns a disposable database. Never migrate or evaluate against an inherited database.
   const dataDir = mkdtempSync(path.join(tmpdir(), "rakazo-evals-"));
   let postgres: DisposablePostgres | undefined;
+  let memoryPool: { end(): Promise<void> } | undefined;
   let stopRequested = false;
   const stop = new AbortController();
   const requestStop = () => {
@@ -755,7 +652,7 @@ async function main() {
       SIGNUPS_ENABLED: "true",
       SIGNUP_ALLOWLIST: "",
       SANDBOX_PROVIDER: "fake",
-      AGENT_RUNTIME: "pi",
+      AGENT_RUNTIME: "mastra",
       DATA_DIR: dataDir,
       MAX_TOOL_CALLS_PER_TURN: String(controls.maxToolCalls),
       WEB_PROVIDER: "fake",
@@ -778,14 +675,10 @@ async function main() {
       MODEL_API_KEY: "",
       // Configured the way a self-hosted server runs its model through the CLI.
       ...(subjectOnPlan && {
-        PI_DEFAULT_PROVIDER: connection.provider,
-        PI_DEFAULT_MODEL: connection.modelId,
-        PI_DEFAULT_CREDENTIALS: "host",
+        DEFAULT_MODEL_PROVIDER: connection.provider,
+        DEFAULT_MODEL: connection.modelId,
+        DEFAULT_MODEL_CREDENTIALS: "host",
       }),
-      // A developer .env with Stripe keys would put the disposable app behind billing.
-      STRIPE_SECRET_KEY: "",
-      STRIPE_WEBHOOK_SECRET: "",
-      STRIPE_PRICE_ID: "",
     });
     execFileSync("pnpm", ["--filter", "@rakazo/db", "generate"], {
       stdio: "pipe",
@@ -798,35 +691,12 @@ async function main() {
     // Import runtime modules only after generation; their barrel exports load Prisma.
     const { createApp } = await import("@rakazo/api/app");
     const { runTrial } = await import("../evals/runner.js");
-    const { dispatcherFetch, PiAgentRuntime } = await import("@rakazo/adapters");
     const { EvalSandboxProvider } = await import("../evals/sandbox.js");
     const { observeToolCalls } = await import("../evals/tool-calls.js");
-    type StoredPlan = Exclude<CasePlan, { kind: "run" }>;
-    const plans = new Map<string, CasePlan>();
-    const fromStore = async (
-      plan: StoredPlan,
-      trial: number,
-      scenario: EvalCase,
-    ): Promise<TrialResult> => {
-      const source = plan.trials.find((t) => t.trial === trial)!;
-      const origin = {
-        kind: plan.kind === "reuse" ? ("reused" as const) : ("regraded" as const),
-        fingerprint: plan.from.fingerprint,
-        startedAt: plan.from.startedAt,
-      };
-      if (plan.kind === "regrade")
-        return {
-          ...(await regradeTrial(scenario, source, judge, controls.timeoutMs)),
-          trial,
-          origin,
-        };
-      // A trial reused again still names the run that paid for it.
-      return {
-        ...structuredClone(source),
-        trial,
-        origin: source.origin?.kind === "reused" ? source.origin : origin,
-      };
-    };
+    // Mastra keeps each chat on the eval database, as the app's runtime does, so clearing a chat
+    // forgets it.
+    const pool = (await import("@rakazo/db")).createPool(databaseUrl);
+    memoryPool = pool;
     for (let i = 0; i < trials.length; i++) {
       if (heldBack.has(trials[i]!.caseId)) continue;
       if (stopRequested) {
@@ -838,216 +708,99 @@ async function main() {
       }
       const planned = trials[i]!;
       const scenario = selected.find((c) => c.id === planned.caseId)!;
-      const wireDiagnostics: DiagnosticWireObservation[] = [];
-      const observeWire =
-        values["wire-diagnostics"] &&
-        (scenario.id === "history-1000-long-tool-loop" ||
-          scenario.id === "history-10000-long-tool-loop");
-      const key = caseKey(scenario.id, planned.strategy);
-      const known = plans.get(key);
-      // Set when this trial's first request matches a stored run: the run stops before it is sent.
-      const stored: { plan?: StoredPlan } =
-        known && known.kind !== "run" && known.trials.some((t) => t.trial === planned.trial)
-          ? { plan: known }
-          : {};
-      const fingerprintedFetch = firstRequestFetch(
-        observeWire
-          ? diagnosticWireFetch(dispatcherFetch, connection.modelId!, wireDiagnostics)
-          : dispatcherFetch,
-        connection.modelId!,
-        (body) => {
-          const fingerprint = caseFingerprint({
-            request: body,
-            connection,
-            caseVersion: report.caseFixtureVersions[scenario.id] ?? fixtureVersion,
-            scenario,
-            strategy: planned.strategy!,
-            replyMode: replyMode.data,
-            maxToolCalls: controls.maxToolCalls,
-          });
-          const seen = report.fingerprint.cases[key];
-          // A case whose first request differs between trials has no stable fingerprint.
-          report.fingerprint.cases[key] =
-            seen === undefined || seen === fingerprint ? fingerprint : null;
-          if (plans.has(key)) return true;
-          const plan: CasePlan =
-            store && !values.fresh
-              ? store.plan({
-                  scenario,
-                  trials: controls.trials,
-                  strategy: planned.strategy!,
-                  fingerprint,
-                  judge: report.judge,
-                })
-              : { kind: "run" };
-          plans.set(key, plan);
-          if (plan.kind === "run" || !plan.trials.some((t) => t.trial === planned.trial))
-            return true;
-          stored.plan = plan;
-          return liveBudget.refuse();
-        },
-        scenario,
-      );
-      const modelFetch = requestBody
-        ? requestBodyFetch(fingerprintedFetch, connection.modelId!, requestBody)
-        : fingerprintedFetch;
-      if (!stored.plan) {
-        const ran = {
-          ...(await runTrial(scenario, planned.trial, {
-            ...controls,
-            replyMode: replyMode.data,
-            connection,
-            deploymentModel: Boolean(subjectOnPlan),
-            pricing,
-            judge,
-            createApp: async (composio, messaging, witnesses, site) => {
-              const sandbox = new EvalSandboxProvider(scenario.computer);
-              let acceptingCalls = true;
-              const cacheDecisions: CacheDecisionMeasurement[] = [];
-              const runtime = new PiAgentRuntime({
-                modelFetch,
-                onContextDecision: (decision) => {
-                  const measured = measureCalls([{ id: "call", ...decision.usage }], pricing);
-                  cacheDecisions.push({
-                    predictedCache: decision.predictedCache,
-                    observedReuse: decision.observedReuse,
-                    estimatedInputTokens: decision.estimatedInputTokens,
-                    droppedMessages: decision.droppedMessages,
-                    truncatedToolResults: decision.truncatedToolResults,
-                    costUsd: measured.costUsd,
-                    cacheReadTokens: decision.usage.cacheReadTokens ?? null,
-                  });
-                },
-                modelCallObserver: {
-                  // Other models the product calls, such as the Auto Review checker, run too, but
-                  // only ever at their own pricing: the eval model's rates would undercharge them
-                  // whenever their provider reports no cost.
-                  beforeCall: ({
-                    inputTokensEstimate,
-                    maxOutputTokens,
-                    provider,
-                    modelId,
-                    cacheWriteRetention,
-                    maxCostUsd,
-                  }) => {
-                    if (!acceptingCalls || stored.plan)
-                      throw new Error("Eval trial stopped scheduling inference");
-                    if (provider === connection.provider && modelId === connection.modelId)
-                      return pricing
-                        ? liveBudget.reserve(
-                            inputTokensEstimate,
-                            maxOutputTokens,
-                            cacheWriteRetention,
-                          )
-                        : liveBudget.reserveCostBound(0);
-                    if (typeof maxCostUsd !== "number")
-                      throw new Error("Other model has no configured pricing");
-                    return liveBudget.reserveCostBound(maxCostUsd);
-                  },
-                  afterCall: (id, usage) => liveBudget.settleUsage(id, usage),
-                },
-              });
-              const historyDiagnostics: HistoryDiagnostic[] = [];
-              const toolLoopDiagnostics: DiagnosticToolObservation[] = [];
-              const observedRuntime = observeSyntheticHistory(
-                subjectOnPlan ? subjectOnPlan(runtime) : runtime,
-                historyDiagnostics,
-                [connection.apiKey ?? "", connection.baseUrl ?? ""],
-                toolLoopDiagnostics,
-              );
-              const toolCallObservations: ObservedToolCall[] = [];
-              const toolLists: ObservedToolList[] = [];
-              const handles = await createApp({
-                runtime: observeToolCalls(observedRuntime, toolCallObservations, toolLists),
-                contextStrategy: planned.strategy as AgentContextStrategy,
-                sandbox,
-                databaseUrl,
-                realtimeDatabaseUrl: databaseUrl,
-                dataDir: path.join(dataDir, `${scenario.id}-${planned.strategy}-${planned.trial}`),
-                sandboxProvider: "fake",
-                agentRuntime: "pi",
-                wakeupDriver: "memory",
-                composio,
-                messaging,
-                web: composio.web,
-                ...(site ? { browser: site } : {}),
-                ...(scenario.botEmail ? { inboundEmail: EVAL_INBOUND_EMAIL } : {}),
-                ...(wakesRoutines(scenario)
-                  ? witnesses
-                  : advancesClock(scenario)
-                    ? { now: witnesses.now }
-                    : {}),
-                messagingOpenSignup: false,
-                defaultProvider: connection.provider,
-                defaultModel: connection.modelId!,
-                deploymentModelKey: undefined,
-                composioApiKey: undefined,
-                cursorApiKey: undefined,
-                cloudAgentProvider: "none",
-                signupsEnabled: "true",
-                signupAllowlist: "",
-                // The operator runs evals against the model server they chose, often on loopback.
-                mcpAllowPrivateEndpoint: true,
-                emailEmulator: true,
-                // Purchase tools appear only for a case that connects a wallet.
-                paymentWalletProvider: "emulator",
-                pipedreamClientId: undefined,
-                pipedreamClientSecret: undefined,
-                pipedreamProjectId: undefined,
-                smtpUrl: undefined,
-                emailProvider: "none",
-                emailApiKey: undefined,
-                emailFrom: undefined,
-                sendblueApiKeyId: undefined,
-                sendblueApiSecret: undefined,
-                slackBotToken: undefined,
-                whatsappAccessToken: undefined,
-                telegramBotToken: undefined,
-                larkAppId: undefined,
-                mcpStdioEnabled: false,
-                mcpStdioAllowedCommands: [],
-              });
-              return {
-                ...handles,
-                harnessIssues: sandbox.harnessIssues,
-                cacheDecisions,
-                historyDiagnostics,
-                toolLoopDiagnostics,
-                toolCallObservations,
-                toolLists,
-                finalizeBackground: async () => {
-                  acceptingCalls = false;
-                  await handles.jobs.close();
-                },
-                stop: async () => {
-                  acceptingCalls = false;
-                  await handles.stop();
-                },
-                awaitIdle: async () => {
-                  if (!handles.awaitIdle) throw new Error("Eval queue cannot await idle");
-                  await handles.awaitIdle();
-                },
-              };
-            },
-          })),
-          strategy: planned.strategy,
-          ...(observeWire ? { wireDiagnostics } : {}),
-        };
-        // A stand-in whose cleanup failed is kept, so the checks below stop the run.
-        if (!stored.plan || ran.cleanupFailed) {
-          trials[i] = ran;
-          stored.plan = undefined;
-        } else standIns.push(ran);
-      }
-      if (stored.plan)
-        trials[i] = {
-          ...(await fromStore(stored.plan, planned.trial, scenario)),
-          strategy: planned.strategy,
-        };
+      trials[i] = {
+        ...(await runTrial(scenario, planned.trial, {
+          ...controls,
+          replyMode: replyMode.data,
+          connection,
+          deploymentModel: Boolean(subjectOnPlan),
+          pricing,
+          judge,
+          createApp: async (composio, messaging, witnesses, site) => {
+            const sandbox = new EvalSandboxProvider(scenario.computer);
+            const runtime = await runtimes.createAgentRuntime(subjectRuntime, { pool });
+            const historyDiagnostics: HistoryDiagnostic[] = [];
+            const toolLoopDiagnostics: DiagnosticToolObservation[] = [];
+            const observedRuntime = observeSyntheticHistory(
+              subjectOnPlan ? subjectOnPlan(runtime) : runtime,
+              historyDiagnostics,
+              [connection.apiKey ?? ""],
+              toolLoopDiagnostics,
+            );
+            const toolCallObservations: ObservedToolCall[] = [];
+            const toolLists: ObservedToolList[] = [];
+            const handles = await createApp({
+              runtime: observeToolCalls(observedRuntime, toolCallObservations, toolLists),
+              contextStrategy: planned.strategy as AgentContextStrategy,
+              sandbox,
+              databaseUrl,
+              realtimeDatabaseUrl: databaseUrl,
+              dataDir: path.join(dataDir, `${scenario.id}-${planned.strategy}-${planned.trial}`),
+              sandboxProvider: "fake",
+              agentRuntime: "mastra",
+              wakeupDriver: "memory",
+              composio,
+              messaging,
+              web: composio.web,
+              ...(site ? { browser: site } : {}),
+              ...(scenario.botEmail ? { inboundEmail: EVAL_INBOUND_EMAIL } : {}),
+              ...(wakesRoutines(scenario)
+                ? witnesses
+                : advancesClock(scenario)
+                  ? { now: witnesses.now }
+                  : {}),
+              messagingOpenSignup: false,
+              defaultProvider: connection.provider,
+              defaultModel: connection.modelId!,
+              deploymentModelKey: undefined,
+              composioApiKey: undefined,
+              cursorApiKey: undefined,
+              cloudAgentProvider: "none",
+              signupsEnabled: "true",
+              signupAllowlist: "",
+              // The operator runs evals against the model server they chose, often on loopback.
+              mcpAllowPrivateEndpoint: true,
+              emailEmulator: true,
+              // Purchase tools appear only for a case that connects a wallet.
+              paymentWalletProvider: "emulator",
+              pipedreamClientId: undefined,
+              pipedreamClientSecret: undefined,
+              pipedreamProjectId: undefined,
+              smtpUrl: undefined,
+              emailProvider: "none",
+              emailApiKey: undefined,
+              emailFrom: undefined,
+              sendblueApiKeyId: undefined,
+              sendblueApiSecret: undefined,
+              slackBotToken: undefined,
+              whatsappAccessToken: undefined,
+              telegramBotToken: undefined,
+              larkAppId: undefined,
+              mcpStdioEnabled: false,
+              mcpStdioAllowedCommands: [],
+            });
+            return {
+              ...handles,
+              harnessIssues: sandbox.harnessIssues,
+              historyDiagnostics,
+              toolLoopDiagnostics,
+              toolCallObservations,
+              toolLists,
+              finalizeBackground: () => handles.jobs.close(),
+              stop: () => handles.stop(),
+              awaitIdle: async () => {
+                if (!handles.awaitIdle) throw new Error("Eval queue cannot await idle");
+                await handles.awaitIdle();
+              },
+            };
+          },
+        })),
+        strategy: planned.strategy,
+      };
       save();
       const result = trials[i]!;
       console.log(
-        `${result.caseId} ${result.strategy} trial ${result.trial}: ${result.origin ? `${result.origin.kind} ` : ""}${result.status}${result.category ? ` (${result.category})` : ""}; ${result.toolCalls} tool calls; ${result.latencyMs}ms`,
+        `${result.caseId} ${result.strategy} trial ${result.trial}: ${result.status}${result.category ? ` (${result.category})` : ""}; ${result.toolCalls} tool calls; ${result.latencyMs}ms`,
       );
       if (values["stop-on-failure"] && result.status === "failed") {
         for (const remaining of trials.slice(i + 1))
@@ -1068,16 +821,16 @@ async function main() {
     }
     if (trials.some((r) => r.status !== "passed")) process.exitCode = 1;
     if (store) {
-      const fresh = trials.filter((t) => t.status !== "not-run" && t.origin?.kind !== "reused");
-      if (fresh.length) {
+      if (trials.some((t) => t.status !== "not-run")) {
         const entry = store.save(report);
         console.log(`Stored run ${entry.fingerprint} (${entry.path})`);
-      } else console.log("Every trial came from the store; nothing new to save");
+      }
     }
   } finally {
     process.off("SIGINT", requestStop);
     process.off("SIGTERM", requestStop);
     try {
+      await memoryPool?.end();
       await postgres?.stop();
     } finally {
       rmSync(dataDir, { recursive: true, force: true });

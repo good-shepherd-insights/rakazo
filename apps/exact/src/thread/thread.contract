@@ -53,8 +53,6 @@ component ThreadPane
     jumped: action
     openPage: action
     setupRevision: number
-    invite: bool
-    openInvite: action
     openImport: action
     meetings: bool
     openMeetings: action
@@ -796,13 +794,6 @@ component ThreadPane
             IconButton(symbol="symbol:calendar", label="Meetings", fill="transparent", press=openMeetings, testId="open-meetings")
           if shownChat.kind == "bot" and callsAvailable and voiceCall.id == "" and not voiceCall.starting and not holdingPrevious
             SettingsButton(label="Call", kind="secondary", enabled=true, press=dialVoiceCall(id, shownChat.name), testId="start-voice-call")
-          if invite and shownChat.kind == "bot"
-            button press=openInvite appearance="none" width="control.sm" height="control.sm" border-radius="radius.full"
-              display="flex" align-items="center" justify-content="center" background-color="transparent"
-              aria-label="Invite a friend" testId="open-invite"
-              :active
-                opacity = 0.6
-              image "symbol:follow" color="muted-foreground" font="-exact-subheadline"
           button press=openFind appearance="none" width="control.sm" height="control.sm" border-radius="radius.full"
             display="flex" align-items="center" justify-content="center" background-color="transparent"
             color="muted-foreground" aria-label="Find in chat" aria-keyshortcuts="Meta+F Control+F" testId="open-find"

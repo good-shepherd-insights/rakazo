@@ -1,14 +1,20 @@
 import type { Actor } from "@rakazo/contracts";
-import { canonicalPiProviderId } from "@rakazo/contracts";
-import { connectedModelChoices as pickerModelChoices } from "@rakazo/core";
-import { listAvailablePiCatalog } from "../runtime/pi/models/pi-catalog-availability.js";
-import type { PiCatalogEntry } from "../runtime/pi/models/pi-models.js";
-import { listPiCatalog, offeredCatalog } from "../runtime/pi/models/pi-models.js";
-import { listModelCredentials } from "./model-credential-list.js";
+import { canonicalProviderId } from "@rakazo/contracts";
+import { popularModelProvidersFirst } from "@rakazo/core";
+import {
+  GatewayRegistry,
+  getProviderConfig,
+} from "../providers/agent-runtime/mastra/mastra-model-registry.js";
 import type { BotModelChangeDeps } from "./model-selection.js";
-import { modelCredentialAuthKindsForSpace, spaceCanRunCatalogModel } from "./model-selection.js";
+import { modelCredentialAuthKindsForSpace } from "./model-selection.js";
 
-export type ModelChoice = Pick<PiCatalogEntry, "provider" | "providerName" | "id" | "label">;
+export type ModelChoice = { provider: string; id: string; name: string };
+
+/** Every model in Mastra's registry, named by its id. */
+const registryChoices = (): ModelChoice[] =>
+  Object.entries(GatewayRegistry.getInstance().getProviders()).flatMap(([provider, config]) =>
+    config.models.map((id) => ({ provider, id, name: id })),
+  );
 
 export type ModelChoiceResult =
   | { ok: true; provider: string; model: string }
@@ -22,45 +28,16 @@ const ECHOED_QUERY_LIMIT = 200;
 export const echoedQuery = (query: string) =>
   query.length > ECHOED_QUERY_LIMIT ? `${query.slice(0, ECHOED_QUERY_LIMIT)}…` : query;
 
-/**
- * The models this user can run: the catalog models their connections, or hosted credits, can
- * run, then the models a connection names itself (a custom server's ids, or one typed in), as
- * the model pickers list them.
- */
+/** The catalog models this user's connections can run, as the model pickers list them. */
 export async function connectedModelChoices(
-  deps: Pick<BotModelChangeDeps, "prisma" | "secretStore" | "hostedProvider">,
+  deps: Pick<BotModelChangeDeps, "prisma" | "secretStore">,
   scope: Pick<Actor, "userId" | "spaceId">,
 ): Promise<ModelChoice[]> {
-  const [auth, credentials] = await Promise.all([
-    modelCredentialAuthKindsForSpace(deps.prisma, deps.secretStore, scope, deps.hostedProvider),
-    listModelCredentials(deps, scope, { runnable: true }),
-  ]);
-  const catalog = offeredCatalog(listAvailablePiCatalog(auth.byProvider, auth.byModel)).filter(
-    (entry) => {
-      if (entry.placeholder || !spaceCanRunCatalogModel(auth, entry)) return false;
-      const kind = auth.byModel[entry.provider]?.[entry.id] ?? auth.byProvider[entry.provider];
-      return kind !== undefined && kind !== "disconnected";
-    },
-  );
-  const listed = new Set(catalog.map(choiceKey));
-  // Bundled models stay as the catalog above judged them; only a connection's own ids are added.
-  const bundled = new Set(
-    listPiCatalog()
-      .filter((entry) => !entry.placeholder)
-      .map(choiceKey),
-  );
-  // Only a connection that lists the ids it serves adds them; others run what the catalog lists.
-  const servers = credentials.filter((c) => c.enabledModelIds !== undefined);
-  const own = pickerModelChoices(servers, listPiCatalog())
-    .filter((choice) => !bundled.has(`${choice.provider}/${choice.modelId}`))
-    .map((choice) => ({
-      provider: choice.provider,
-      providerName: choice.providerLabel ?? choice.provider,
-      id: choice.modelId,
-      label: choice.modelLabel ?? choice.modelId,
-    }))
-    .filter((choice) => !listed.has(choiceKey(choice)));
-  return [...catalog, ...own];
+  const auth = await modelCredentialAuthKindsForSpace(deps.prisma, deps.secretStore, scope);
+  return registryChoices().filter((entry) => {
+    const kind = auth.byModel[entry.provider]?.[entry.id] ?? auth.byProvider[entry.provider];
+    return kind !== undefined && kind !== "disconnected";
+  });
 }
 
 /**
@@ -95,7 +72,7 @@ function compareVersions(left: string | undefined, right: string | undefined): n
 /**
  * Match a model name as people say it ("Claude Sonnet", "gemini flash") or an exact id
  * ("claude-sonnet-5", "openrouter/anthropic/claude-sonnet-5"). Every word said must appear in
- * the model's name; versions only count from its label, so "Sonnet 5" is not Sonnet 4.5. Among
+ * the model's name; versions only count from its name, so "Sonnet 5" is not Sonnet 4.5. Among
  * matches the bot's current provider wins, then the plainest family (fewest unsaid words, so
  * not "Lite" or "Preview"), then the newest version.
  */
@@ -116,18 +93,18 @@ export function matchModelChoice(
     : asked.length
       ? choices.filter((choice) => {
           const have = new Set([
-            ...words(`${choice.provider} ${choice.providerName} ${choice.id}`).filter(
-              (word) => !isVersion(word),
-            ),
-            ...words(choice.label),
+            ...words(
+              `${choice.provider} ${getProviderConfig(choice.provider)?.name ?? ""} ${choice.id}`,
+            ).filter((word) => !isVersion(word)),
+            ...words(choice.name),
           ]);
           return asked.every((word) => have.has(word));
         })
       : [];
-  const preferred = preferredProvider ? canonicalPiProviderId(preferredProvider) : undefined;
+  const preferred = preferredProvider ? canonicalProviderId(preferredProvider) : undefined;
   const unsaid = (choice: ModelChoice) =>
-    words(choice.label).filter((word) => !isVersion(word) && !asked.includes(word)).length;
-  const version = (choice: ModelChoice) => words(choice.label).find(isVersion);
+    words(choice.name).filter((word) => !isVersion(word) && !asked.includes(word)).length;
+  const version = (choice: ModelChoice) => words(choice.name).find(isVersion);
   const order = (a: ModelChoice, b: ModelChoice) =>
     Number(b.provider === preferred) - Number(a.provider === preferred) ||
     unsaid(a) - unsaid(b) ||
@@ -142,11 +119,11 @@ export function matchModelChoice(
  * to one provider; `preferredProvider` breaks ties toward it.
  */
 export async function resolveModelChoice(
-  deps: Pick<BotModelChangeDeps, "prisma" | "secretStore" | "hostedProvider">,
+  deps: Pick<BotModelChangeDeps, "prisma" | "secretStore">,
   scope: Pick<Actor, "userId" | "spaceId">,
   input: { model: string; provider?: string; preferredProvider?: string | null },
 ): Promise<ModelChoiceResult> {
-  const provider = input.provider ? canonicalPiProviderId(input.provider) : undefined;
+  const provider = input.provider ? canonicalProviderId(input.provider) : undefined;
   const connected = (await connectedModelChoices(deps, scope)).filter(
     (choice) => !provider || choice.provider === provider,
   );
@@ -161,21 +138,28 @@ export async function resolveModelChoice(
       ok: false,
       error: `"${echoedQuery(input.model)}" matches several models. Ask the user which one, or pass its id as model: ${ranked
         .slice(0, CANDIDATE_LIMIT)
-        .map((choice) => `${choiceKey(choice)} (${choice.label})`)
+        .map((choice) => `${choiceKey(choice)} (${choice.name})`)
         .join(", ")}.`,
     };
   // Live and custom-server ids are not in the bundled catalog; the model check decides those.
   const [prefix = "", ...rest] = input.model.trim().split("/");
   if (provider) return { ok: true, provider, model: input.model.trim() };
-  if (rest.length && listPiCatalog().some((entry) => entry.provider === prefix))
+  if (rest.length && getProviderConfig(prefix))
     return { ok: true, provider: prefix, model: rest.join("/") };
   const elsewhere = matchModelChoice(
-    offeredCatalog(listPiCatalog()).filter(
-      (entry) => !entry.placeholder && (!provider || entry.provider === provider),
-    ),
+    registryChoices().filter((entry) => !provider || entry.provider === provider),
     input.model,
   ).ranked;
-  const providers = [...new Set(elsewhere.map((choice) => choice.providerName))].slice(0, 3);
+  // The popular providers first, so the model's own maker is named before resellers.
+  const providers = [
+    ...new Set(
+      popularModelProvidersFirst(
+        elsewhere,
+        (choice) => choice.provider,
+        () => "",
+      ).map((choice) => getProviderConfig(choice.provider)?.name ?? choice.provider),
+    ),
+  ].slice(0, 3);
   return {
     ok: false,
     error: providers.length

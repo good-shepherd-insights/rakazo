@@ -19,14 +19,12 @@ import {
   connectionForModelChoice,
   createModelRoleSettings,
   modelRoleListPatch,
-  modelSettingsEditable,
   modelThinkingLevels,
   organizationChoiceId,
   organizationChoiceKey,
   organizationModelRoleState,
   sameModelRoleChoice,
 } from "@rakazo/core";
-import { localizeModelEntry } from "@rakazo/i18n/model-provider";
 import { thinkingLevelLabel } from "@rakazo/i18n/thinking-level";
 import {
   Button,
@@ -76,8 +74,6 @@ type Props = {
   onConnect: (provider: ConnectableProvider, intent: ModelRoleConnectIntent) => void;
   /** Opens one connection's dialog. */
   onManage: (provider: string, credentialId: string) => void;
-  /** Opens one model's settings on the connection that runs it. */
-  onManageModel?: (choice: { provider: string; modelId: string; credentialId: string }) => void;
   /** Offer effort on each row whose model can think. */
   thinking?: boolean;
   onChanged?: () => void;
@@ -100,7 +96,6 @@ const emptyDragImage = () => {
 const choiceOf = (option: RoleModelOption): ModelRoleChoice => ({
   provider: option.provider,
   modelId: option.id,
-  ...(option.creditOfferingId ? { creditOfferingId: option.creditOfferingId } : {}),
   ...(option.credentialId ? { credentialId: option.credentialId } : {}),
 });
 
@@ -135,7 +130,6 @@ export function ModelRoleSettings({
   providerLabel,
   onConnect,
   onManage,
-  onManageModel,
   thinking,
   onChanged,
   panel,
@@ -200,7 +194,7 @@ export function ModelRoleSettings({
     catalogEntryFor(state.catalog, choice.provider, choice.modelId);
   // Grouped by the connection that runs them.
   const options: RoleModelOption[] = connectedBackupOptions(
-    state.catalog.map(localizeModelEntry),
+    state.catalog,
     credentials,
     role === "computer",
   ).map((choice) => ({
@@ -208,10 +202,8 @@ export function ModelRoleSettings({
       provider: choice.provider,
       id: choice.modelId,
       label: choice.label,
-      billing: "",
     }),
-    creditOfferingId: choice.creditOfferingId,
-    providerName: choice.creditOfferingId ? t`Rakazo credits` : choice.connectionName,
+    providerName: choice.connectionName,
     ...(choice.credentialId ? { credentialId: choice.credentialId } : {}),
   }));
   const queries = spaceQueries(userId, spaceId);
@@ -238,7 +230,6 @@ export function ModelRoleSettings({
     provider: connection.provider,
     id: connection.modelId,
     label: connection.label,
-    billing: "",
     providerName: t`Organization`,
     credentialId: organizationChoiceKey(connection.id),
   }));
@@ -260,31 +251,21 @@ export function ModelRoleSettings({
   // A pinned row runs on its connection; others on the provider's newest.
   const connectionFor = (choice: ModelRoleChoice) => connectionForModelChoice(credentials, choice);
   const thinkingLevelsFor = (choice: ModelRoleChoice) =>
-    thinking
-      ? modelThinkingLevels(connectionFor(choice), entryFor(choice), choice.modelId).filter(
-          (level) => level !== "off",
-        )
-      : [];
+    thinking ? modelThinkingLevels(entryFor(choice)).filter((level) => level !== "off") : [];
   const providerName = (choice: ModelRoleChoice) => {
     const named =
-      (choice.creditOfferingId ? t`Rakazo credits` : undefined) ||
-      (choice.credentialId &&
-        options.find((option) => option.credentialId === choice.credentialId)?.providerName);
+      choice.credentialId &&
+      options.find((option) => option.credentialId === choice.credentialId)?.providerName;
     if (named) return named;
     const entry = entryFor(choice);
     return entry?.managed
-      ? modelConnectionNames(localizeModelEntry(entry)).providerName
+      ? modelConnectionNames(entry).providerName
       : providerLabel(choice.provider);
   };
   // What runs when the member chose no first model; named in the empty row and offered to
   // return to from the picker.
   const deployment = settings?.deploymentPrimary ?? null;
-  // The deployment pays for its default, so it reads as included rather than as a provider bill.
-  const deploymentSource = deployment
-    ? settings?.deploymentIncluded
-      ? t`Included`
-      : providerName(deployment)
-    : undefined;
+  const deploymentSource = deployment ? providerName(deployment) : undefined;
   const modelLabel = (choice: ModelBackupChoice) => entryFor(choice)?.label ?? choice.modelId;
   const busy = state.busy || state.stale || !settings;
   // Picks build their change from the settings loaded when they save, so a reload in flight
@@ -499,7 +480,7 @@ export function ModelRoleSettings({
                 current={choice}
                 defaultOption={
                   isPrimary && role !== "main" && deployment
-                    ? { label: modelLabel(deployment), included: settings?.deploymentIncluded }
+                    ? { label: modelLabel(deployment) }
                     : undefined
                 }
                 providers={providers}
@@ -584,21 +565,6 @@ export function ModelRoleSettings({
                       {primaryMenuItems}
                       <DropdownMenuSeparator />
                     </>
-                  ) : null}
-                  {connection &&
-                  onManageModel &&
-                  modelSettingsEditable(connection, entryFor(choice), choice.modelId) ? (
-                    <DropdownMenuItem
-                      onClick={() =>
-                        onManageModel({
-                          provider: choice.provider,
-                          modelId: choice.modelId,
-                          credentialId: connection.id,
-                        })
-                      }
-                    >
-                      <Trans>Manage model</Trans>
-                    </DropdownMenuItem>
                   ) : null}
                   {connection ? (
                     <DropdownMenuItem onClick={() => onManage(connection.provider, connection.id)}>

@@ -22,12 +22,7 @@ describe("a routine's model pin", () => {
       secrets: { load: vi.fn() },
     } as unknown as RouterDeps;
     await expect(
-      assertRoutineModel(
-        deps,
-        actor,
-        { modelProvider: "anthropic", modelId: "claude-haiku-5-5" },
-        {} as never,
-      ),
+      assertRoutineModel(deps, actor, { modelProvider: "anthropic", modelId: "claude-haiku-5-5" }),
     ).rejects.toThrow("This model provider is not allowed on this server.");
     expect(deps.prisma.userModelCredential.findFirst).not.toHaveBeenCalled();
   });
@@ -39,7 +34,7 @@ describe("a routine's model pin", () => {
       secrets: {},
     } as unknown as RouterDeps;
     await expect(
-      assertRoutineModel(deps, actor, { modelProvider: null, modelId: null }, {} as never),
+      assertRoutineModel(deps, actor, { modelProvider: null, modelId: null }),
     ).resolves.toBeUndefined();
   });
 });

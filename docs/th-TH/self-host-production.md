@@ -36,7 +36,7 @@ SIGNUPS_ENABLED=true
 SIGNUP_ALLOWLIST=owner@example.com,reviewer@example.com
 # e2b, novita, daytona, or boat
 SANDBOX_PROVIDER=e2b
-AGENT_RUNTIME=pi
+AGENT_RUNTIME=mastra
 WAKEUP_DRIVER=graphile
 DATA_DIR=/data
 # Absolute path of this checkout as the Docker daemon sees it. /srv/rakazo is the Linux default;

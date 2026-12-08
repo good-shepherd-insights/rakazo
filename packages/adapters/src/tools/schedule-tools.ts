@@ -53,6 +53,7 @@ import {
 } from "../routines/routine-watch.js";
 import { stableStringify } from "../routines/routine-watch-reading.js";
 import { localDateTime } from "../runs/assembly/current-time.prompt.js";
+import { SCHEDULE_TIMING_FIELDS } from "./builtin-work.tool-definition.js";
 import type { ScheduleUnit } from "./schedule-intervals.js";
 import { intervalRangeError } from "./schedule-intervals.js";
 import { describeRoutineTiming, routineChanges } from "./schedule-update-view.js";
@@ -60,14 +61,6 @@ import { mcpWatchEdit, scheduleWatch } from "./schedule-watch.js";
 import { editText } from "./text-edits.js";
 
 export { isOneShotRoutineCron, ONCE_ROUTINE_CRON };
-
-export const SCHEDULE_TOOL_NAMES = new Set([
-  "schedule_create",
-  "schedule_list",
-  "schedule_events",
-  "schedule_update",
-  "schedule_cancel",
-]);
 
 /** Routine runs may create, list, or cancel routines, but may not update them. */
 export const ROUTINE_RUN_HIDDEN_TOOLS: ReadonlySet<string> = new Set(["schedule_update"]);
@@ -108,16 +101,6 @@ export function isScheduleValueProvided(value: unknown): boolean {
   if (value === undefined || value === null) return false;
   return typeof value !== "string" || value.trim().length > 0;
 }
-
-/** The timing fields every schedule tool takes; only schedule_create also takes `watch`. */
-export const SCHEDULE_TIMING_FIELDS = [
-  "cron",
-  "every",
-  "unit",
-  "runAt",
-  "delayMinutes",
-  "delaySeconds",
-] as const;
 
 /** A schedule tool call's timing arguments and `startAt`, before blanks are dropped. */
 export function scheduleTimingArgs(args: Record<string, unknown>) {

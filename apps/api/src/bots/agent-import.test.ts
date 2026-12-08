@@ -79,7 +79,6 @@ function services(overrides: Partial<AgentImportServices>): AgentImportServices 
     stdioAllowed: async () => () => false,
     prepareModelKey: async () => ({}),
     writeModelKey: async () => ({ id: "cred-1", secretId: "secret-1", provider: "openrouter" }),
-    afterModelKey: () => undefined,
     prepareMcpServer: async () => null,
     insertMcpServer: async () => {
       throw new Error("not used");
@@ -125,28 +124,12 @@ const input = AgentImportCreateInput.parse({
 });
 
 describe("after the import commits", () => {
-  it("reports success even when a notice or refresh fails", async () => {
+  it("reports success even when a notice fails", async () => {
     const announceRoutine = vi.fn(async () => {
       throw new Error("events are down");
     });
-    const afterModelKey = vi.fn(() => {
-      throw new Error("catalog is down");
-    });
-    await expect(
-      createImportedBot(services({ announceRoutine, afterModelKey }), actor, input),
-    ).resolves.toBe(bot);
+    await expect(createImportedBot(services({ announceRoutine }), actor, input)).resolves.toBe(bot);
     expect(announceRoutine).toHaveBeenCalledTimes(1);
-    expect(afterModelKey).toHaveBeenCalledWith("openrouter");
-  });
-
-  it("records only keys it created, leaving a connection made meanwhile alone", async () => {
-    const afterModelKey = vi.fn();
-    const writeModelKey = vi.fn(async () => null);
-    await expect(
-      createImportedBot(services({ afterModelKey, writeModelKey }), actor, input),
-    ).resolves.toBe(bot);
-    expect(writeModelKey).toHaveBeenCalledTimes(1);
-    expect(afterModelKey).not.toHaveBeenCalled();
   });
 });
 

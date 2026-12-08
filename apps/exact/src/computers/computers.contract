@@ -9,10 +9,8 @@ use ComputerProviderScope, ComputerProviderSetting from "./provider.contract"
 component ComputersPane
   props
     inset: number
-    billing: bool
     session: Session
     revision: number
-    go: action
   resource cloud = computerSize("") with revision as shape ComputerSizeView else empty()
   resource paired = pairedComputers() with revision as shape PairedComputers else empty()
   mutation removed as shape Reply then afterRemove
@@ -42,7 +40,7 @@ component ComputersPane
   view
     SettingsPage(inset=inset, testId="computers-pane")
       if cloud.available
-        ComputerSizeSetting(cloud=cloud, loading=pending(cloud), billing=billing, go=go, saved=rereadSize)
+        ComputerSizeSetting(cloud=cloud, loading=pending(cloud), saved=rereadSize)
       ComputerProviderSetting(scope=ComputerProviderScope(server=session.server, email=session.email), revision=revision)
       if kept.length > 0
         SettingsSection(title=(cloud.available ? "Paired computers" : ""))

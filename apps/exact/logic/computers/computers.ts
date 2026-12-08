@@ -1,5 +1,4 @@
 import type { ComputerSize, ComputerSizeSetting } from "@rakazo/contracts";
-import { computerSizeUsageRate } from "@rakazo/contracts/billing";
 import {
   ComputerSizeSchema,
   computerSizeOptions,
@@ -20,8 +19,7 @@ const sizeNames: Record<ComputerSize, string> = {
 };
 
 function sizeLabel(size: ComputerSize): string {
-  const times = computerSizeUsageRate(size);
-  return size === "standard" ? sizeNames[size] : `${sizeNames[size]} (uses ${times}× hours)`;
+  return sizeNames[size];
 }
 
 function sizeView(spaceId: string, setting: ComputerSizeSetting | null): Result<"computerSize"> {

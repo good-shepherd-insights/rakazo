@@ -55,20 +55,13 @@ const NOT_PASSED: Record<string, string> = {
   PM2_HOME: "restart-supervisor detection for PM2 hosts; Compose restarts containers",
   INVOCATION_ID: "restart-supervisor detection for systemd hosts; Compose restarts containers",
   RAKAZO_ALLOW_DEV_SECRETS: "development-only escape hatch for placeholder secrets",
-  RAKAZO_CLAUDE_CODE_SETUP_TOKEN:
-    "the Claude Code CLI runs only from a source checkout; the images do not include it",
   EMAIL_EMULATOR: "ignored when NODE_ENV=production",
-  BILLING_EMULATOR: "ignored when NODE_ENV=production",
-  NODE_USE_ENV_PROXY:
-    "Node's own proxy switch, read to match it; Compose sends proxied traffic through HTTP_PROXY",
-  NODE_OPTIONS: "Node's own startup flags, read to match its proxy switch; never set by Compose",
   NODE_TLS_REJECT_UNAUTHORIZED:
     "Node's own switch, read so a hostname CONNECT stays off while verification is disabled",
   AWS_KMS_PROFILE: "for maintainer laptops; servers use AWS_KMS_ACCESS_KEY_ID and its secret",
   GIT_SHA: "baked into the image at build time; a pass-through entry would unset it",
   SHELL: "host shell for the desktop computer, which only the Electron app runs",
-  CLOUDFLARE_ACCOUNT_ID: "written into Pi's environment from stored gateway settings",
-  CLOUDFLARE_GATEWAY_ID: "written into Pi's environment from stored gateway settings",
+  MASTRA_TELEMETRY_DISABLED: "written by the runtime factory so Mastra never sends telemetry",
   COMPOSE_PROJECT_NAME: "read by the updater sidecar, which has its own environment",
   RAKAZO_COMPOSE_PROJECT_NAME: "read by the updater sidecar, which has its own environment",
   RAKAZO_COMPUTER_PROXY_CONFIG: "built by the API and passed only to the computer prepare command",
@@ -112,18 +105,17 @@ const INDIRECT = {
     // core/secrets-guard.ts resolves these by name.
     "SANDBOX_SUPERVISOR_TOKEN",
     "MEETING_SIGNING_KEY",
-    // pi-local-provider.ts reads these through a small helper.
-    "RAKAZO_LOCAL_CONTEXT_WINDOW",
-    "RAKAZO_LOCAL_MAX_TOKENS",
     // The OTLP exporter reads its standard settings itself.
     "OTEL_EXPORTER_OTLP_HEADERS",
     "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT",
     "OTEL_EXPORTER_OTLP_TRACES_HEADERS",
-    // PI_DEFAULT_CREDENTIALS=host: the cloud SDKs also read these (Pi's own reads are below).
+    // DEFAULT_MODEL_CREDENTIALS=host: the cloud SDKs also read these (their names are below).
     "AWS_SESSION_TOKEN",
     "AWS_REGION",
     "AWS_DEFAULT_REGION",
     "AWS_ROLE_ARN",
+    // A deployment-wide model key, read by the name Mastra's provider config gives it.
+    "DEEPSEEK_API_KEY",
     // Outbound proxy, read by the HTTP stack.
     "HTTP_PROXY",
     "HTTPS_PROXY",
@@ -203,22 +195,26 @@ function scanEnvReads(dirs: readonly string[]): Set<string> {
 }
 
 /**
- * Provider keys Pi reads from the environment itself when a model has no stored credential.
- * Read from the installed package, so a Pi upgrade that adds a provider fails here.
+ * Settings the cloud SDKs' own credential chains read for model providers signed in through the
+ * host: the AWS SDK's default provider (Bedrock) and Google's application default credentials
+ * (Vertex AI).
  */
-function piEnvKeys(): string[] {
-  const file = path.join(
-    repoRoot,
-    "packages/adapters/node_modules/@earendil-works/pi-ai/dist/env-api-keys.js",
-  );
-  const names = [...readFileSync(file, "utf8").matchAll(new RegExp(`"(${ENV_NAME})"`, "g"))];
-  return names.map((match) => match[1] ?? "");
-}
+const SDK_CREDENTIAL_ENV = [
+  "AWS_ACCESS_KEY_ID",
+  "AWS_SECRET_ACCESS_KEY",
+  "AWS_SESSION_TOKEN",
+  "AWS_PROFILE",
+  "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI",
+  "AWS_CONTAINER_CREDENTIALS_FULL_URI",
+  "AWS_WEB_IDENTITY_TOKEN_FILE",
+  "AWS_ROLE_ARN",
+  "GOOGLE_APPLICATION_CREDENTIALS",
+];
 
 function expectedKeys(service: "api" | "worker"): string[] {
   const keys = new Set([
     ...scanEnvReads(SOURCES[service]),
-    ...piEnvKeys(),
+    ...SDK_CREDENTIAL_ENV,
     ...INDIRECT.shared,
     ...INDIRECT[service],
   ]);
@@ -259,8 +255,8 @@ describe("api and worker environment allowlists", () => {
       expect(api).toContain(key);
       expect(worker).not.toContain(key);
     }
-    expect(api).toContain("OPENAI_API_KEY");
-    expect(worker).toContain("AWS_BEARER_TOKEN_BEDROCK");
+    // Provider keys are never read from the server environment for a model run.
+    expect(api).not.toContain("OPENAI_API_KEY");
     expect(worker).toContain("GRAPHILE_WORKER_CONCURRENCY");
     expect(api).not.toContain("GRAPHILE_WORKER_CONCURRENCY");
   });
@@ -291,7 +287,6 @@ describe("api and worker environment allowlists", () => {
         "OIDC_CLIENT_SECRET",
         "SCREEN_PROXY_SECRET",
         "RAKAZO_UPDATER_TOKEN",
-        "STRIPE_SECRET_KEY",
         "POSTGRES_PASSWORD",
       ]) {
         expect(worker).not.toHaveProperty(key);

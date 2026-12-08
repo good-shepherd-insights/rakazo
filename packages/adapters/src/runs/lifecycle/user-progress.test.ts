@@ -5,7 +5,6 @@ import { builtinAgentTools } from "../../tools/builtin.tool-definition.js";
 import {
   longWorkProgressGuidance,
   midTaskMessageFromPrompt,
-  midTaskMessagePrompt,
 } from "../assembly/run-replies.prompt.js";
 import {
   assistantTurnSeparator,
@@ -215,21 +214,6 @@ describe("narrationStatusLine", () => {
     const line = narrationStatusLine(`${"a".repeat(59)}😀 tail`);
     expect(line).toBe(`${"a".repeat(59)}…`);
     expect(() => encodeURIComponent(line)).not.toThrow();
-  });
-});
-
-describe("midTaskMessagePrompt", () => {
-  it("asks for a short answer through message_user, then the rest of the task", () => {
-    expect(midTaskMessagePrompt("Still working?", true)).toBe(
-      "The person sent this while you were working:\n\nStill working?\n\nIf it asks something or changes the plan, answer briefly with message_user, then continue the task.",
-    );
-  });
-
-  it("asks for no plain-text answer, which would end the task, when message_user is off", () => {
-    const prompt = midTaskMessagePrompt("Still working?", false);
-    expect(prompt).toContain("\n\nStill working?\n\n");
-    expect(prompt).toContain("continue the task");
-    expect(prompt).not.toMatch(/reply|answer/);
   });
 });
 

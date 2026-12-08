@@ -24,7 +24,6 @@ export const HE_MESSAGES: Record<string, string> = {
   "Enter this code in Rakazo to confirm it's you:":
     "יש להזין את הקוד הזה ב-Rakazo כדי לאשר שזה באמת את/ה:",
   Unsubscribe: "ביטול המינוי",
-  "Open Rakazo": "פתיחת Rakazo",
   "We received your Rakazo plugin": "קיבלנו את הפלאגין שלך ל-Rakazo",
   "Thanks for submitting a plugin to the Rakazo marketplace.": "תודה ששלחת פלאגין לחנות של Rakazo.",
   "We review every submission and will email you when it's done.":
@@ -47,11 +46,6 @@ export const HE_MESSAGES: Record<string, string> = {
   "Your changes to the {name} page are approved.": "השינויים שלך בדף {name} אושרו.",
   "We couldn't approve your changes to the {name} page.":
     "לא הצלחנו לאשר את השינויים שלך בדף {name}.",
-  "Your saved computer files will be deleted": "קבצי המחשב השמורים שלך יימחקו",
-  "Your saved computer files will be deleted on {date} unless you resubscribe.":
-    "קבצי המחשב השמורים שלך יימחקו ב-{date} אלא אם תחדש את המינוי.",
-  "Your saved computer files will be deleted on {date} unless you choose a plan.":
-    "קבצי המחשב השמורים שלך יימחקו ב-{date} אלא אם תבחר תוכנית.",
   "{inviter} invited you to {organization} on Rakazo":
     "{inviter} הזמין/ה אותך ל-{organization} ב-Rakazo",
   "{inviter} invited you to join {organization} on Rakazo.":

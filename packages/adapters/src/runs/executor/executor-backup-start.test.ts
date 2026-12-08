@@ -2,8 +2,6 @@ import type { AgentRunRequest } from "@rakazo/adapter-kit";
 import { SecretStoreUnavailableError } from "@rakazo/adapter-kit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { withModelRoles } from "../../models/model-roles.test-support.js";
-import { serializeModelSecret } from "../../models/model-secret.js";
-import { OAUTH_RECONNECT_REQUIRED_ERROR } from "../../runtime/pi/models/pi-oauth.js";
 import { promptVersion } from "../assembly/prompt-version.js";
 import { isTerminalModelSetupError } from "../turn/run-model.js";
 import { createRunExecutor } from "./executor.js";
@@ -17,7 +15,7 @@ vi.mock("../../computers/computer-lifecycle.js", async (importOriginal) =>
 );
 
 const USER_ID = "user-1";
-const PRIMARY = { provider: "openai-codex", modelId: "gpt-6-luna" };
+const PRIMARY = { provider: "openai", modelId: "gpt-6-luna" };
 const BACKUP = { provider: "openrouter", modelId: "openai/gpt-4o" };
 const stamp = new Date("2026-08-30T00:00:00.000Z");
 
@@ -51,11 +49,8 @@ function connection(provider: string, secretId: string): Credential {
 }
 
 const plaintexts: Record<string, string> = {
-  "secret-primary": serializeModelSecret({
-    kind: "oauth",
-    credential: { type: "oauth", access: "fake-access", refresh: "fake-refresh", expires: 1 },
-  }),
-  "secret-backup": serializeModelSecret({ kind: "api_key", key: "fake-backup-key" }),
+  "secret-primary": "fake-primary-key",
+  "secret-backup": "fake-backup-key",
 };
 
 /**
@@ -65,28 +60,10 @@ const plaintexts: Record<string, string> = {
 async function runTurn({
   primaryConnected,
   backupConnected = true,
-  creditPrimary = false,
 }: {
   primaryConnected: boolean;
   backupConnected?: boolean;
-  creditPrimary?: boolean;
 }) {
-  if (creditPrimary)
-    vi.stubEnv(
-      "MODEL_CREDIT_OFFERINGS",
-      JSON.stringify({
-        defaultOfferingId: "approved",
-        offerings: [
-          {
-            id: "approved",
-            connectionId: "missing-operator-key",
-            provider: BACKUP.provider,
-            modelId: BACKUP.modelId,
-            price: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 },
-          },
-        ],
-      }),
-    );
   const run: Record<string, unknown> = {
     id: "run-1",
     botId: "bot-1",
@@ -159,10 +136,7 @@ async function runTurn({
           id: "member-1",
           member: {
             role: "owner",
-            organization: {
-              modelCredits: { mode: "credits", balanceMicros: 1_000_000n, byokFreeUntil: null },
-              billing: null,
-            },
+            organization: {},
           },
         }),
       },
@@ -253,17 +227,9 @@ async function runTurn({
       deploymentSettings: { findUnique: vi.fn(async () => null) },
       space: {
         findUnique: vi.fn(async () => ({ organizationId: "organization-1" })),
-        findFirst: vi.fn(async () => ({
-          organization: { modelCredits: { mode: "credits", balanceMicros: 1_000_000n } },
-        })),
+        findFirst: vi.fn(async () => null),
       },
       member: { findUnique: vi.fn(async () => ({ role: "owner" })) },
-      billingAccount: { findUnique: vi.fn(async () => null) },
-      modelCreditAccount: {
-        upsert: vi.fn(async () => ({ mode: "credits", balanceMicros: 1_000_000n })),
-        findUnique: vi.fn(async () => ({ mode: "credits" })),
-      },
-      modelCreditLot: { findFirst: vi.fn(async () => null) },
       taughtSkill: { findMany: vi.fn(async () => []) },
       vaultCredential: { findMany: vi.fn(async () => []) },
       agentSkill: { findMany: vi.fn(async () => []) },
@@ -279,7 +245,7 @@ async function runTurn({
         role: "main",
         position: 0,
         thinkingLevel: null,
-        ...(creditPrimary ? { ...BACKUP, creditOfferingId: "approved" } : PRIMARY),
+        ...PRIMARY,
       },
       {
         userId: USER_ID,
@@ -287,7 +253,6 @@ async function runTurn({
         position: 1,
         thinkingLevel: null,
         ...BACKUP,
-        ...(creditPrimary ? { credentialId: connection(BACKUP.provider, "secret-backup").id } : {}),
       },
     ],
   );
@@ -301,7 +266,6 @@ async function runTurn({
   const executor = createRunExecutor(
     executorDeps({
       prisma,
-      billingEnabled: creditPrimary,
       secretStore: {
         load: vi.fn(async (_ciphertext: string, secretId: string) => plaintexts[secretId]),
         put: vi.fn(async () => ({ ciphertext: "sealed-marker" })),
@@ -325,7 +289,6 @@ async function runTurn({
     run,
     runtimeRun,
     finalizeRun,
-    operatorLookup: prisma.userModelCredential.findUnique,
   };
 }
 
@@ -335,22 +298,6 @@ describe("a main model that cannot start runs on the member's backup", () => {
     vi.unstubAllEnvs();
   });
 
-  it("starts on the explicit personal backup when its credit primary's operator key is missing", async () => {
-    const { request, run, operatorLookup, finalizeRun } = await runTurn({
-      primaryConnected: false,
-      creditPrimary: true,
-    });
-    expect(operatorLookup).toHaveBeenCalledWith({ where: { id: "missing-operator-key" } });
-    expect(request?.model).toMatchObject({
-      provider: BACKUP.provider,
-      id: BACKUP.modelId,
-      apiKey: "fake-backup-key",
-      connectionId: connection(BACKUP.provider, "secret-backup").id,
-    });
-    expect(request?.model.callObserver).toBeUndefined();
-    expect(run).toMatchObject({ modelProvider: BACKUP.provider, modelId: BACKUP.modelId });
-    expect(finalizeRun).not.toHaveBeenCalledWith(expect.objectContaining({ outcome: "failed" }));
-  });
   it("keeps secret-store outages retryable rather than treating them as broken model choices", () => {
     expect(isTerminalModelSetupError(new SecretStoreUnavailableError(503, "fake-outage"))).toBe(
       false,
@@ -371,45 +318,5 @@ describe("a main model that cannot start runs on the member's backup", () => {
       promptVersion: promptVersion(),
     });
     expect(finalizeRun).not.toHaveBeenCalledWith(expect.objectContaining({ outcome: "failed" }));
-  });
-
-  it("starts on the backup when the provider rejects the main model's sign-in", async () => {
-    const fetchMock = vi.fn(
-      async () =>
-        new Response(JSON.stringify({ error: "invalid_grant", error_description: "revoked" }), {
-          status: 400,
-        }),
-    );
-    vi.stubGlobal("fetch", fetchMock);
-
-    const { request, run, finalizeRun } = await runTurn({ primaryConnected: true });
-
-    expect(fetchMock).toHaveBeenCalledOnce();
-    expect(request?.model).toMatchObject({ provider: BACKUP.provider, id: BACKUP.modelId });
-    expect(request?.model.oauth).toBeUndefined();
-    expect(run).toMatchObject({ modelProvider: BACKUP.provider, modelId: BACKUP.modelId });
-    expect(finalizeRun).not.toHaveBeenCalledWith(expect.objectContaining({ outcome: "failed" }));
-  });
-
-  it("fails as before when no backup can start either", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(
-        async () =>
-          new Response(JSON.stringify({ error: "invalid_grant", error_description: "revoked" }), {
-            status: 400,
-          }),
-      ),
-    );
-
-    const { runtimeRun, finalizeRun } = await runTurn({
-      primaryConnected: true,
-      backupConnected: false,
-    });
-
-    expect(runtimeRun).not.toHaveBeenCalled();
-    expect(finalizeRun).toHaveBeenCalledWith(
-      expect.objectContaining({ outcome: "failed", error: OAUTH_RECONNECT_REQUIRED_ERROR }),
-    );
   });
 });

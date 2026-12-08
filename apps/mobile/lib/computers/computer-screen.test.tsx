@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 
 import type { ComputerStatus } from "@rakazo/contracts";
-import { COMPUTER_ALLOWANCE_USED_ERROR } from "@rakazo/contracts";
 import type { Deferred } from "@rakazo/core/test-async";
 import { deferred } from "@rakazo/core/test-async";
 import type { ReactNode } from "react";
@@ -1249,21 +1248,6 @@ describe("computer screen", () => {
         "Something went wrong while it was starting. Try again in a moment.",
       );
       expect(tryAgain(view)?.disabled).toBe(false);
-    });
-
-    it("offers Upgrade instead of Try again once the computer hours are spent", async () => {
-      const view = await render();
-      await act(async () => boots[0]?.reject(new Error(COMPUTER_ALLOWANCE_USED_ERROR)));
-      await settle();
-
-      expect(view.textContent).toContain(COMPUTER_ALLOWANCE_USED_ERROR);
-      expect(view.textContent).not.toContain("Couldn't start the computer");
-      expect(tryAgain(view)).toBeUndefined();
-      const upgrade = Array.from(view.querySelectorAll("button")).find(
-        (button) => button.textContent === "Upgrade",
-      );
-      await act(async () => upgrade?.click());
-      expect(routerPush).toHaveBeenCalledWith("/billing");
     });
 
     it("offers Try again after a failed boot", async () => {

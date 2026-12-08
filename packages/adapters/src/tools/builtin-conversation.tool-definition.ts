@@ -1,7 +1,7 @@
 import type { ConnectorTool } from "@rakazo/adapter-kit";
 import {
+  BotSecretAuth,
   BotSecretName,
-  botSecretDestinationSchema,
   GenerateSecretInput,
   LOGIN_FIELD_LIMIT,
   MEMORY_INDEX_PATH,
@@ -14,7 +14,7 @@ import {
 import { botMemoryMaxBytes } from "@rakazo/core/node/bot-memory-limit";
 import { z } from "zod";
 import { messageUserMaxLength } from "../runs/lifecycle/user-progress.js";
-import { allowPrivateHttpSecretOrigins } from "../secrets/bot-secrets.js";
+import { allowPrivateHttpSecretOrigins } from "../secrets/bot-secret-destination.js";
 
 const memoryEntryUntil = z
   .string()
@@ -66,6 +66,48 @@ export const RememberInputSchema = z.object({
 // The owner flag can land in process.env after static imports run (loadRootEnv
 // parses .env once the entry module is already executing), so the model-facing
 // surface is built lazily on first tool access instead of at module scope.
+/**
+ * A site as the URL standard gives it: a page URL's userinfo, path, query and fragment are not
+ * kept, and another scheme keeps only its name, which the destination check then refuses.
+ */
+const siteOf = (value: string) => {
+  if (!URL.canParse(value)) return value;
+  const url = new URL(value);
+  return url.protocol === "https:" || url.protocol === "http:" ? url.origin : url.protocol;
+};
+const requestSecretInput = z.object({
+  label: z.string().min(1),
+  purpose: SecretAskPurpose,
+  credential: z
+    .object({
+      name: BotSecretName,
+      origin: z
+        .string()
+        .max(8192)
+        .describe(
+          "The site's address, such as https://www.example.com. Required unless auth is command, card or contact.",
+        )
+        .transform(siteOf)
+        .optional(),
+      auth: BotSecretAuth,
+    })
+    .optional(),
+  replace: z
+    .boolean()
+    .describe("Ask the user to replace a saved value or a login's site.")
+    .optional(),
+  fields: z
+    .array(z.string())
+    .min(1)
+    .max(LOGIN_FIELD_LIMIT)
+    .describe(
+      "For a login: the labels of the values the site signs in with, in order, such as Email and Password or ID number and Phone number.",
+    )
+    .optional(),
+  connectionId: z.string().optional(),
+  oneTimeCode: z.object({ origin: z.string().max(8192).transform(siteOf) }).optional(),
+});
+
 let secretAskSurface:
   | {
       description: string;
@@ -80,61 +122,9 @@ function secretAskToolSurface() {
         ? "HTTPS origin, or an HTTP origin on a private LAN host"
         : "HTTPS origin"
     }, or connectionId for a one-use connector code. Credential names must start with a lowercase letter and use only lowercase letters, digits, hyphens, or underscores (max 64 characters). For a website login the user wants saved, use auth {type:"login"} with the HTTPS origin of the sign-in form's page or frame, and fields with the labels the site signs in with (default Username and Password); the card asks for each, and browser_act fill_secret types one by its label. The user decides which fields are hidden: a hidden field is typed only into a password field. A field whose label is an ID, phone, email or username starts visible on the card and any other starts hidden, so label each field by what the site calls it. If one is refused in another field, ask again with replace true so the user can make it visible. The user may choose not to save a login: the result then says saved false, the login works only until this run ends, and a later run must ask again, so never say it was saved. For a value this bot's shell commands need, use auth {type:"command"} with no origin; it is exported to them as an environment variable named after the credential in upper case with hyphens as underscores (netbird-setup-key becomes $NETBIRD_SETUP_KEY); browser_act fill_secret cannot type it, so never use it for a website sign-in. Use auth {type:"card"} for a payment card, which you see only as brand, last four and expiry, and {type:"contact"} for an address, phone or email named for who or where (home, mom); neither has an origin. Existing named credentials are reused unless replace is true, as is a site's saved login. A sign-in without a password, such as fields ["ID number","Phone"], still uses auth {type:"login"}; never ask for those in chat or on the screen. For a code the site texted or emailed somewhere you cannot read, use oneTimeCode {origin} with the page's HTTPS origin: you never see the code, browser_act fill_code types it, and a wrong or new code needs a new request. Never ask for a code in chat. For CAPTCHA, passkeys, or anything else that needs the live desktop, call request_takeover.`,
-    inputSchema: {
-      oneOf: [
-        {
-          type: "object",
-          properties: {
-            label: { type: "string" },
-            purpose: { type: "string", enum: SecretAskPurpose.options },
-            // Input shape, so origin stays optional for a command variable.
-            credential: z.toJSONSchema(
-              botSecretDestinationSchema({ allowPrivateHttpOrigin: allowPrivateHttpOrigins }),
-              { io: "input" },
-            ),
-            replace: {
-              type: "boolean",
-              description: "Ask the user to replace a saved value or a login's site.",
-            },
-            fields: {
-              type: "array",
-              items: { type: "string" },
-              minItems: 1,
-              maxItems: LOGIN_FIELD_LIMIT,
-              description:
-                "For a login: the labels of the values the site signs in with, in order, such as Email and Password or ID number and Phone number.",
-            },
-          },
-          required: ["label", "purpose", "credential"],
-          additionalProperties: false,
-        },
-        {
-          type: "object",
-          properties: {
-            label: { type: "string" },
-            purpose: { type: "string", enum: SecretAskPurpose.options },
-            connectionId: { type: "string" },
-          },
-          required: ["label", "purpose", "connectionId"],
-          additionalProperties: false,
-        },
-        {
-          type: "object",
-          properties: {
-            label: { type: "string" },
-            purpose: { type: "string", enum: SecretAskPurpose.options },
-            oneTimeCode: {
-              type: "object",
-              properties: { origin: { type: "string" } },
-              required: ["origin"],
-              additionalProperties: false,
-            },
-          },
-          required: ["label", "purpose", "oneTimeCode"],
-          additionalProperties: false,
-        },
-      ],
-    },
+    // Mastra validates with this zod schema and passes the tool its parsed value, so a page URL
+    // the model gives as a credential's or code's origin reaches the run as its site only.
+    inputSchema: z.toJSONSchema(requestSecretInput, { io: "input" }),
   };
   return secretAskSurface;
 }

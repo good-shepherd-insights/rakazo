@@ -82,9 +82,6 @@ vi.mock("./lib/query/rpc", () => {
   };
 });
 vi.mock("./lib/platform/performance", () => ({ markOnce: () => {}, markAfterPaint: () => {} }));
-vi.mock("./components/billing/SubscriptionGate", () => ({
-  SubscriptionGate: ({ children }: { children: ReactNode }) => children,
-}));
 vi.mock("./components/messages/markdown-link-prompt", () => ({
   MarkdownLinkPrompt: ({ children }: { children: ReactNode }) => children,
 }));

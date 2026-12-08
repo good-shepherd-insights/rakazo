@@ -113,7 +113,9 @@ async function teamChatRun(input: {
       findUnique: vi.fn(async () => run),
       findUniqueOrThrow: vi.fn(async () => run),
       // The earlier reply's run: started under the conversation's (owner's) user, as all are.
-      findMany: vi.fn(async () => [{ id: "run-0", userId: run.userId }]),
+      findMany: vi.fn(async () => [
+        { id: "run-0", userId: run.userId, createdAt: new Date("2026-01-01T10:00:00Z") },
+      ]),
       updateMany: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
         Object.assign(run, data);
         return { count: 1 };

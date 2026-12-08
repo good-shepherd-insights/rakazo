@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { agentConnectionTools } from "../../tools/builtin.tool-definition.js";
 import {
+  agentConnectionTools,
   BUILTIN_AGENT_TOOL_NAMES,
+} from "../../tools/builtin.tool-definition.js";
+import {
   COMPUTER_TOOL_NAMES,
   selectBuiltinToolsForRun,
   unavailableBuiltinToolReasons,

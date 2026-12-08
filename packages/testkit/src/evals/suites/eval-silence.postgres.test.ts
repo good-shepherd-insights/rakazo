@@ -153,10 +153,7 @@ describe.skipIf(!databaseAvailable)("routine silence eval through the product", 
             connection: {
               provider: model.model.provider,
               modelId: model.model.id,
-              baseUrl: model.baseUrl,
               apiKey: "offline-silence-key",
-              contextWindow: 160_000,
-              maxTokens: 4096,
             },
             timeoutMs: 25_000,
             maxToolCalls: 8,
@@ -171,7 +168,7 @@ describe.skipIf(!databaseAvailable)("routine silence eval through the product", 
                 webOrigin: "http://127.0.0.1:5173",
                 dataDir,
                 sandboxProvider: "fake",
-                agentRuntime: "pi",
+                agentRuntime: "mastra",
                 wakeupDriver: "memory",
                 signupsEnabled: "true",
                 composio,
@@ -228,15 +225,12 @@ describe.skipIf(!databaseAvailable)("offline judge model protocol", () => {
         },
       ],
     });
-    const { PiAgentRuntime } = await import("@rakazo/adapters");
+    const { createAgentRuntime } = await import("@rakazo/adapters");
     try {
-      const judge = createEvalJudge(new PiAgentRuntime(), {
+      const judge = createEvalJudge(await createAgentRuntime("mastra"), {
         provider: model.model.provider,
         id: model.model.id,
         apiKey: "offline-judge-key",
-        baseUrl: model.baseUrl,
-        allowPrivateEndpoint: true,
-        maxTokens: 256,
       });
       expect(
         await judge(

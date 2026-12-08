@@ -1,18 +1,15 @@
 import type { ConnectorTool } from "@rakazo/adapter-kit";
 import { describe, expect, it } from "vitest";
-import {
-  BUILTIN_AGENT_TOOL_NAMES,
-  selectBuiltinToolsForRun,
-} from "../runs/tools/run-tool-selection.js";
-import { describeToolActivity } from "../runtime/pi/tools/pi-runtime-tools.js";
-import { FIND_TOOL, USE_TOOL } from "./builtin.tool-definition.js";
+import { selectBuiltinToolsForRun } from "../runs/tools/run-tool-selection.js";
+import { BUILTIN_AGENT_TOOL_NAMES } from "./builtin.tool-definition.js";
 import { CORE_BUILTIN_TOOL_NAMES, findTools, partitionTools } from "./builtin-tool-bridge.js";
+import { FIND_TOOL, USE_TOOL } from "./tool-bridge.tool-definition.js";
 
 const find = async (
   deferred: ConnectorTool[],
   args: Record<string, unknown>,
   reasons?: Record<string, string>,
-) => (await findTools({ deferred }, args, reasons)).result;
+) => findTools({ deferred }, args, reasons);
 
 const ownerChat = selectBuiltinToolsForRun({
   graphicalToolsAllowed: false,
@@ -118,6 +115,18 @@ describe("built-in tool bridge", () => {
     ]);
   });
 
+  it("leaves deferred built-ins to a runtime that searches them, listing find_tool for what lies beyond", () => {
+    const { listed, deferred } = partitionTools(ownerChat, true);
+    const names = listed.map((tool) => tool.name);
+    expect(deferred.length).toBeGreaterThan(0);
+    expect(names).not.toContain(USE_TOOL);
+    // connect_app is offered, so find_tool still finds apps to connect, without built-in names.
+    expect(listed.find((tool) => tool.name === FIND_TOOL)?.description).not.toContain("secrets");
+    const core = ownerChat.filter((tool) => CORE_BUILTIN_TOOL_NAMES.has(tool.name));
+    const withoutApps = core.filter((tool) => tool.name !== "connect_app");
+    expect(partitionTools(withoutApps, true).listed).toEqual(withoutApps);
+  });
+
   it("names deferred tools by area in find_tool, without schemas", () => {
     const { listed, deferred } = partitionTools(ownerChat);
     const description = listed.find((tool) => tool.name === FIND_TOOL)!.description;
@@ -202,12 +211,6 @@ describe("built-in tool bridge", () => {
 
     const byQuery = await find(deferred, { query: "SCHEDULE_UPDATE" }, reasons);
     expect(byQuery.unavailable).toEqual({ schedule_update: reason });
-  });
-
-  it("shows the real tool as activity", () => {
-    expect(
-      describeToolActivity(USE_TOOL, { name: "create_space", arguments: { name: "Finance" } }),
-    ).toBe("Creating space: Finance");
   });
 });
 

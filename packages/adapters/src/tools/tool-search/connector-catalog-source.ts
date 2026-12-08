@@ -8,15 +8,20 @@ import type {
 } from "@rakazo/adapter-kit";
 import { bestEffort } from "@rakazo/logging";
 import type { CatalogSearchHit } from "../lazy-tool-catalog.js";
-import { CATALOG_LOAD, CATALOG_SEARCH, UnknownCatalogToolError } from "../lazy-tool-catalog.js";
+import {
+  CATALOG_EXECUTE,
+  CATALOG_LOAD,
+  CATALOG_SEARCH,
+  UnknownCatalogToolError,
+} from "../lazy-tool-catalog.js";
 import type { ToolSearchSource } from "./tool-search.js";
 
 /** Hits per connector whose parameters are loaded; the ranked list keeps few of them anyway. */
 const LOADED_PER_CONNECTOR = 3;
 
 /**
- * Connected tools a connector holds back from the tool list, found through its catalog. use_tool
- * runs a hit through that connector's catalog, so approvals and audit stay the connector's.
+ * Connected tools a connector holds back from the tool list, found through its catalog. A hit
+ * names the catalog's own run tool as its next step, so approvals and audit stay the connector's.
  */
 export function connectorCatalogSource(
   connector: Pick<ConnectorProvider, "execute">,
@@ -24,11 +29,28 @@ export function connectorCatalogSource(
   offered: readonly ConnectorTool[],
   executionId: string,
 ): ToolSearchSource {
+  const catalogRoute = (tool: ConnectorTool, toolName: string) =>
+    tool.route && !tool.route.resourceId && tool.route.toolName === toolName;
+  const runTools = new Map(
+    offered.flatMap((tool) =>
+      catalogRoute(tool, CATALOG_EXECUTE) ? [[tool.route!.connectorId, tool.name] as const] : [],
+    ),
+  );
   const catalogs = offered.flatMap((tool) =>
-    tool.route && !tool.route.resourceId && tool.route.toolName === CATALOG_SEARCH
-      ? [tool.route.connectorId]
+    catalogRoute(tool, CATALOG_SEARCH) && runTools.has(tool.route!.connectorId)
+      ? [tool.route!.connectorId]
       : [],
   );
+  const connectorHit = (
+    { id, name, description, inputSchema }: CatalogSearchHit,
+    connectorId: string,
+  ): ToolSearchHit => ({
+    id,
+    name,
+    description,
+    inputSchema,
+    next: runTools.get(connectorId)!,
+  });
   let calls = 0;
   const control = async (connectorId: string, toolName: string, args: Record<string, unknown>) => {
     const route: ConnectorRoute = { connectorId, toolName };
@@ -83,11 +105,4 @@ export function connectorCatalogSource(
       }),
     find: (ids) => fromEach((connectorId) => Promise.all(ids.map((id) => load(connectorId, id)))),
   };
-}
-
-function connectorHit(
-  { id, name, description, inputSchema }: CatalogSearchHit,
-  connectorId: string,
-): ToolSearchHit {
-  return { id, name, description, inputSchema, next: "use_tool", connectorId };
 }

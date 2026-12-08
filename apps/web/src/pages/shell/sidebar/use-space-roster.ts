@@ -17,7 +17,6 @@ import { replaceEqualDeep } from "@tanstack/react-query";
 import type { RefObject } from "react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
-import { linkedPlanSearch } from "../../../lib/billing/plan-selection";
 import {
   applyAccountCapabilities,
   peekBootstrapSeed,
@@ -115,7 +114,7 @@ export function useSpaceRoster({
   const [initialLoadFailed, setInitialLoadFailed] = useState(false);
   const [bootstrapMe, setBootstrapMe] = useState<Me | null | undefined>(seed?.me);
   // Set when the first load failed without a seed: roster re-reads then fetch the account too,
-  // or what it decides (Labs, Billing, ...) would stay hidden until a reload.
+  // or what it decides (Labs, Wallet, ...) would stay hidden until a reload.
   const meMissingRef = useRef(false);
   const accountLoadFailed = useCallback(() => {
     meMissingRef.current = true;
@@ -221,7 +220,7 @@ export function useSpaceRoster({
         // says: an empty space beside used ones, or in a new organization of
         // someone who has chatted before, stays in the app so it can be
         // switched from, filled or deleted instead of trapping the user.
-        navigate(`/onboarding${linkedPlanSearch(window.location.search)}`, { replace: true });
+        navigate("/onboarding", { replace: true });
         return;
       }
       // The chat a switch is opening is in the other space's roster, and moving the route cancels it.
@@ -538,7 +537,7 @@ export function useSpaceBootstrap({
           !bootstrap.spaces.some((space) => space.hasContent) &&
           bootstrap.firstBotDue !== false
         ) {
-          navigate(`/onboarding${linkedPlanSearch(window.location.search)}`, { replace: true });
+          navigate("/onboarding", { replace: true });
           return;
         }
         if (route.groupId) {

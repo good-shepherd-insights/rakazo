@@ -21,7 +21,6 @@ type Row = [
   serverOwnsStoredTeamHome: boolean,
   storedHomeIsBackup: boolean,
   readStoppedFiles?: true,
-  sizedUsage?: true,
   maxFileBytes?: number,
   browserVmMemory?: true,
 ];
@@ -35,9 +34,9 @@ const EXPECTED: Record<KnownSandboxKind, Row> = {
   novita: [true, true, false, false, DEFAULT_SCREEN, "never", true, false],
   daytona: [true, true, false, false, DEFAULT_SCREEN, "never", true, false],
   createos: [false, true, false, false, DEFAULT_SCREEN, "never", true, false],
-  boat: [true, true, false, false, LARGE_SCREEN, "never", true, false, true, true, undefined, true],
+  boat: [true, true, false, false, LARGE_SCREEN, "never", true, false, true, undefined, true],
   boxd: [true, true, false, false, DEFAULT_SCREEN, "never", true, false],
-  instabox: [true, true, false, false, DEFAULT_SCREEN, "never", true, false, undefined, true],
+  instabox: [true, true, false, false, DEFAULT_SCREEN, "never", true, false],
   railway: [true, true, false, false, DEFAULT_SCREEN, "never", true, false],
   digitalocean: [true, true, false, false, DEFAULT_SCREEN, "never", true, false],
   kubernetes: [true, true, false, false, DEFAULT_SCREEN, "optional", true, false],
@@ -54,7 +53,6 @@ const EXPECTED: Record<KnownSandboxKind, Row> = {
     "never",
     false,
     true,
-    undefined,
     undefined,
     8 * 1024 * 1024,
   ],
@@ -74,7 +72,6 @@ function capabilities([
   serverOwnsStoredTeamHome,
   storedHomeIsBackup,
   readStoppedFiles,
-  sizedUsage,
   maxFileBytes,
   browserVmMemory,
 ]: Row): SandboxKindCapabilities {
@@ -88,7 +85,6 @@ function capabilities([
     serverOwnsStoredTeamHome,
     storedHomeIsBackup,
     ...(readStoppedFiles ? { readStoppedFiles } : {}),
-    ...(sizedUsage ? { sizedUsage } : {}),
     ...(maxFileBytes ? { maxFileBytes } : {}),
     ...(browserVmMemory ? { browserVmMemory } : {}),
   };

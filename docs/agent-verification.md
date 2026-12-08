@@ -6,16 +6,16 @@ Rakazo separates deterministic execution regressions from real-model task qualit
 A scripted response can prove that a tool call executes correctly; only a real
 model can demonstrate that it chooses a useful action for a natural request.
 
-| Layer                   | Real components                                                           | Stand-ins                             | Command                      |
-| ----------------------- | ------------------------------------------------------------------------- | ------------------------------------- | ---------------------------- |
-| Existing fast tests     | Product functions and contracts                                           | Scripted agent, services, sandbox     | `pnpm test`                  |
-| Pi protocol regressions | Pi agent loop, HTTP/SSE parsing, tool dispatch                            | Loopback model endpoint, tool effects | `pnpm test:pi`               |
-| Pi product journey      | API, saved model connection, Postgres, executor, Pi                       | Model endpoint, sandbox, connectors   | `pnpm test:integration`      |
-| Computer replay         | Pi, browser tool handlers, page state                                     | Model endpoint, browser and sandbox   | `pnpm test`                  |
-| Docker computer replay  | Pi, supervisor, Chromium, page helper, downloads and files                | Model endpoint, local fixture website | `pnpm test:computer-replay`  |
-| Agent quality           | Product API, Postgres, executor, Pi, real model                           | Sandbox and connected services        | `pnpm test:evals --live ...` |
-| Vision acceptance       | Product API, Pi, real vision model, Boat or E2B desktop                   | Fixture website                       | `pnpm test:computer`         |
-| Live flows              | Product API, Postgres, Pi, real model, Boat or E2B computer, demo website | The person (a simulated user model)   | `pnpm test:flows`            |
+| Layer                  | Real components                                                               | Stand-ins                             | Command                      |
+| ---------------------- | ----------------------------------------------------------------------------- | ------------------------------------- | ---------------------------- |
+| Existing fast tests    | Product functions and contracts                                               | Scripted agent, services, sandbox     | `pnpm test`                  |
+| Runtime regressions    | Agent loop (Mastra), HTTP/SSE parsing, tool dispatch                          | Loopback model endpoint, tool effects | `pnpm test:runtime`          |
+| Product journey        | API, saved model connection, Postgres, executor, Mastra                       | Model endpoint, sandbox, connectors   | `pnpm test:integration`      |
+| Computer replay        | Mastra, browser tool handlers, page state                                     | Model endpoint, browser and sandbox   | `pnpm test`                  |
+| Docker computer replay | Mastra, supervisor, Chromium, page helper, downloads and files                | Model endpoint, local fixture website | `pnpm test:computer-replay`  |
+| Agent quality          | Product API, Postgres, executor, Mastra, real model                           | Sandbox and connected services        | `pnpm test:evals --live ...` |
+| Vision acceptance      | Product API, Mastra, real vision model, Boat or E2B desktop                   | Fixture website                       | `pnpm test:computer`         |
+| Live flows             | Product API, Postgres, Mastra, real model, Boat or E2B computer, demo website | The person (a simulated user model)   | `pnpm test:flows`            |
 
 Default and PR tests never require paid inference. Nightly runs only the web
 tests with emulated providers. Docker topology and browser replay have a manual
@@ -49,16 +49,16 @@ the same tool definitions. Main tool batches execute sequentially so a pause
 captures completed preceding calls. Checkpoints cover human waits; recovering
 an interrupted attempt is a separate concern.
 
-The offline pause tests use the real executor and Pi with a loopback model
+The offline pause tests use the real executor and Mastra with a loopback model
 emulator and in-memory storage/provider fixtures. They assert original call IDs,
 earlier marker results, exact approved arguments, one execution, and no second
 card. Separate tests verify encryption, lease fencing, terminal cleanup,
 serialization, model changes and context bounds without a database server.
 
-## Deterministic Pi tests
+## Deterministic runtime tests
 
 `packages/testkit/src/model-emulator.ts` serves a loopback OpenAI-compatible
-stream through Rakazo's existing generic connection. It does not replace Pi.
+stream through Rakazo's existing generic connection. It does not replace the agent runtime.
 Each step validates the actual request before streaming a response, and tests
 must assert that all expected steps were consumed without unexpected requests.
 The next request must contain the tool result from real execution.
@@ -78,8 +78,7 @@ export. Invalid or stale clicks and cancellation cannot create the artifact.
 The emulator models page state; it does not advance just because another tool
 was called. The Docker lane executes the same scenario against real Chromium
 and the production supervisor/page-browser helper. It checks a real screenshot
-and browser-created file. The generic compatible model fixture is text-only;
-Pi's image-omission behavior is checked explicitly. Vision interpretation is
+and browser-created file. The generic compatible model fixture is text-only. Vision interpretation is
 covered by the separate real-model acceptance test.
 
 ```bash
@@ -98,7 +97,7 @@ executor coverage.
 
 The suite includes authored failure scenarios and a contacts-export recording
 captured with Luna through OpenRouter against real Docker Chromium. Replay uses
-the HTTP model emulator with real Pi and resolves fresh page references. Tests
+the HTTP model emulator with real Mastra and resolves fresh page references. Tests
 cover cancellation, a transient download failure, workspace restoration, and
 an interrupted model stream after export without duplicating the export.
 Separate Postgres integration tests verify that computer actions wait for
@@ -187,7 +186,7 @@ calendar; everything else runs as in production.
 pnpm test:flows --list
 # Requires OPENROUTER_API_KEY and BOAT_API_KEY (or E2B_API_KEY with --sandbox e2b).
 pnpm test:flows --flow weekly-shopping --model openai/gpt-6-luna \
-  --user-model anthropic/claude-haiku-5.5 --spend-cap-usd 10
+  --user-model anthropic/claude-haiku-5.5
 ```
 
 When the bot asks the person to take over its screen, the simulated person
@@ -207,7 +206,7 @@ Grading reads the website's own records (orders, logins) and Rakazo state
 rubric checks that what the bot told the person matches those records. Each run
 writes `report.html` under `test-report/flows/`: the chat and the bot's screen
 on one timeline, a `screen.mp4` of the screen, the checks, every run's status,
-the routines the bot wrote, tool counts and costs. Flows run only from an
+the routines the bot wrote, tool counts and the harness's tokens. Flows run only from an
 explicit local command and incur model and sandbox usage; one run is an
 observation, not a reliability estimate.
 
@@ -280,16 +279,6 @@ pnpm test:evals --live --provider openrouter --model <model-id> \
   --judge-connection <private-judge-connection.json> --judge-pricing <judge-pricing.json>
 ```
 
-With the [Claude Code CLI](self-host-models.md#claude-code-cli) signed in on your machine, the
-bot and the judge can run on your own Claude plan instead; neither needs a key or pricing, and
-their cost is reported as unknown:
-
-```bash
-echo '{"provider":"claude-code","modelId":"claude-sonnet-5-5"}' > <judge-connection.json>
-pnpm test:evals --live --provider claude-code --model claude-opus-5-5 \
-  --judge-connection <judge-connection.json>
-```
-
 The CLI defaults to one trial per case and strategy. Use `--trials` with a higher
 count when investigating an intermittent failure or measuring variability.
 
@@ -307,38 +296,15 @@ its work before proceeding; cleanup failure leaves remaining trials not run.
 Live evaluations run only through an explicit local CLI invocation. They are
 not scheduled by the nightly workflow.
 
-#### Reusing stored runs
+#### Storing runs
 
 `--store <folder>` (or `EVAL_RUN_STORE`) points the CLI at a private folder of
 finished runs; it is opt-in and never inside this repository. A finished run is
 saved there as `<fingerprint>/report.json.gz` with one line in `index.jsonl`
 (fingerprint, model, case and judge versions, commit, date, pass counts, cost).
-
-Every report records a fingerprint per case and strategy: a hash of the first
-model request as sent (system prompt, tool definitions and replayed history,
-with record ids, dates and loopback ports normalized), the model settings, the
-case's fixture version and data, the reply mode and the tool-call limit. The
-run's fingerprint combines them. A commit that changes none of these, such as a
-UI or mobile change, keeps the fingerprint. The judge's model and rubric
-version are kept apart.
-
-With a store, each case's first request is fingerprinted before it is sent. If
-a stored run has the same fingerprint, its trials are taken as they are under
-the same judge, or graded again from their stored evidence under a different
-one, and the request is never sent; otherwise the case runs. The same judge
-means the same provider, model, rubric version and recorded settings; a run
-saved before the settings were recorded is graded again. Trials that failed
-for harness, provider, cleanup or time reasons are never reused. `--fresh`
-runs everything again. Each trial's `origin` and each case's `origin` counts in
-the summary say what was reused or regraded, and `workflowTotals` counts only
-new spend. Reports imported with `--import <report.json>` from before
-fingerprints are listed as legacy and never reused.
-
-The fingerprint sees what the model is asked first and the case's data, not
-code: when only a tool's output, a fake service's behaviour or a case's
-deterministic checks change, bump the case's fixture version or use `--fresh`.
-A case whose data states a date relative to the day it runs gets a new
-fingerprint each day.
+A report without a fingerprint is keyed by its content. `--import
+<report.json>` adds an existing report without running anything. Stored trials
+are not reused: every run sends every case to the model.
 
 The September 2026 Luna/OpenRouter baseline passed all 15 cases over three
 trials each (45/45) after correcting the harness. The initial run passed 41/45:
@@ -952,7 +918,7 @@ input budget instead of advertising unavailable retrieval. The final default and
 fallback source passed all 54 unchanged workflows and all 27 repeated answers,
 costing USD 0.06519195 across 227 calls. Details, limitations, and preserved failed
 runs appear in `docs/evals/history-findings.md` and the task checklist. That initial
-qualification predates integration with Pi 0.87.1. The first current-base report,
+qualification predates the current runtime. The first current-base report,
 `test-report/evals/archive/history-pr-final-qualification.json`, passed 53/54 and preserves its
 pagination recall failure; it does not replace the required passing final-source
 gate. Current integration checks also verify system transcript instructions and
@@ -983,9 +949,7 @@ Use `--cache-probe` for four direct model calls: a fresh synthetic prefix,
 identical replay, changed prefix, and changed replay. This requires an explicit
 connection and pricing, shares the invocation's spend guard, and avoids database
 setup. It measures observed reuse and first-response latency; it is not an expiry
-test. `--cache-capabilities /tmp/cache-capabilities.json` supplies generic documented
-metadata independently of credentials. Predictions remain advisory because
-routing and eviction can prevent reuse. Separate invocations must receive only
+test. Predictions remain advisory because routing and eviction can prevent reuse. Separate invocations must receive only
 the remaining approved budget after earlier reservations and charges.
 
 Retention metadata describes the selector's prediction. In particular,

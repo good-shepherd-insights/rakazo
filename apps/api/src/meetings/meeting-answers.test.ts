@@ -16,7 +16,7 @@ const question = "What did the group decide?";
 const shortTranscript = [
   { speaker: "Sam", startMs: 150, text: "We'll present the launch draft on Friday." },
 ];
-const model = { provider: "fixture-model", id: "text", contextWindow: 8_192 };
+const model = { provider: "fixture-model", id: "text" };
 
 function fixture(
   reply: (request: AgentRunRequest) => string | undefined,
@@ -115,11 +115,10 @@ describe("meeting answers", () => {
     expect(run.mock.calls.length).toBeGreaterThan(2);
     expect(run.mock.calls.length).toBeLessThanOrEqual(13);
     for (const [request] of run.mock.calls) {
+      // Within the meeting's window, leaving its reply room.
       expect(
-        estimateTextTokens(request.prompt) +
-          estimateTextTokens(request.instructions) +
-          (request.model.maxTokens ?? 0),
-      ).toBeLessThan(model.contextWindow);
+        estimateTextTokens(request.prompt) + estimateTextTokens(request.instructions) + 1_024,
+      ).toBeLessThan(16_384);
     }
     expect(new Set(run.mock.calls.map(([request]) => request.runId)).size).toBe(
       run.mock.calls.length,

@@ -541,6 +541,7 @@ describe("recordHistoryCompactAttemptsExhausted", () => {
 
 describe("compactHistory", () => {
   it("summarizes the next batch, saves it through the provider, and advances the cursor", async () => {
+    vi.stubEnv("DEFAULT_MODEL", "anthropic/claude-haiku-5.5");
     const harness = compactionHarness({ deploymentModelKey: "openrouter-key" });
 
     await compactHistory(harness.deps, "thread-1");
@@ -551,7 +552,6 @@ describe("compactHistory", () => {
     expect(request.instructions).toContain(`under ${MAX_COMPACTED_SUMMARY_CHARS} characters`);
     expect(request.tools).toEqual([]);
     expect(request.model).toEqual({
-      billing: "deployment",
       provider: "openrouter",
       id: "anthropic/claude-haiku-5.5",
       apiKey: "openrouter-key",
@@ -980,27 +980,25 @@ describe("compactHistory", () => {
 
     const [request] = harness.runtime.run.mock.calls[0]!;
     expect(request.model).toEqual({
-      billing: "deployment",
       provider: "openrouter",
       id: "deepseek/deepseek-v4-flash-0731",
       apiKey: undefined,
     });
   });
 
-  it("uses PI_DEFAULT_MODEL as the platform default summarizer when it is configured", async () => {
+  it("uses DEFAULT_MODEL as the platform default summarizer when it is configured", async () => {
     const harness = compactionHarness({ deploymentModelKey: "openrouter-key" });
-    const previous = process.env.PI_DEFAULT_MODEL;
-    process.env.PI_DEFAULT_MODEL = "moonshotai/kimi-k2";
+    const previous = process.env.DEFAULT_MODEL;
+    process.env.DEFAULT_MODEL = "moonshotai/kimi-k2";
     try {
       await compactHistory(harness.deps, "thread-1");
     } finally {
-      if (previous === undefined) delete process.env.PI_DEFAULT_MODEL;
-      else process.env.PI_DEFAULT_MODEL = previous;
+      if (previous === undefined) delete process.env.DEFAULT_MODEL;
+      else process.env.DEFAULT_MODEL = previous;
     }
 
     const [request] = harness.runtime.run.mock.calls[0]!;
     expect(request.model).toEqual({
-      billing: "deployment",
       provider: "openrouter",
       id: "moonshotai/kimi-k2",
       apiKey: "openrouter-key",
@@ -1009,8 +1007,8 @@ describe("compactHistory", () => {
 
   it("summarizes with a deployment model that authenticates from the host, without a key", async () => {
     const harness = compactionHarness({ deploymentModelConfigured: true });
-    vi.stubEnv("PI_DEFAULT_PROVIDER", "amazon-bedrock");
-    vi.stubEnv("PI_DEFAULT_MODEL", "eu.anthropic.claude-sonnet-5");
+    vi.stubEnv("DEFAULT_MODEL_PROVIDER", "amazon-bedrock");
+    vi.stubEnv("DEFAULT_MODEL", "eu.anthropic.claude-sonnet-5");
     try {
       await compactHistory(harness.deps, "thread-1");
     } finally {
@@ -1019,7 +1017,6 @@ describe("compactHistory", () => {
 
     const [request] = harness.runtime.run.mock.calls[0]!;
     expect(request.model).toEqual({
-      billing: "deployment",
       provider: "amazon-bedrock",
       id: "eu.anthropic.claude-sonnet-5",
       apiKey: undefined,

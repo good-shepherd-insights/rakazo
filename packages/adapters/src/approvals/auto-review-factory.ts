@@ -25,7 +25,6 @@ export type CreateAutoReviewProviderOptions = {
   timeoutMs?: number;
   minConfidence?: number;
   llm?: LlmAutoReviewOptions;
-  callObserver?: DecisionProviderOptions["callObserver"];
   onUsage?: DecisionProviderOptions["onUsage"];
   scripted?: AutoReviewResult | ((request: AutoReviewRequest) => AutoReviewResult);
 };
@@ -45,7 +44,6 @@ export function createAutoReviewProvider(
       if (!apiKey) throw new AutoReviewSetupError("TYPESAFE_API_KEY is required");
       return new JevAutoReviewProvider({
         apiKey,
-        callObserver: options.callObserver,
         onUsage: options.onUsage,
         fetch: options.fetch,
         timeoutMs: options.timeoutMs ?? autoReviewTimeoutMs(env),

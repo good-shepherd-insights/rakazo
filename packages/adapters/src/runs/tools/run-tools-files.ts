@@ -32,7 +32,6 @@ import {
 } from "../../media/media-generation-tools.js";
 import type { MediaSource, ResolvedMediaSource } from "../../media/media-sources.js";
 import { mediaVideoProviderForSource, readMediaJobSource } from "../../media/media-sources.js";
-import { hostedMediaPrice } from "../../media/media-usage.js";
 import { mediaDelivery, scheduleMediaPoll } from "../../media/media-video-poll.js";
 import { attachWorkspaceFileToThread } from "../../storage/thread-artifacts.js";
 import type { RunWorkspace } from "../../tools/workspace-file-tools.js";
@@ -160,7 +159,6 @@ export async function callMediaTool(ctx: RunContext, call: ToolCall, recoverOnly
     context,
     run,
     threadGeneration: thread.historyCompactionGeneration,
-    price: hostedMediaPrice(deps.prisma, source, run.spaceId),
     ...mediaDelivery({ ...deps, artifacts: deps.artifacts }, run, {
       providerId: mediaGeneration.id,
       groupId: await artifactGroupId(ctx),

@@ -55,11 +55,11 @@ describe("modelDisconnectPreview", () => {
       usedBy: ["Inbox", "Scout", "Morning digest"],
       usedByTotal: 4,
     });
-    // The legacy rows without a funding pin ran on the last connection, so they count too.
+    // The legacy rows without a connection pin ran on the last connection, so they count too.
     expect(prisma.userModelRoleChoice.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
-          OR: [{ credentialId: { in: ["only"] } }, { credentialId: null, creditOfferingId: null }],
+          OR: [{ credentialId: { in: ["only"] } }, { credentialId: null }],
         }),
       }),
     );

@@ -1,6 +1,17 @@
 import type { ConnectorTool } from "@rakazo/adapter-kit";
 import { PURCHASE_CARD_FIELDS } from "@rakazo/contracts";
-import { BROWSER_ACT_KINDS } from "../browser/browser-tools.js";
+
+/** The action kinds `browser_act` takes, as its tool schema lists them. */
+export const BROWSER_ACT_KINDS = [
+  "click",
+  "fill",
+  "type",
+  "upload",
+  "fill_secret",
+  "fill_card",
+  "fill_pay_token",
+  "fill_code",
+] as const;
 
 const attachFileTool = {
   name: "attach_file",
@@ -27,7 +38,6 @@ export const attachFileWithScreenshot: ConnectorTool = {
       screenshot: { type: "boolean", const: true },
     },
     required: [],
-    oneOf: [{ required: ["path"] }, { required: ["screenshot"] }],
   },
 };
 

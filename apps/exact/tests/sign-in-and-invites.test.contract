@@ -1,5 +1,4 @@
-// Signing in another way, invitations and codes, a new account's first steps and the referral link,
-// against fixtures only.
+// Signing in another way, invitations, and a new account's first steps, against fixtures only.
 // The core flow against a server that is only fixtures: no network, the same on every host.
 // Live streams have no fixture, so they fail to open here and the app shows what its reads returned.
 // Wide enough for a window's side-by-side panes. A phone keeps its own size.
@@ -161,28 +160,6 @@ test "a pasted invitation link opens it from Spaces settings"
   clock settle
   expect text "invite-title" == "Join Acme"
 
-test "a code redeems once the account's email is confirmed with an emailed code"
-  answer fetch "https://rakazo.test/rpc/billing/redeemCreditCode" with 403 {"json": {"code": "CREDIT_CODE_EMAIL_UNVERIFIED", "message": "Verify your email to redeem a code"}}
-  answer fetch "https://rakazo.test/api/auth/email-otp/send-verification-otp" with 200 {"success": true}
-  type "server" "rakazo.test"
-  type "email" "ada@rakazo.test"
-  type "password" "correct-password"
-  tap "sign-in-submit"
-  clock data
-  type "home" "/redeem/WELCOME20"
-  clock settle
-  expect text "invite-title" == "Redeem a code"
-  tap "redeem-submit"
-  clock data
-  expect text "invite-title" == "Check your email"
-  expect text "redeem-sent-to" == "Enter the code sent to ada@rakazo.test"
-  answer fetch "https://rakazo.test/api/auth/sign-in/email-otp" with 200 {"token": "fixture-token-2.signature"}
-  answer fetch "https://rakazo.test/rpc/billing/redeemCreditCode" with 200 {"json": {"creditCents": 2000}}
-  type "redeem-otp" "123456"
-  tap "redeem-submit"
-  clock data
-  expect text "invite-title" == "$20 in credits added"
-
 test "a new account answers the signup survey before its chats"
   answer fetch "https://rakazo.test/rpc/me" with 200 {"json": {"userId": "u1", "name": "Ada", "email": "ada@rakazo.test", "spaceId": "s1", "needsSignupSurvey": true, "needsModel": false}}
   answer fetch "https://rakazo.test/rpc/onboarding/signupSurvey" with 200 {"json": {"ok": true}}
@@ -233,32 +210,3 @@ test "a new account with no model connects one, then the server makes its first 
   clock settle
   expect tree missing "welcome"
   expect state picked == "b9"
-
-test "a bot's chat offers to invite a friend, with the link to share" on web, macos
-  answer fetch "https://rakazo.test/rpc/billing/status" with 200 {"json": {"referral": {"url": "https://rakazo.test/r/ada", "rewards": 1}}}
-  type "server" "rakazo.test"
-  type "email" "ada@rakazo.test"
-  type "password" "correct-password"
-  tap "sign-in-submit"
-  clock data
-  tap "chat-b1"
-  clock data
-  clock settle
-  tap "open-invite"
-  clock settle
-  expect text "referral-title" == "Give a friend 2 weeks free"
-  expect text "referral-earned" == "1 free month earned"
-  expect text "referral-url" == "https://rakazo.test/r/ada"
-
-test "invite a friend opened where the Space has no link offers nothing to share"
-  answer fetch "https://rakazo.test/rpc/billing/status" with 200 {"json": {}}
-  type "server" "rakazo.test"
-  type "email" "ada@rakazo.test"
-  type "password" "correct-password"
-  tap "sign-in-submit"
-  clock data
-  type "home" "/invite-a-friend"
-  clock data
-  clock settle
-  expect tree has "referral-unavailable"
-  expect tree missing "referral-share"

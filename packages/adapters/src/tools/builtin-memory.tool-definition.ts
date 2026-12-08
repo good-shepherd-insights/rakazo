@@ -62,19 +62,6 @@ function searchHistoryTool(myChats: boolean): ConnectorTool {
         },
         limit: { type: "integer", minimum: 1, maximum: HISTORY_SEARCH_MAX_RESULTS },
       },
-      oneOf: [
-        { type: "object", properties: { query: { type: "string" } }, required: ["query"] },
-        {
-          type: "object",
-          properties: { queries: { type: "array", items: { type: "string" } } },
-          required: ["queries"],
-        },
-        {
-          type: "object",
-          properties: { kinds: { type: "array" }, query: false, queries: false },
-          required: ["kinds"],
-        },
-      ],
     },
   };
 }

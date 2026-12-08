@@ -1,5 +1,5 @@
 import { redactSecrets } from "@rakazo/core";
-import { sanitizeSensitiveText } from "../runtime/pi/pi-runtime-errors.js";
+import { sanitizeSensitiveText } from "../runtime/runtime-errors.js";
 
 const STRING_FIELD = /("([\w.-]+)"\s*:\s*)"(?:[^"\\]|\\.)*"/g;
 const CREDENTIAL_NAME = /api[._-]?key|token|password|passwd|secret|authorization|credential/i;

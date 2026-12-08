@@ -13,6 +13,7 @@ import {
   isValidTimeZone,
   McpServerConfigInput as McpServerConfigSchema,
   RAKAZO_BOT_EXPORT_PATH,
+  trimEndChars,
 } from "@rakazo/contracts";
 import type { GrokBot, RoutineTriggersAvailable } from "@rakazo/core";
 import {
@@ -31,7 +32,7 @@ import {
   readGrokBotExportJson,
   readRakazoBotImportJson,
 } from "@rakazo/core";
-import { isCatalogProviderBaseUrl, listPiCatalog } from "../runtime/pi/models/pi-models.js";
+import { getProviderConfig } from "../providers/agent-runtime/mastra/mastra-model-registry.js";
 
 /**
  * Translates OpenClaw and Hermes settings (model, MCP servers, scheduled jobs, API keys)
@@ -149,23 +150,23 @@ export function readAgentImportSettings(
   const keyValues = new Map<string, string>();
   const apiKeys: ImportedApiKey[] = [];
   if (options.includeSecrets) {
-    const providers = new Map(listPiCatalog().map((entry) => [entry.provider, entry.providerName]));
     const configured = providerConfigs(folder.source, config);
     // A key for a proxy or gateway must never be checked against, or sent to, the provider,
     // wherever the key itself comes from.
     const proxied = new Set(
       configured.flatMap(([provider, { baseUrl }]) => {
         const id = normalizeImportProvider(provider);
-        return text(baseUrl) && !isCatalogProviderBaseUrl(id, text(baseUrl)) ? [id] : [];
+        return text(baseUrl) && !isProviderOwnUrl(id, text(baseUrl)) ? [id] : [];
       }),
     );
     const offer = (provider: string, value: unknown, source: string, baseUrl?: unknown) => {
       const id = normalizeImportProvider(provider);
       const key = resolve(value);
-      if (!key || !providers.has(id) || keyValues.has(id) || proxied.has(id)) return;
-      if (text(baseUrl) && !isCatalogProviderBaseUrl(id, text(baseUrl))) return;
+      const listed = getProviderConfig(id);
+      if (!key || !listed || keyValues.has(id) || proxied.has(id)) return;
+      if (text(baseUrl) && !isProviderOwnUrl(id, text(baseUrl))) return;
       keyValues.set(id, key);
-      apiKeys.push({ id: `key:${id}`, provider: id, title: providers.get(id) ?? id, source });
+      apiKeys.push({ id: `key:${id}`, provider: id, title: listed.name, source });
     };
     for (const [provider, entry] of configured) {
       offer(provider, entry.key, configPath, entry.baseUrl);
@@ -394,6 +395,12 @@ function resolveSecret(value: unknown, env: Record<string, string>): string | nu
 
 type ProviderKey = { key: unknown; baseUrl?: unknown };
 
+/** The URL is the one Mastra's registry calls the provider at, so its key is the provider's own. */
+function isProviderOwnUrl(provider: string, url: string): boolean {
+  const own = getProviderConfig(provider)?.url;
+  return Boolean(own) && trimEndChars(url.trim(), "/") === trimEndChars(own!.trim(), "/");
+}
+
 /** Every provider entry with a key or a base URL, in the order its keys are preferred. */
 function providerConfigs(source: "openclaw" | "hermes", config: Json): [string, ProviderKey][] {
   const entry = (provider: unknown, key: unknown, baseUrl: unknown): [string, ProviderKey][] =>
@@ -429,9 +436,9 @@ function openClawEnv(config: Json): Record<string, unknown> {
 
 function catalogModel(title: string, provider: string, modelId: string): ImportedModel {
   const id = normalizeImportProvider(provider);
-  const catalog = listPiCatalog();
-  const known = catalog.some((entry) => entry.provider === id && entry.id === modelId);
-  const providerName = catalog.find((entry) => entry.provider === id)?.providerName ?? id;
+  const config = getProviderConfig(id);
+  const known = config?.models.includes(modelId) ?? false;
+  const providerName = config?.name ?? id;
   return { title, provider: id, providerName, modelId, known };
 }
 

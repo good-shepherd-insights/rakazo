@@ -48,15 +48,12 @@ describe.skipIf(!databaseAvailable)("tool-choice eval through the product", () =
       const dataDir = await mkdtemp(path.join(tmpdir(), "rakazo-tool-choice-eval-"));
       try {
         const { createApp } = await import("@rakazo/api/app");
-        const { PiAgentRuntime } = await import("@rakazo/adapters");
+        const { createAgentRuntime } = await import("@rakazo/adapters");
         const result = await runTrial(scenario, 1, {
           connection: {
             provider: model.model.provider,
             modelId: model.model.id,
-            baseUrl: model.baseUrl,
             apiKey: fixtureKey,
-            contextWindow: 160_000,
-            maxTokens: 4096,
           },
           timeoutMs: 30_000,
           maxToolCalls: 8,
@@ -64,7 +61,11 @@ describe.skipIf(!databaseAvailable)("tool-choice eval through the product", () =
           createApp: async (composio, messaging) => {
             const toolCallObservations: ObservedToolCall[] = [];
             const handles = await createApp({
-              runtime: observeToolCalls(new PiAgentRuntime(), toolCallObservations, []),
+              runtime: observeToolCalls(
+                await createAgentRuntime("mastra"),
+                toolCallObservations,
+                [],
+              ),
               sandbox: new EvalSandboxProvider(),
               databaseUrl: process.env.DATABASE_URL!,
               realtimeDatabaseUrl: process.env.DATABASE_URL!,
@@ -72,7 +73,7 @@ describe.skipIf(!databaseAvailable)("tool-choice eval through the product", () =
               webOrigin: "http://127.0.0.1:5173",
               dataDir,
               sandboxProvider: "fake",
-              agentRuntime: "pi",
+              agentRuntime: "mastra",
               wakeupDriver: "memory",
               signupsEnabled: "true",
               composio,

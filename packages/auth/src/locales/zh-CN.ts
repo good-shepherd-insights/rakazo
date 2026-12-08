@@ -22,7 +22,6 @@ export const ZH_CN_MESSAGES: Record<string, string> = {
   "Your Rakazo confirmation code": "你的 Rakazo 确认码",
   "Enter this code in Rakazo to confirm it's you:": "在 Rakazo 中输入此验证码以确认是你本人：",
   Unsubscribe: "退订",
-  "Open Rakazo": "打开 Rakazo",
   "We received your Rakazo plugin": "我们已收到你的 Rakazo 插件",
   "Thanks for submitting a plugin to the Rakazo marketplace.": "感谢你向 Rakazo 插件市场提交插件。",
   "We review every submission and will email you when it's done.":
@@ -42,11 +41,6 @@ export const ZH_CN_MESSAGES: Record<string, string> = {
   "Your Rakazo page claim: {name}": "你在 Rakazo 的页面认领：{name}",
   "Your changes to the {name} page are approved.": "你对 {name} 页面的修改已获批准。",
   "We couldn't approve your changes to the {name} page.": "我们无法批准你对 {name} 页面的修改。",
-  "Your saved computer files will be deleted": "你保存的电脑文件将被删除",
-  "Your saved computer files will be deleted on {date} unless you resubscribe.":
-    "除非你重新订阅，否则你保存的电脑文件将于 {date} 被删除。",
-  "Your saved computer files will be deleted on {date} unless you choose a plan.":
-    "除非你选择一个套餐，否则你保存的电脑文件将于 {date} 被删除。",
   "{inviter} invited you to {organization} on Rakazo":
     "{inviter} 邀请你加入 Rakazo 上的 {organization}",
   "{inviter} invited you to join {organization} on Rakazo.":

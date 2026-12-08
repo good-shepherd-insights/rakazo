@@ -42,7 +42,7 @@ function input(overrides: Partial<DiagnosticsInput> = {}): DiagnosticsInput {
     env: {
       gitSha: "abc1234",
       nodeEnv: "production",
-      agentRuntime: "pi",
+      agentRuntime: "mastra",
       sandboxProvider: "docker",
       cloudAgentProvider: "none",
       deploymentModelConfigured: true,
@@ -161,7 +161,7 @@ describe("diagnostics report", () => {
   it("does not echo unexpected free-form values from enum-like fields", () => {
     const report = renderDiagnostics(
       input({
-        env: { ...input().env, agentRuntime: "https://x:y@h", gitSha: "not a sha" },
+        env: { ...input().env, agentRuntime: "https://x:y@h" as "mastra", gitSha: "not a sha" },
         runs: [{ ...input().runs[0]!, trigger: "Owner@Example.com" }],
       }),
     );

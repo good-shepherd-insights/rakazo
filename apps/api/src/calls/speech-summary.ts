@@ -58,8 +58,8 @@ export function createSpeechSummarizer(deps: {
     };
     try {
       const model = await deps.resolveModel(scope);
-      // "scripted" means no model is configured; it would echo canned text.
-      if (!deps.runtime.describe().capabilities.compaction || model.provider === "scripted") {
+      // A scripted runtime or model answers with canned text, never a summary.
+      if (deps.runtime.describe().capabilities.scripted || model.provider === "scripted") {
         return null;
       }
       let summary = "";

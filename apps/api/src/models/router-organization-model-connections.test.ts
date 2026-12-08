@@ -1,4 +1,4 @@
-import { EncryptedSecretStore, parseModelSecret } from "@rakazo/adapters";
+import { EncryptedSecretStore } from "@rakazo/adapters";
 import { expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { appHandler, handle } from "../router-test-support.js";
@@ -74,10 +74,7 @@ it("seals an organization's model key and returns only its connection metadata",
   const { data } = create.mock.calls[0]![0];
   expect(data.organizationId).toBe("organization-one");
   expect(data.ciphertext).not.toContain(input.apiKey);
-  expect(parseModelSecret(await secrets.load(data.ciphertext, data.secretId))).toMatchObject({
-    kind: "api_key",
-    key: input.apiKey,
-  });
+  expect(await secrets.load(data.ciphertext, data.secretId)).toBe(input.apiKey);
 });
 
 it.each(["member", "guest"])("refuses a %s before checking or saving the key", async (role) => {

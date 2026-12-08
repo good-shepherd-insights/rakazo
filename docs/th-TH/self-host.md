@@ -142,7 +142,6 @@ home ของ bot ใน Compose mount เฉพาะไดเรกทอร�
 - [Log และการเฝ้าระวัง](../self-host-observability.md): log รายงานข้อผิดพลาด trace เหตุการณ์ความปลอดภัย และการแจ้งเตือน
 - [Audit log](../self-host-audit-log.md): ใครทำอะไรในแต่ละองค์กร ระยะเก็บรักษา การ export และการส่งต่อไป SIEM
 - [แอปและไคลเอนต์](../self-host-clients.md): แอปมือถือและเดสก์ท็อป push การอัปเดตไคลเอนต์ และการตั้งค่าหน้าเว็บ
-- [Billing](../self-host-billing.md): แพ็กเกจ Stripe และเครดิตโมเดลแบบไม่บังคับ
 - [เครือข่ายที่ถูกจำกัด](../self-host-restricted-network.md): mirror เมื่อการดาวน์โหลดถูกบล็อก
 
 ## คำสั่งผู้ดูแล
@@ -156,21 +155,15 @@ docker compose --env-file .env -f docker-compose.images.yml exec api \
 
 `bot webhook-key` ให้ webhook key ใหม่กับ bot ที่ยังไม่มี แล้วพิมพ์ webhook URL ของมัน ([ที่อยู่ webhook ที่เผยแพร่](../self-host-webhooks.md) ถ้ามี ไม่เช่นนั้นใช้ `API_URL` ต่อด้วย `/api/v1/bots/<bot-id>/webhook`) พร้อมกับคีย์ ถ้า bot มีคีย์อยู่แล้ว จะพิมพ์เฉพาะ URL ส่วน `--rotate` จะแทนที่คีย์ และคีย์เดิมจะใช้ไม่ได้อีก `--json` พิมพ์บรรทัดเดียว `{"botId","url","key","created"}` สำหรับส่งต่อให้โปรแกรมอื่น เพื่อไม่ให้คีย์ไปอยู่ในแชทหรือ log คีย์ใหม่แต่ละอันจะถูกบันทึกเป็น [เหตุการณ์ความปลอดภัย](../self-host-observability.md#security-events) `credential.changed` พร้อม `by: operator`
 
-### การลบบัญชีและ billing
+### การลบบัญชี
 
-ให้สิทธิ์ใช้คีย์ของตัวเองฟรีด้วย `node dist/cli/admin.js access grant <email> <free-months> [standard|pro|max|ultra]` เช่น `node dist/cli/admin.js access grant person@example.test 6 max` ให้สิทธิประโยชน์ระดับ Max เป็นเวลาหกเดือน (เดือนละ 30 วัน) โดยไม่สร้าง subscription การให้สิทธิ์ในระดับเดียวกันจะต่ออายุวันหมดอายุของระดับนั้น ระดับสูงสุดที่ยังไม่หมดอายุจะมีผลขณะที่องค์กรใช้ API key ของตัวเองและไม่มี subscription ที่ใช้งานอยู่หรือ subscription ที่รอกู้คืน billing ถ้าไม่ระบุระดับ จะใช้การให้สิทธิ์ระดับ Standard แบบเดิม
-
-รันคำสั่งเหล่านี้จาก container ของ API ถ้าไม่ใส่ `--confirm` จะแสดงตัวอย่างเป้าหมายและการกระทำเท่านั้น
+รันคำสั่งนี้จาก container ของ API ถ้าไม่ใส่ `--confirm` จะแสดงตัวอย่างเป้าหมายและการกระทำเท่านั้น
 
 ```sh
 node dist/cli/admin.js account delete person@example.test --confirm
-node dist/cli/admin.js billing cancel person@example.test --confirm
-node dist/cli/admin.js billing refund person@example.test EXAMPLE-0001 --confirm
 ```
 
-- **การลบบัญชี** ใช้ขั้นตอนเก็บกวาดเดียวกับใน Settings ลบบัญชีและ Space ที่ผูกกับบัญชีอย่างถาวร ยกเลิก subscription และต้องมีตัวรันงานของฐานข้อมูล
-- **การยกเลิก billing** จะจบ subscription ขององค์กรที่เลือกทันที และทำให้ checkout ที่ค้างอยู่หมดอายุ ถ้าบัญชีเป็นเจ้าของหลายองค์กรที่มี billing ให้ใส่ ID ขององค์กรหลังอีเมล
-- **การคืนเงิน billing** คืนเต็มจำนวนของ invoice ที่ชำระแล้วซึ่งมีการตัดบัตรครั้งเดียวและไม่มีข้อโต้แย้ง ตรวจ invoice และการใช้เครดิตก่อนยืนยัน การคืนเงินค่าซื้อเครดิตโมเดลจะกระทบยอดผ่านการซิงก์ billing ตามปกติ ใช้คำสั่งยกเลิกแยกต่างหากเพื่อจบแพ็กเกจที่ต่ออายุอัตโนมัติ
+ใช้ขั้นตอนเก็บกวาดเดียวกับใน Settings ลบบัญชีและ Space ที่ผูกกับบัญชีอย่างถาวร และต้องมีตัวรันงานของฐานข้อมูล
 
 ## รายงานปัญหา
 

@@ -1,5 +1,5 @@
 import type { MessageBlock } from "@rakazo/contracts";
-import { canonicalPiProviderId, MCP_APP_MIME_TYPE } from "@rakazo/contracts";
+import { canonicalProviderId, MCP_APP_MIME_TYPE } from "@rakazo/contracts";
 import {
   ACTIVE_RUN_STATUSES,
   BACKGROUND_HELPER_TRIGGER,
@@ -24,17 +24,14 @@ import {
   PINNED_PROVIDER_NOT_CONNECTED,
   validateBotModelChange,
 } from "../models/model-selection.js";
+import { getProviderConfig } from "../providers/agent-runtime/mastra/mastra-model-registry.js";
 import type { RunContext } from "../runs/assembly/run-context.js";
 import { chatResourceScope } from "../runs/assembly/run-context.js";
 import { runLeaseFor } from "../runs/assembly/run-messages.js";
 import type { ExecutorDeps } from "../runs/executor/executor-deps.js";
 import { fleetPrepareDeps } from "../runs/turn/run-model.js";
 import { wakeRun } from "../runs/wakeups/wake-run.js";
-import { listPiCatalog } from "../runtime/pi/models/pi-models.js";
-import {
-  helperResultText,
-  MAX_PARALLEL_SUBAGENTS,
-} from "../runtime/pi/tools/pi-runtime-subagent.js";
+import { helperResultText, MAX_PARALLEL_SUBAGENTS } from "../runtime/tools/subagent-results.js";
 import {
   backgroundHelperLimitNote,
   HELPER_MODEL_DECLINED,
@@ -60,8 +57,8 @@ export function backgroundHelpersAllowed(turn: { trigger: string }): boolean {
 
 /** A catalog provider id, including the stored Azure alias. Display labels are not ids. */
 function isCatalogProviderId(provider: string): boolean {
-  const canonical = canonicalPiProviderId(provider);
-  return listPiCatalog().some((entry) => entry.provider === canonical);
+  const canonical = canonicalProviderId(provider);
+  return getProviderConfig(canonical) !== undefined;
 }
 
 /**

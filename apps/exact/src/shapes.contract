@@ -30,10 +30,7 @@ shape Session
   // Whether they turned on the model picker in chat, and sounds for alerts that need them.
   modelPicker: bool
   sounds: bool
-  billingEnabled: bool
   labsAvailable: bool
-  walletProvider: string
-  walletProviderId: string
   phoneCallsEnabled: bool
 
 // A choice a control offers: what it saves and what it reads as.

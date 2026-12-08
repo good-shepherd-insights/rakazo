@@ -36,6 +36,8 @@ overrides:
   react: 19.3.1
   react-dom: 19.3.1
   proxy-addr@<2.0.8: 2.0.8
+  # One jose, so the auth library's plugin types match across packages.
+  jose@>=6 <7: 6.2.19
   dompurify@<3.5.0: 3.5.0
   ws@>=8 <8.23.0: 8.23.1
   ws@>=7 <7.5.14: 7.5.14
@@ -101,10 +103,19 @@ allowBuilds:
   koffi: true
   prisma: true
   "@alicloud/openapi-core": false
+  bufferutil: false
   "@google/genai": false
   core-js: false
   cpu-features: false
   dtrace-provider: false
+  onnxruntime-node: false
   protobufjs: false
   react-native-enriched-markdown: false
   ssh2: false
+minimumReleaseAgeExclude:
+  - "@ai-sdk/anthropic@4.0.114"
+  - "@ai-sdk/gateway@4.0.162"
+  - "@ai-sdk/openai-compatible@3.0.99"
+  - "@ai-sdk/openai@4.0.129"
+  - "@ai-sdk/provider-utils@5.0.88"
+  - ai@7.1.0

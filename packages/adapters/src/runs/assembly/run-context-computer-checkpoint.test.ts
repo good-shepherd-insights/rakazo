@@ -4,8 +4,6 @@ import type * as DbModule from "@rakazo/db";
 import type { PrismaClient } from "@rakazo/db";
 import { loadRunTurnState, retireIntroTurnCheckpoint } from "@rakazo/db";
 import { expect, it, vi } from "vitest";
-import { namedAgentTools } from "../../runtime/pi/tools/pi-runtime-tools.js";
-import { PausedTurnToolsUnavailableError } from "../lifecycle/run-lifecycle.js";
 import type { RunContext } from "./run-context.js";
 import {
   nextMutatingEffectOccurrence,
@@ -42,14 +40,13 @@ const tool = (name: string): ConnectorTool => ({
   inputSchema: { type: "object" },
 });
 const model = { provider: "fixture", id: "main" };
-function checkpoint(name: string, mode?: "main" | "computer") {
+function checkpoint(mode?: "main" | "computer") {
   return JSON.stringify({
     version: 1,
     provider: model.provider,
     model: model.id,
     systemPrompt: "Fixture",
     pendingToolCallId: "pending",
-    executionMode: "sequential",
     computerMode: mode
       ? {
           version: 1,
@@ -58,59 +55,34 @@ function checkpoint(name: string, mode?: "main" | "computer") {
           computer: { ...model, id: "computer", auth: "api-key", connectionId: "computer-account" },
         }
       : undefined,
-    messages: [
-      { role: "assistant", content: [{ type: "toolCall", id: "pending", name, arguments: {} }] },
-    ],
   });
 }
 it.each([
-  ["main", "enter_computer_mode"],
-  ["computer", "leave_computer_mode"],
-] as const)("accepts only the runtime transition for authenticated %s mode", (mode, name) => {
-  const blob = checkpoint(name, mode);
-  expect(restoreTurnCheckpointEffects(fixture(), blob, model, mode)).toBe(blob);
-  expect(restoreTurnCheckpointEffects(fixture(), blob, model)).toBeUndefined();
-});
-it.each([
-  ["main", "leave_computer_mode"],
-  ["computer", "enter_computer_mode"],
-] as const)("rejects wrong-mode transition in %s", (mode, name) => {
-  expect(
-    restoreTurnCheckpointEffects(fixture(), checkpoint(name, mode), model, mode),
-  ).toBeUndefined();
+  ["main", "computer"],
+  ["computer", "main"],
+] as const)("restores a %s-mode turn only as that mode", (mode, other) => {
+  const blob = checkpoint(mode);
+  expect(restoreTurnCheckpointEffects(fixture(), blob, mode)).toBe(blob);
+  expect(restoreTurnCheckpointEffects(fixture(), blob, other)).toBeUndefined();
+  expect(restoreTurnCheckpointEffects(fixture(), checkpoint(), mode)).toBeUndefined();
 });
 it.each(["enter_computer_mode", "leave_computer_mode"])(
-  "does not authorize %s on a legacy checkpoint",
-  (name) => {
-    expect(restoreTurnCheckpointEffects(fixture(), checkpoint(name), model)).toBeUndefined();
-    expect(
-      restoreTurnCheckpointEffects(fixture(), checkpoint(name), model, "main"),
-    ).toBeUndefined();
-  },
-);
-it.each(["enter_computer_mode", "leave_computer_mode", "leave.computer.mode"])(
   "rejects connector wire-name collisions with %s",
   (name) => {
     expect(
-      restoreTurnCheckpointEffects(
-        fixture([tool(name)]),
-        checkpoint("leave_computer_mode", "computer"),
-        model,
-        "computer",
-      ),
+      restoreTurnCheckpointEffects(fixture([tool(name)]), checkpoint("computer"), "computer"),
     ).toBeUndefined();
   },
 );
 it("keeps canonical wire names and saved effect occurrences unchanged", () => {
   const tools = [tool("destination.write"), tool("destination_write")];
-  const named = namedAgentTools(tools).find((entry) => entry.tool.name === "destination.write")!;
   const ctx = fixture(tools);
-  const saved = JSON.parse(checkpoint(named.name, "computer"));
+  const saved = JSON.parse(checkpoint("computer"));
   const executionId = JSON.stringify(["pi-tool", "main", "pending"]);
   const fingerprint = toolEffectIdempotencyKey("run-1", "destination.write", {});
   saved.effectOccurrences = [{ executionId, fingerprint, occurrence: 3 }];
   const blob = JSON.stringify(saved);
-  expect(restoreTurnCheckpointEffects(ctx, blob, model, "computer")).toBe(blob);
+  expect(restoreTurnCheckpointEffects(ctx, blob, "computer")).toBe(blob);
   expect(nextMutatingEffectOccurrence(ctx, "destination.write", {}, executionId)).toBe(3);
   expect(nextMutatingEffectOccurrence(ctx, "destination.write", {}, "later")).toBe(4);
   expect(ctx.state.effects.occurrences[0]).toEqual(saved.effectOccurrences[0]);
@@ -123,16 +95,7 @@ it("retires the intro transcript and gives an identical user tool call a fresh e
   const introOccurrence = nextMutatingEffectOccurrence(intro, name, args, "write");
   const introKey = toolEffectIdempotencyKey(run.id, name, args, introOccurrence);
   const receipt = { id: "intro-write", kind: name, idempotencyKey: introKey };
-  const ask = JSON.parse(checkpoint("ask_user"));
-  ask.messages.unshift(
-    { role: "assistant", content: [{ type: "toolCall", id: "write", name, arguments: args }] },
-    {
-      role: "toolResult",
-      toolCallId: "write",
-      toolName: name,
-      content: [{ type: "text", text: "Saved" }],
-    },
-  );
+  const ask = JSON.parse(checkpoint());
   ask.effectOccurrences = intro.state.effects.occurrences;
   const row: { request: unknown; result: unknown } = { request: {}, result: JSON.stringify(ask) };
   const prisma = {
@@ -172,28 +135,16 @@ it("reserves the original occurrence when an edited approval replays without a c
   expect(toolEffectIdempotencyKey(ctx.runId, toolName, original, next)).not.toBe(originalKey);
 });
 
-it("reports a pinned turn whose pending tool is offline as unavailable, not incompatible", () => {
-  expect(() =>
-    restoreTurnCheckpointEffects(
-      fixture(),
-      checkpoint("desktop_run", "computer"),
-      model,
-      "computer",
-    ),
-  ).toThrow(PausedTurnToolsUnavailableError);
-  expect(restoreTurnCheckpointEffects(fixture(), checkpoint("desktop_run"), model)).toBeUndefined();
-});
-
 it("keeps this routine's staged decisions when the run resumes", async () => {
   const routineItems = { routineId: "routine", spaceId: "space", botId: "bot", userId: "user" };
   const paused = Object.assign(fixture([tool("browser_act")]), { deps: {}, run: {} });
   paused.tools.routineItems = routineItems;
   paused.state.routineItemNotes = [{ key: "feed/123", decision: "skipped" }];
-  await saveTurnCheckpoint(paused, checkpoint("browser_act"));
+  await saveTurnCheckpoint(paused, checkpoint());
 
   const resumed = fixture([tool("browser_act")]);
   resumed.tools.routineItems = routineItems;
-  expect(restoreTurnCheckpointEffects(resumed, saved.blob, model)).toBe(saved.blob);
+  expect(restoreTurnCheckpointEffects(resumed, saved.blob)).toBe(saved.blob);
   expect(resumed.state.routineItemNotes).toEqual(paused.state.routineItemNotes);
 });
 
@@ -205,8 +156,8 @@ it("drops a checkpoint that used item tracking once item tracking is turned off"
     botId: "bot",
     userId: "user",
   };
-  await saveTurnCheckpoint(paused, checkpoint("browser_act"));
+  await saveTurnCheckpoint(paused, checkpoint());
 
   const resumed = fixture([tool("browser_act")]);
-  expect(restoreTurnCheckpointEffects(resumed, saved.blob, model)).toBeUndefined();
+  expect(restoreTurnCheckpointEffects(resumed, saved.blob)).toBeUndefined();
 });

@@ -30,7 +30,8 @@ describe.skipIf(!enabled)("unfinished broad history search", () => {
       steps: [
         {
           expect(request) {
-            expect(request).toMatchObject({ max_completion_tokens: 4096 });
+            // The reply limit, as the AI SDK sends it over Chat Completions (behavior-differences.md).
+            expect(request).toMatchObject({ max_tokens: 4096 });
             expect(JSON.stringify(request.messages)).toContain(
               "call search_history with those arguments",
             );
@@ -159,10 +160,7 @@ describe.skipIf(!enabled)("unfinished broad history search", () => {
           connection: {
             provider: model.model.provider,
             modelId: model.model.id,
-            baseUrl: model.baseUrl,
             apiKey: key,
-            contextWindow: 1000000,
-            maxTokens: 4096,
           },
           timeoutMs: 30000,
           maxToolCalls: 5,
@@ -174,7 +172,7 @@ describe.skipIf(!enabled)("unfinished broad history search", () => {
               webOrigin: "http://127.0.0.1:5173",
               dataDir,
               sandboxProvider: "fake",
-              agentRuntime: "pi",
+              agentRuntime: "mastra",
               wakeupDriver: "memory",
               signupsEnabled: "true",
               composio,
@@ -183,10 +181,13 @@ describe.skipIf(!enabled)("unfinished broad history search", () => {
         },
       );
       model.assertComplete();
+      expect(model.requests).toHaveLength(6);
+      // The fixture reports no token counts, so no call records a usage row
+      // (behavior-differences.md, "Usage").
       expect(result).toMatchObject({
         status: "passed",
         toolCalls: 5,
-        modelCalls: 6,
+        modelCalls: 0,
         cleanupFailed: false,
       });
       expect(result.historyPreparationState).toMatchObject({

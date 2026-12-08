@@ -38,8 +38,6 @@ The account form offers only providers that declare support for account-owned co
 Team Computers follow their owner's account choice; Private Computers use the deployment choice. See [Wuying setup](./wuying-computers.md) for that adapter's fields and requirements.
 
 A computer on an account's own provider connection is billed by that provider to the account.
-Its running time is still recorded, but it costs nothing against the organization's computer
-allowance.
 
 ### Signing in instead of pasting keys
 
@@ -716,9 +714,9 @@ memory. instabox also pauses a computer after 30 idle minutes, later than the de
 limits on requests at once (API calls, and connections to screens and terminals), so a
 deployment with many active computers at the same time can see them slow down.
 
-New computers start at the computer size of the space's plan. Standard is instabox's default.
+New computers start at the computer size chosen for the space. Standard is instabox's default.
 Large and xlarge need an instabox plan that offers that size; otherwise the computer starts at
-the size it can have. A stopped computer moves to its plan's size when it next starts, which
+the size it can have. A stopped computer moves to its chosen size when it next starts, which
 restarts it, so its running programs end. A running computer keeps its size.
 
 ### DigitalOcean computers
@@ -736,7 +734,7 @@ can see them slow down.
 
 Stopping a computer pauses it with its memory. Rakazo's own idle sleep decides when; the
 sandboxes are created with DigitalOcean's idle pause off. New
-computers start at 4 vCPUs and 8 GB, or 16 vCPUs and 32 GB on an xlarge plan; DigitalOcean has
+computers start at 4 vCPUs and 8 GB, or 16 vCPUs and 32 GB at xlarge size; DigitalOcean has
 no large size, so those start at standard. A command runs for at most 15 minutes.
 
 ## Verify a provider change

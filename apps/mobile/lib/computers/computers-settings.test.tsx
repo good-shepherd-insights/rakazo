@@ -299,10 +299,10 @@ it("shows the account's computer size above paired computers and changes it", as
   const text = container.textContent ?? "";
   expect(text.indexOf("Computer size")).toBeLessThan(text.indexOf("Your devices"));
 
-  await act(async () => button("Choose Large (uses 2× hours)")?.click());
+  await act(async () => button("Choose Large")?.click());
   await settle();
   expect(mocks.setSize).toHaveBeenCalledWith({ scope: "account", size: "large" });
-  expect(sizeRow()?.textContent).toBe("Computer sizeLarge (uses 2× hours)Applies on next start.");
+  expect(sizeRow()?.textContent).toBe("Computer sizeLargeApplies on next start.");
 });
 
 it("keeps a confirmed size selected when refreshing it fails", async () => {
@@ -311,37 +311,19 @@ it("keeps a confirmed size selected when refreshing it fails", async () => {
   mocks.setSize.mockResolvedValue({ ok: true });
   await render();
 
-  const large = button("Choose Large (uses 2× hours)");
+  const large = button("Choose Large");
   expect(large?.getAttribute("aria-pressed")).toBe("false");
   await act(async () => large?.click());
   await settle();
 
   expect(mocks.cloud).toHaveBeenCalledTimes(2);
   expect(sizeRow()?.textContent).toMatch(/Computer sizeLarge.*Applies on next start/);
-  expect(button("Choose Large (uses 2× hours)")?.getAttribute("aria-pressed")).toBe("true");
+  expect(button("Choose Large")?.getAttribute("aria-pressed")).toBe("true");
   expect(container.textContent).toContain("offline");
 
-  await act(async () => button("Choose Large (uses 2× hours)")?.click());
+  await act(async () => button("Choose Large")?.click());
   await settle();
   expect(mocks.setSize).toHaveBeenCalledOnce();
-});
-
-it("points a size above the plan to Billing without saving it", async () => {
-  vi.mocked(listUserDevices).mockResolvedValue([]);
-  mocks.cloud.mockResolvedValue(cloud);
-  await render();
-  expect(container.textContent).not.toContain("No paired computers");
-  await act(async () => button("Choose Extra large (uses 4× hours)")?.click());
-  expect(mocks.setSize).not.toHaveBeenCalled();
-  expect(vi.mocked(Alert.alert).mock.calls.at(-1)?.[0]).toBe(
-    "Your plan does not include this size.",
-  );
-  await act(async () =>
-    lastAlertButtons()
-      .find((b) => b.text === "Upgrade")
-      ?.onPress?.(),
-  );
-  expect(mocks.push).toHaveBeenCalledWith("/billing");
 });
 
 it("alerts when a size change fails", async () => {
@@ -349,7 +331,7 @@ it("alerts when a size change fails", async () => {
   mocks.cloud.mockResolvedValue(cloud);
   mocks.setSize.mockRejectedValue(new Error("nope"));
   await render();
-  await act(async () => button("Choose Large (uses 2× hours)")?.click());
+  await act(async () => button("Choose Large")?.click());
   await settle();
   expect(Alert.alert).toHaveBeenCalledWith("Could not change computer size");
   expect(sizeRow()?.textContent).toBe("Computer sizeStandard");

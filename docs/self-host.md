@@ -222,7 +222,6 @@ Compose bot homes mount only their own subdirectory of the application volume us
   and SIEM forwarding.
 - [Apps and clients](./self-host-clients.md): mobile and desktop apps, push, client updates and web
   page settings.
-- [Billing](./self-host-billing.md): optional Stripe plans and model credits.
 - [Restricted networks](./self-host-restricted-network.md): mirrors when downloads are blocked.
 
 ## Admin commands
@@ -273,32 +272,16 @@ node dist/cli/admin.js computer delete <computer-id> --confirm
 its saved files and its row. Its usage history stays. It refuses while a bot is still on the
 computer. Omit `--confirm` to preview it.
 
-### Account deletion and billing
+### Account deletion
 
-Grant complimentary own-key access with `node dist/cli/admin.js access grant <email> <free-months> [standard|pro|max|ultra]`.
-For example, `node dist/cli/admin.js access grant person@example.test 6 max` gives Max benefits for
-six 30-day months without creating a subscription. Grants of the same named tier extend its expiry.
-The highest unexpired named tier applies while the organization uses its own API key and has no
-active subscription or subscription awaiting billing recovery. Omitting the tier uses the original
-Standard access grant.
-
-Run these from the API container. Omit `--confirm` to preview the target and action.
+Run this from the API container. Omit `--confirm` to preview the target and action.
 
 ```sh
 node dist/cli/admin.js account delete person@example.test --confirm
-node dist/cli/admin.js billing cancel person@example.test --confirm
-node dist/cli/admin.js billing refund person@example.test EXAMPLE-0001 --confirm
 ```
 
-- **Account deletion** uses the same cleanup as Settings. It permanently removes the account and
-  the Spaces that go with it, cancels their subscriptions, and requires the database job runner.
-- **Billing cancellation** immediately ends the selected organization's subscriptions and expires
-  its open checkouts. If the account owns several billing organizations, pass the organization ID
-  after the email.
-- **Billing refunds** return the full amount of a paid invoice with a single, undisputed card
-  charge. Review the invoice and credit usage before confirming. Refunds of model-credit
-  purchases reconcile through the usual billing sync. Use the separate cancellation command to
-  end a recurring plan.
+It uses the same cleanup as Settings: it permanently removes the account and the Spaces that go
+with it, and requires the database job runner.
 
 ## Reporting a problem
 

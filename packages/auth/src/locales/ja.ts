@@ -25,7 +25,6 @@ export const JA_MESSAGES: Record<string, string> = {
   "Enter this code in Rakazo to confirm it's you:":
     "ご本人であることを確認するには、Rakazoで次のコードを入力してください:",
   Unsubscribe: "配信停止",
-  "Open Rakazo": "Rakazoを開き",
   "We received your Rakazo plugin": "Rakazoプラグインを受け付けました",
   "Thanks for submitting a plugin to the Rakazo marketplace.":
     "Rakazoマーケットプレイスにプラグインを申請いただきありがとうございます。",
@@ -49,11 +48,6 @@ export const JA_MESSAGES: Record<string, string> = {
   "Your changes to the {name} page are approved.": "{name} ページへの変更が承認されました。",
   "We couldn't approve your changes to the {name} page.":
     "{name} ページへの変更を承認できませんでした。",
-  "Your saved computer files will be deleted": "保存されたコンピューターのファイルが削除されます",
-  "Your saved computer files will be deleted on {date} unless you resubscribe.":
-    "再登録しない場合、保存されたコンピューターのファイルは{date}に削除されます。",
-  "Your saved computer files will be deleted on {date} unless you choose a plan.":
-    "プランを選択しない場合、保存されたコンピューターのファイルは{date}に削除されます。",
   "{inviter} invited you to {organization} on Rakazo":
     "{inviter}さんがRakazoの{organization}にあなたを招待しました",
   "{inviter} invited you to join {organization} on Rakazo.":

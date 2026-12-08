@@ -1,6 +1,6 @@
 use Viewport from "../shapes.contract"
 use UsageHistoryPoint, UsageLine from "./shapes.contract"
-use ActionRow, SettingsValue from "../ui/settings.contract"
+use ActionRow from "../ui/settings.contract"
 
 component UsageHistoryChart
   props
@@ -9,7 +9,7 @@ component UsageHistoryChart
   state showValues = false
   resource viewport = exactViewport() as shape Viewport
   derive touchPicker = viewport.pointer == "coarse" or viewport.width < 640
-  derive current = match first(points.filter(point => point.line.key == selected)) { case some(point) => point.line, case none => match first(points.slice(-1)) { case some(point) => point.line, case none => UsageLine(key="", label="", detail="", count="", cost="") } }
+  derive current = match first(points.filter(point => point.line.key == selected)) { case some(point) => point.line, case none => match first(points.slice(-1)) { case some(point) => point.line, case none => UsageLine(key="", label="", detail="", count="") } }
   action choose(key: string)
     selected = key
   action hoverPeriod(key: string, hovered: bool)
@@ -29,7 +29,7 @@ component UsageHistoryChart
             button press=choose(point.line.key) hover=hoverPeriod(point.line.key) focus=choose(point.line.key)
               appearance="none" display="flex" align-items="flex-end" flex=1 min-width=0 height="100%"
               padding=0 background-color="transparent" border-radius="radius.control"
-              aria-pressed=(current.key == point.line.key) aria-label=`${point.line.label}, ${point.line.count}, ${point.line.cost}`
+              aria-pressed=(current.key == point.line.key) aria-label=`${point.line.label}, ${point.line.count}`
               testId=`usage-bar-${i}`
               HistoryBar(point=point, selected=(current.key == point.line.key))
       row justify-content="space-between" gap=6 aria-hidden="true" testId="usage-axis"
@@ -47,7 +47,6 @@ component UsageHistoryChart
               for point in points key=point.line.key
                 option point.line.label value=point.line.key
             text current.count color="muted-foreground" font="-exact-footnote" testId="usage-period-count"
-          SettingsValue(value=current.cost, testId="")
       else
         UsageEntry(line=current, first=false, testId="usage-period")
     ActionRow(label=(showValues ? "Hide values" : "Show values"), destructive=false, busy=false,
@@ -79,4 +78,3 @@ component UsageEntry
           if line.detail != ""
             text line.detail color="muted-foreground" font="-exact-footnote"
           text line.count color="muted-foreground" font="-exact-footnote"
-        SettingsValue(value=line.cost, testId="")

@@ -6,38 +6,26 @@
 
 ## โมเดลของ deployment
 
-ใครที่ยังไม่ได้เชื่อมโมเดลของตัวเองจะใช้โมเดลของ deployment `PI_DEFAULT_PROVIDER` เลือกผู้ให้บริการ และ `PI_DEFAULT_MODEL` เลือกโมเดล:
+ใครที่ยังไม่ได้เชื่อมโมเดลของตัวเองจะใช้โมเดลของ deployment `DEFAULT_MODEL_PROVIDER` เลือกผู้ให้บริการ และ `DEFAULT_MODEL` เลือกโมเดล:
 
-| `PI_DEFAULT_PROVIDER`  | Key                  | โมเดลเริ่มต้น                   |
-| ---------------------- | -------------------- | ---------------------------- |
-| `openrouter` (ค่าเริ่มต้น) | `OPENROUTER_API_KEY` | `anthropic/claude-haiku-5.5` |
-| `anthropic`            | `ANTHROPIC_API_KEY`  | `claude-sonnet-5`            |
-| `deepseek`             | `DEEPSEEK_API_KEY`   | `deepseek-flash`             |
+`DEFAULT_MODEL_PROVIDER` มีค่าเริ่มต้นเป็น `openrouter` ไม่มีโมเดลเริ่มต้นในตัว: โมเดลของ deployment จะใช้ได้ก็ต่อเมื่อตั้ง `DEFAULT_MODEL` แล้วเท่านั้น key อ่านจาก environment variable ที่ model registry ของ Mastra กำหนดให้ผู้ให้บริการนั้น เช่น `OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY` หรือ `DEEPSEEK_API_KEY`
 
 เลือกโมเดลที่รองรับภาพ เพื่อให้เครื่องมือ computer ที่ใช้ภาพหน้าจอยังใช้ได้
 
-ผู้ให้บริการที่ยืนยันตัวตนจากเครื่อง host ไม่ต้องใช้ key: สำหรับ Amazon Bedrock ที่ใช้ ECS task, IRSA หรือ EC2 instance role ให้เลือกใช้ด้วย `PI_DEFAULT_CREDENTIALS=host` แล้วตั้ง `PI_DEFAULT_PROVIDER=amazon-bedrock`, `PI_DEFAULT_MODEL` และ `AWS_REGION` ถ้าใช้ instance role ให้เปิด [restricted computer egress](../self-host-docker-computers.md#restricted-computer-egress) ไว้ เพื่อไม่ให้ bot computer อ่าน credentials ของ role จาก metadata endpoint ได้
-
-Google Vertex ทำงานแบบเดียวกันด้วย `PI_DEFAULT_PROVIDER=google-vertex` โดยใช้ application default credentials ของเครื่อง (`GOOGLE_APPLICATION_CREDENTIALS`, `GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION`) run ที่ใช้ credentials ของเครื่องจะเรียกเก็บเงินจากบัญชี cloud นั้น
-
-บนเซิร์ฟเวอร์ที่คุณใช้คนเดียว โมเดลของ deployment ยังรันผ่าน [Claude Code CLI](#claude-code-cli) ที่ sign-in ไว้บนเครื่องได้ด้วย
-
-ไฟล์ Compose ยังส่งตัวแปร key มาตรฐานของผู้ให้บริการที่ agent runtime อ่านเอง (`OPENAI_API_KEY`, `GEMINI_API_KEY`, `MISTRAL_API_KEY`, `GROQ_API_KEY`, `XAI_API_KEY` และอื่น ๆ) ให้ API และ worker สำหรับโมเดลที่ไม่มี credential ที่บันทึกไว้
+ผู้ให้บริการที่เป็น agent CLI (OpenCode, Antigravity) ใช้การลงชื่อเข้าใช้ของ CLI นั้นบนเครื่องนี้แทน key ได้: เลือกใช้ด้วย `DEFAULT_MODEL_CREDENTIALS=host` แล้วตั้ง `DEFAULT_MODEL`
 
 ### ค่าเริ่มต้นสำหรับทุกคน
 
-ผู้ดูแล (`RAKAZO_ADMIN_EMAILS`) ตั้งโมเดลของ deployment ใน **ตั้งค่า (Settings) → Models → Default for everyone** แทนได้: เลือกผู้ให้บริการที่เชื่อมด้วย API key วาง key แล้วเลือกโมเดล ค่านี้แทน `PI_DEFAULT_PROVIDER` และ `PI_DEFAULT_MODEL` สำหรับทุกคนที่ไม่มีโมเดลของตัวเอง ตั้งแต่ run ถัดไปโดยไม่ต้อง restart ส่วน **Default** จะกลับไปใช้ค่าจากสภาพแวดล้อม key ถูกเก็บแบบเข้ารหัส จะไม่แสดงอีก และถูกปิดบังใน output ของ run เหมือน key จากสภาพแวดล้อม ทุกการเปลี่ยนแปลงถูกบันทึกใน security audit log
+ผู้ดูแล (`RAKAZO_ADMIN_EMAILS`) ตั้งโมเดลของ deployment ใน **ตั้งค่า (Settings) → Models → Default for everyone** แทนได้: เลือกผู้ให้บริการที่เชื่อมด้วย API key วาง key แล้วเลือกโมเดล ค่านี้แทน `DEFAULT_MODEL_PROVIDER` และ `DEFAULT_MODEL` สำหรับทุกคนที่ไม่มีโมเดลของตัวเอง ตั้งแต่ run ถัดไปโดยไม่ต้อง restart ส่วน **Default** จะกลับไปใช้ค่าจากสภาพแวดล้อม key ถูกเก็บแบบเข้ารหัส จะไม่แสดงอีก และถูกปิดบังใน output ของ run เหมือน key จากสภาพแวดล้อม ทุกการเปลี่ยนแปลงถูกบันทึกใน security audit log
 
-`RAKAZO_MODEL_PROVIDER_ALLOWLIST` ใช้กับค่านี้เหมือนการเชื่อมต่อที่บัญชีใดก็ตามสร้าง: ผู้ให้บริการที่ไม่อยู่ในรายการจะไม่ถูกเสนอ และค่าที่บันทึกไว้จะหยุดใช้งานแล้วกลับไปใช้โมเดลจากสภาพแวดล้อม deployment ที่มี model credits จะรันบนการเชื่อมต่อของผู้ดูแลระบบเสมอ จึงไม่มีส่วนนี้ให้เลือกและค่าที่บันทึกไว้จะถูกข้าม การเรียกที่ผู้ดูแลระบบจ่าย เช่นตัวตรวจการอนุมัติของ deployment ยังใช้ key จากสภาพแวดล้อม แอป messaging ที่เปิดสมัครเสรีจะเปิดตอนเริ่มระบบเฉพาะเมื่อสภาพแวดล้อมตั้งค่าโมเดลไว้
-
-`RAKAZO_LIVE_MODEL_CATALOG=off` (หรือ `false`, `0`, `no`) ปิดการตรวจ catalog แบบสดของผู้ให้บริการและ Codex ค่าเริ่มต้นคือเปิด และค่าที่ไม่รู้จักจะทำให้ API หยุดตอนเริ่ม
+`RAKAZO_MODEL_PROVIDER_ALLOWLIST` ใช้กับค่านี้เหมือนการเชื่อมต่อที่บัญชีใดก็ตามสร้าง: ผู้ให้บริการที่ไม่อยู่ในรายการจะไม่ถูกเสนอ และค่าที่บันทึกไว้จะหยุดใช้งานแล้วกลับไปใช้โมเดลจากสภาพแวดล้อม แอป messaging ที่เปิดสมัครเสรีจะเปิดตอนเริ่มระบบเฉพาะเมื่อสภาพแวดล้อมตั้งค่าโมเดลไว้
 
 ## การอนุมัติ
 
 การอนุมัติมีสามโหมดใน **ตั้งค่า (Settings) → Approvals**: Never ask ข้ามการขออนุมัติปกติ, Auto ให้โมเดลอนุมัติผ่านการกระทำที่ตรงกับคำขอ และ Ask ถามก่อนทุกการเปลี่ยนแปลง space เริ่มต้นที่ Auto ซึ่งจะถามแบบ Ask จนกว่าจะมีโมเดลอนุมัติให้ใช้ แต่ละคนอนุญาตหรือบล็อกเครื่องมือและเว็บไซต์ทีละรายการได้ในทุกโหมด และ space ปรับการอนุมัติแยกจากบัญชีได้
 ทุกโหมดยังบังคับใช้กฎบล็อกและการตรวจความปลอดภัย การซื้อต้องได้รับอนุมัติจากคนเสมอ run ที่ไม่มีคนดูแลและขออนุมัติไม่ได้จะปฏิเสธการซื้อ
 
-ใน **ตั้งค่า (Settings) → Models → Approval model** ผู้ใช้แต่ละคนเลือกโมเดลจากการเชื่อมต่อที่มีอยู่ และเพิ่มตัวสำรองตามลำดับได้ แยกจากโมเดลหลัก การเชื่อมต่อส่วนตัวใช้ credentials ของตัวเอง การเรียกแบบ hosted ใช้กฎ credit ของ Rakazo เหมือนแชท ตัวสำรองจะถูกใช้เฉพาะเมื่อตัวตรวจล้มเหลว การสั่งให้ถามอย่างชัดเจน รวมถึงการตัดสินที่ไม่แน่ใจ ยังต้องให้คนตอบ
+ใน **ตั้งค่า (Settings) → Models → Approval model** ผู้ใช้แต่ละคนเลือกโมเดลจากการเชื่อมต่อที่มีอยู่ และเพิ่มตัวสำรองตามลำดับได้ แยกจากโมเดลหลัก การเชื่อมต่อส่วนตัวใช้ credentials ของตัวเอง ตัวสำรองจะถูกใช้เฉพาะเมื่อตัวตรวจล้มเหลว การสั่งให้ถามอย่างชัดเจน รวมถึงการตัดสินที่ไม่แน่ใจ ยังต้องให้คนตอบ
 
 เมื่อไม่ได้เลือกโมเดลอนุมัติ ตัวตรวจของ deployment ยังเป็นค่าเริ่มต้น สำหรับ OpenRouter Jev ให้ตั้ง `RAKAZO_AUTO_REVIEW_PROVIDER=openrouter` และ `RAKAZO_AUTO_REVIEW_MODEL=typesafe/jev-1.14` ซึ่งใช้ `OPENROUTER_API_KEY` และ Decisions API ส่วน TypeSafe โดยตรงยังใช้ได้ผ่าน `RAKAZO_AUTO_REVIEW_PROVIDER=jev` และ `TYPESAFE_API_KEY` ระบบหลักทำงานได้โดยไม่ต้องใช้บริการ hosted ทั้งสอง
 
@@ -58,45 +46,21 @@ RAKAZO_LOCAL_MAX_TOKENS=4096
 RAKAZO_LOCAL_VISION_MODELS=qwen3-vl
 # Optional: model ids on this endpoint that accept OpenAI-style reasoning_effort.
 RAKAZO_LOCAL_REASONING_MODELS=qwen3:4b
-# Optional: prompt tokens per minute the server accepts (a rate-limited key or quota).
-RAKAZO_LOCAL_TOKENS_PER_MINUTE=200000
 # Optional: off when the server does not cache prompts.
 RAKAZO_LOCAL_PROMPT_CACHE=off
 ```
 
-ตั้ง `RAKAZO_LOCAL_MODELS_API_KEY` เมื่อ server ต้องใช้ key เช่น LiteLLM, vLLM ที่เริ่มด้วย `--api-key` หรือ gateway ขององค์กร ทุกคำขอไปยัง `RAKAZO_LOCAL_MODELS_URL` จะส่ง key นี้เป็น `Authorization: Bearer` ถ้าไม่ตั้ง คำขอจะส่งค่า placeholder `local` เหมือน key อื่นของ deployment ค่านี้อยู่บน API และ worker เท่านั้น และถูกปิดบังใน output ของ run ใช้ HTTPS เว้นแต่เครือข่ายเชื่อถือได้ ถ้าจะให้โมเดลในเครื่องเป็นโมเดลของ deployment ให้ตั้ง `PI_DEFAULT_PROVIDER=local`, `PI_DEFAULT_MODEL` เป็นหนึ่งใน `RAKAZO_LOCAL_MODELS` และ `PI_DEFAULT_CREDENTIALS=host`
+ตั้ง `RAKAZO_LOCAL_MODELS_API_KEY` เมื่อ server ต้องใช้ key เช่น LiteLLM, vLLM ที่เริ่มด้วย `--api-key` หรือ gateway ขององค์กร ทุกคำขอไปยัง `RAKAZO_LOCAL_MODELS_URL` จะส่ง key นี้เป็น `Authorization: Bearer` ถ้าไม่ตั้ง คำขอจะส่งค่า placeholder `local` เหมือน key อื่นของ deployment ค่านี้อยู่บน API และ worker เท่านั้น และถูกปิดบังใน output ของ run ใช้ HTTPS เว้นแต่เครือข่ายเชื่อถือได้ ถ้าจะให้โมเดลในเครื่องเป็นโมเดลของ deployment ให้ตั้ง `DEFAULT_MODEL_PROVIDER=local`, `DEFAULT_MODEL` เป็นหนึ่งใน `RAKAZO_LOCAL_MODELS` และ `DEFAULT_MODEL_CREDENTIALS=host`
 
 โมเดลใน `RAKAZO_LOCAL_REASONING_MODELS` มีระดับ thinking ให้เลือก และส่งระดับที่เลือกเป็น `reasoning_effort` (ค่าเริ่มต้น `medium` และ `none` เมื่อปิด thinking) โมเดลในเครื่องตัวอื่นจะไม่ได้รับ field นี้
 
 `RAKAZO_LOCAL_MAX_TOKENS` คือขีดจำกัด output ที่ส่งไปกับทุกคำขอถึงโมเดลในเครื่อง เว้นแต่การเชื่อมต่อตั้งค่า max-tokens ของตัวเอง ค่านี้ไม่เกินหนึ่งในสี่ของ `RAKAZO_LOCAL_CONTEXT_WINDOW` ส่วนที่เหลือจึงเป็นของ prompt ขีดจำกัดที่สูงขึ้นทำให้ prompt มีพื้นที่น้อยลง แชทยาวจึงถูกย่อเร็วขึ้น
-
-server ที่อยู่หลัง key ที่จำกัดอัตรา (free tier หรือโควตา token ขององค์กร) มักตอบ `429` พร้อม `Retry-After` คงที่หนึ่งนาที การเรียกที่ถูกปฏิเสธแต่ละครั้งจึงเสียเวลาหนึ่งนาที ตั้ง `RAKAZO_LOCAL_TOKENS_PER_MINUTE` เป็นขีดจำกัด prompt token ของ server แล้ว Rakazo จะคุมจังหวะการเรียกไปยังผู้ให้บริการในเครื่องให้อยู่ใต้ค่านั้นด้วยหน้าต่างเลื่อนหนึ่งนาที และรอเท่าที่หน้าต่างต้องการเท่านั้น ค่าประมาณจะปรับเทียบกับ prompt token ที่ server รายงาน เผื่อไว้บ้างถ้า client อื่นใช้ key ร่วมกัน ถ้ายังเกิด `429` จะจัดการ `Retry-After` ตามปกติ ถ้าไม่ตั้ง การเรียกจะส่งทันทีที่พร้อม เหมือนขีดจำกัด token อื่น ค่าที่ไม่ใช่จำนวนเต็มบวกจะถูกปฏิเสธเมื่อตั้งค่าผู้ให้บริการในเครื่อง
 
 Rakazo คงข้อความก่อนหน้าของ run ไว้ไม่เปลี่ยนระหว่างการเรียก เพื่อให้ prompt cache ของ server ยังใช้ได้ และตัด page state เก่าออกเฉพาะเมื่อประหยัดได้มากกว่าที่ cache ประหยัด ข้อความใหม่ในแชทเดียวกันจะเริ่มด้วย turn ก่อนหน้าตรงตามที่ส่งไปทุกประการ cache จึงใช้ต่อได้ข้าม turn ด้วย server ที่ไม่มี prompt cache (gateway แบบ hosted หลายตัวและ endpoint แบบ confidential compute ไม่รายงาน cached token) ไม่ได้ประโยชน์จากส่วนนี้ และ page snapshot เก่าจะถูกส่งซ้ำทุกการเรียก ตั้ง `RAKAZO_LOCAL_PROMPT_CACHE=off` เพื่อระบุเรื่องนี้: page state ที่ค้างจะถูกตัดออกเมื่อสะสมถึงประมาณ 3,000 token ถ้าไม่ตั้ง พฤติกรรมจะเหมือนเดิม
 
 ค่า loopback เริ่มต้นเหมาะเมื่อรัน Rakazo จาก source checkout ถ้ารันจากคอนเทนเนอร์ ให้ใช้ที่อยู่ LAN แบบ RFC1918 ที่คงที่ (ไม่ใช่แค่ DNS ของ service ใน Compose) บน Docker Desktop ใช้ `host.docker.internal` ได้เช่นกัน
 บน Docker Desktop shell ของ bot computer มักเข้าถึงบริการที่ bind กับ `127.0.0.1` ของเครื่อง host ผ่าน hostname เดียวกันได้ อย่ารันบริการที่ละเอียดอ่อนและไม่มีการยืนยันตัวตนบน loopback ขณะ bot ทำงาน หรือใช้ firewall บล็อกเส้นทางนั้น Linux ไม่มี `host.docker.internal` แบบเดียวกันเป็นค่าเริ่มต้น
 ตั้งค่าเฉพาะ endpoint ที่คุณควบคุม: prompt, ไฟล์แนบ และผลลัพธ์ของเครื่องมือที่ส่งให้โมเดลนั้นจะออกจาก Rakazo ผ่าน URL นี้ ปล่อย `RAKAZO_LOCAL_MODELS` ว่างเพื่อปิดผู้ให้บริการนี้
-
-## Claude Code CLI
-
-แผน Claude Pro และ Max ใช้ได้กับทุกการติดตั้งอยู่แล้วผ่าน **Sign in with Claude** ใน **ตั้งค่า (Settings) → Models** ([model subscriptions](../model-subscriptions.md)) อีกทางหนึ่งคือ เซิร์ฟเวอร์ที่คุณใช้คนเดียวสามารถรันโมเดลของ deployment ผ่าน Claude Code CLI ทางการ ที่ sign-in ด้วยบัญชีของคุณเองได้ ในแต่ละ turn ของโมเดล Rakazo จะเริ่มคำสั่ง `claude` ที่ติดตั้งบนเซิร์ฟเวอร์และอ่านคำตอบ Rakazo ไม่อ่าน ไม่เก็บ ไม่ส่งต่อ และไม่ refresh การ sign-in Claude ของคุณ และทุกคำขอถึง Anthropic เป็นของ CLI เอง Rakazo ดูแลบทสนทนา เครื่องมือ memory และการอนุมัติ: CLI แค่ตอบในฐานะโมเดล โดยปิดเครื่องมือ การตั้งค่า และไฟล์ project ของตัวเอง แต่ละ turn ของโมเดลจะต่อจาก session ที่ CLI บันทึกไว้จาก turn ก่อนหน้า รวมถึง turn แรกของข้อความใหม่ในแชทเดียวกัน prompt cache ของ CLI จึงใช้ต่อได้ และ Rakazo จะลบแต่ละ session เมื่อไปต่อแล้ว
-
-สิ่งที่ต้องมี:
-
-- API และ worker รันจาก source checkout บนเครื่องเดียวกับ CLI ในนามผู้ใช้ OS คนเดียวกัน Docker image ทางการและ local stack ของแอป desktop ไม่มี Claude Code และไม่รองรับการเพิ่มเข้าไป
-- Claude Code 2.1.280 ขึ้นไปใน `PATH` ของผู้ใช้นั้น และ sign-in ครั้งหนึ่งใน terminal ในนามผู้ใช้นั้นด้วย `claude auth login` บนเซิร์ฟเวอร์ที่ไม่มีเบราว์เซอร์ CLI ใช้ token ที่ `claude setup-token` สร้างแทนได้: ตั้งเป็น `CLAUDE_CODE_OAUTH_TOKEN` พร้อม `RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1` ในสภาพแวดล้อมของ API และ worker ไม่ว่าแบบไหนก็ไม่มีการ sign-in Claude ภายใน Rakazo แนะนำให้ใช้ token: ถ้าใช้ `claude auth login` CLI จะบอกอีเมลของบัญชีที่ sign-in ไว้ให้โมเดลรู้ bot จึงอาจพูดอีเมลนั้นออกมา ถ้าใช้ token CLI จะรันด้วยไดเรกทอรี config ว่างของตัวเอง และอีเมลจะไม่ถูกส่งไป
-- มีบัญชีเดียวบนเซิร์ฟเวอร์ การ sign-in Claude เป็นของคนคนเดียว Rakazo จึงปฏิเสธ run ของ Claude Code เมื่อเซิร์ฟเวอร์มีมากกว่าหนึ่งบัญชี (ไม่นับคนที่แค่ส่งข้อความหา bot จากแอปแชท) หรือเรียกเก็บเงินค่าใช้โมเดล
-
-```env
-PI_DEFAULT_PROVIDER=claude-code
-PI_DEFAULT_CREDENTIALS=host
-PI_DEFAULT_MODEL=claude-sonnet-5
-```
-
-ใช้ model id เต็มที่ CLI รับใน `claude --model` เพื่อให้ Rakazo รู้ขีดจำกัด context และ output ของโมเดล การใช้งานนับรวมในแผน Claude ของคุณและขีดจำกัดของแผน ซึ่งออกแบบมาสำหรับการใช้งานส่วนตัวทั่วไป Rakazo ไม่แสดงค่าใช้จ่ายของ run เหล่านี้ และเมื่อถึงขีดจำกัดของแผน run จะล้มเหลวด้วย error เรื่อง rate limit จนกว่าจะรีเซ็ต การใช้ Claude Code อยู่ภายใต้ข้อกำหนดของ Anthropic ดู [Legal and compliance](https://code.claude.com/docs/en/legal-and-compliance)
-
-CLI รันในโฟลเดอร์ชั่วคราวส่วนตัวที่ว่างเปล่า พร้อมสภาพแวดล้อมที่อนุญาตเฉพาะบางค่า API key และ secret อื่นของเซิร์ฟเวอร์ รวมถึง `ANTHROPIC_API_KEY` จะไม่ถูกส่งให้ CLI จึงใช้การ sign-in ของตัวเองเสมอ `RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1` เพิ่มเฉพาะ `CLAUDE_CODE_OAUTH_TOKEN` ซึ่ง CLI อ่าน แต่ Rakazo ไม่อ่าน เฉพาะโมเดลของ deployment ที่รันบน Claude Code ได้ และไม่มีให้เลือกเป็นการเชื่อมต่อใน **ตั้งค่า (Settings) → Models**
 
 ## OpenCode CLI
 
@@ -111,9 +75,9 @@ CLI รันในโฟลเดอร์ชั่วคราวส่วน�
 เซิร์ฟเวอร์ **This computer** ของแอป desktop ยังไม่รองรับ: ไม่มีการตั้งค่าโมเดลของ deployment และหาคำสั่งเฉพาะในโฟลเดอร์มาตรฐานไม่กี่แห่ง ซึ่งไม่รวมที่ที่ตัวติดตั้งของ OpenCode วางไว้ ให้รันจาก source checkout แทน
 
 ```env
-PI_DEFAULT_PROVIDER=opencode-cli
-PI_DEFAULT_CREDENTIALS=host
-PI_DEFAULT_MODEL=opencode/big-pickle
+DEFAULT_MODEL_PROVIDER=opencode-cli
+DEFAULT_MODEL_CREDENTIALS=host
+DEFAULT_MODEL=opencode/big-pickle
 ```
 
 ใช้ model id จาก `opencode models` แต่ละแชทต่อจาก session ของ OpenCode จาก turn ก่อนหน้า OpenCode จึงคง context และ prompt cache ไว้ หลังรีสตาร์ท turn ถัดไปจะเริ่ม session ใหม่พร้อมแชทล่าสุด bot บน OpenCode ใช้หน้าจอ computer ของตัวเองและเห็นภาพที่คนส่งมาได้ ผ่านเครื่องมือและการอนุมัติเดียวกับ bot อื่น เมื่อโมเดลที่ OpenCode รันรับภาพได้ Rakazo ยึดรายการโมเดลของตัวเองเมื่อรู้จักโมเดลนั้น โมเดลที่รับเฉพาะข้อความจึงไม่ได้ทั้งสองอย่าง การใช้งานนับรวมในแผนหรือ provider ของ OpenCode ของคุณ และ Rakazo ไม่แสดงค่าใช้จ่ายของ run เหล่านี้ การใช้ OpenCode และโมเดลที่มันเข้าถึงอยู่ภายใต้ข้อกำหนดของแต่ละฝ่าย
@@ -140,25 +104,25 @@ agy acp --gemini-dir "$HOME/.rakazo-antigravity" --login
 บน Windows ให้รันคำสั่ง `agy` เดียวกันใน PowerShell Rakazo เริ่ม CLI ด้วยโปรไฟล์นี้ โดยให้ CLI จัดการการเข้าสู่ระบบ การตั้งค่า และเซสชันเอง โปรไฟล์นี้แยก hook, MCP server และ skill ของ Antigravity ที่คุณใช้ประจำออกจาก bot
 
 ```env
-PI_DEFAULT_PROVIDER=antigravity-cli
-PI_DEFAULT_CREDENTIALS=host
-PI_DEFAULT_MODEL=<a model the CLI offers>
+DEFAULT_MODEL_PROVIDER=antigravity-cli
+DEFAULT_MODEL_CREDENTIALS=host
+DEFAULT_MODEL=<a model the CLI offers>
 ```
 
 ถ้า model id ไม่ใช่โมเดลที่ CLI มีให้ error ของ run จะแสดงรายการที่มี bot บน Antigravity ใช้หน้าจอ computer ของตัวเองและเห็นภาพที่คนส่งมาได้ เหมือนบน OpenCode การใช้งานนับรวมในแผน Google ของคุณ และ Rakazo ไม่แสดงค่าใช้จ่ายของ run เหล่านี้ การใช้งานของคุณอยู่ภายใต้ [ข้อกำหนดของ Antigravity จาก Google](https://antigravity.google/terms)
 
 ## Ollama Cloud
 
-ใน **ตั้งค่า (Settings) → Models** เลือก **Ollama Cloud** วาง API key จาก ollama.com แล้วเลือกโมเดลจากรายการที่โหลดมา วิธีนี้ใช้การเชื่อมต่อแบบ OpenAI-compatible โดยไม่ต้องตั้งค่าสภาพแวดล้อม และยังใช้ได้เมื่อ `RAKAZO_OPENAI_COMPAT_ALLOW_PUBLIC=0` ถ้า `RAKAZO_MODEL_PROVIDER_ALLOWLIST` ไม่มี `ollama-cloud` preset นี้จะหายไป และเมื่อ `RAKAZO_OPENAI_COMPAT_ALLOW_PUBLIC=0` ข้อยกเว้นของ host ก็หายไปด้วย ดู[จำกัดผู้ให้บริการโมเดล](#จำกัดผู้ให้บริการโมเดล)
+ใน **ตั้งค่า (Settings) → Models** เลือก **Ollama Cloud** วาง API key จาก ollama.com แล้วพิมพ์ id ของโมเดล วิธีนี้ใช้การเชื่อมต่อแบบ OpenAI-compatible โดยไม่ต้องตั้งค่าสภาพแวดล้อม และยังใช้ได้เมื่อ `RAKAZO_OPENAI_COMPAT_ALLOW_PUBLIC=0` ถ้า `RAKAZO_MODEL_PROVIDER_ALLOWLIST` ไม่มี `ollama-cloud` preset นี้จะหายไป และเมื่อ `RAKAZO_OPENAI_COMPAT_ALLOW_PUBLIC=0` ข้อยกเว้นของ host ก็หายไปด้วย ดู[จำกัดผู้ให้บริการโมเดล](#จำกัดผู้ให้บริการโมเดล)
 
 ## การเชื่อมต่อแบบ OpenAI-compatible
 
 ผู้ใช้แต่ละคนยังเชื่อม endpoint แบบ OpenAI-compatible ของตัวเองได้จาก **Connect a model** หรือ **ตั้งค่า (Settings) → Models** บนเว็บและมือถือ เลือก **OpenAI-compatible** ใส่ base URL ของ server (เช่น `http://127.0.0.1:8000/v1`) model id ที่ตรงทุกตัวอักษร และ API key ถ้ามี
 เพิ่ม request header ได้ใน **Advanced** ค่าจะถูกเก็บแบบเข้ารหัส และภายหลังจะแสดงเฉพาะชื่อ
 host สาธารณะและ hostname ทั่วไปต้องใช้ HTTPS เมื่อรับ API key หรือ header ที่กำหนดเอง และต้อง resolve เป็นที่อยู่สาธารณะเท่านั้น ตั้ง `RAKAZO_OPENAI_COMPAT_ALLOW_PUBLIC=0` บน API และ worker เพื่อบล็อก host เหล่านี้
-IP ส่วนตัวแบบตัวเลข loopback ชื่อ mDNS `.local` และ `host.docker.internal` ไม่อยู่ในเงื่อนไขนี้ แต่จะถูกปฏิเสธ เว้นแต่ตั้ง `MCP_ALLOW_PRIVATE_ENDPOINT=true` บน API และ worker ซึ่งอนุญาตให้ทุกผู้ใช้ การตรวจนี้ทำตอนบันทึก ตอนค้นหาโมเดล และทุก run
+IP ส่วนตัวแบบตัวเลข loopback ชื่อ mDNS `.local` และ `host.docker.internal` ไม่อยู่ในเงื่อนไขนี้ แต่จะถูกปฏิเสธ เว้นแต่ตั้ง `MCP_ALLOW_PRIVATE_ENDPOINT=true` บน API และ worker ซึ่งอนุญาตให้ทุกผู้ใช้ การตรวจนี้ทำตอนบันทึกและทุก run
 ในการติดตั้งด้วย Docker images และแอป desktop การเชื่อมต่อไปที่ `localhost` หรือ `127.0.0.1` จะไปถึงเครื่องที่รัน Docker (ผ่าน `host.docker.internal`) บน Linux server ของโมเดลต้อง listen บนที่อยู่ที่ Docker bridge เข้าถึงได้ ไม่ใช่แค่ `127.0.0.1`
-สำหรับ endpoint ที่ self-host และ hostname resolve เป็น IP ส่วนตัว ให้ตั้ง `RAKAZO_OPENAI_COMPAT_PRIVATE_HOSTS=models.example.test,other.example.test` ในสภาพแวดล้อมของ deployment ทั้ง API และ worker แล้วสร้างคอนเทนเนอร์เหล่านั้นใหม่ แต่ละรายการคือ hostname ที่ตรงทุกตัวอักษร (ไม่สนตัวพิมพ์เล็กใหญ่ มีจุดท้ายได้) ไม่ใช่ URL, suffix หรือ wildcard ชื่อ mDNS `.local` ตามธรรมเนียมเป็นชื่อเครื่องใน LAN จึงไม่ต้องเพิ่มในรายการ mDNS resolve ในที่ที่ API และ worker รัน: ใช้ได้กับการติดตั้งแบบ native และเครื่องที่รองรับ mDNS แต่มักใช้ไม่ได้กับ DNS ของ bridge ในคอนเทนเนอร์ host เหล่านี้ไม่สนใจ `RAKAZO_OPENAI_COMPAT_ALLOW_PUBLIC` ทุกคำตอบของ DNS ต้องเป็นที่อยู่ส่วนตัว และปลายทาง metadata กับ link-local ยังถูกบล็อก กฎนี้ใช้กับการค้นหาโมเดลและคำขอถึงโมเดล
+สำหรับ endpoint ที่ self-host และ hostname resolve เป็น IP ส่วนตัว ให้ตั้ง `RAKAZO_OPENAI_COMPAT_PRIVATE_HOSTS=models.example.test,other.example.test` ในสภาพแวดล้อมของ deployment ทั้ง API และ worker แล้วสร้างคอนเทนเนอร์เหล่านั้นใหม่ แต่ละรายการคือ hostname ที่ตรงทุกตัวอักษร (ไม่สนตัวพิมพ์เล็กใหญ่ มีจุดท้ายได้) ไม่ใช่ URL, suffix หรือ wildcard ชื่อ mDNS `.local` ตามธรรมเนียมเป็นชื่อเครื่องใน LAN จึงไม่ต้องเพิ่มในรายการ mDNS resolve ในที่ที่ API และ worker รัน: ใช้ได้กับการติดตั้งแบบ native และเครื่องที่รองรับ mDNS แต่มักใช้ไม่ได้กับ DNS ของ bridge ในคอนเทนเนอร์ host เหล่านี้ไม่สนใจ `RAKAZO_OPENAI_COMPAT_ALLOW_PUBLIC` ทุกคำตอบของ DNS ต้องเป็นที่อยู่ส่วนตัว และปลายทาง metadata กับ link-local ยังถูกบล็อก กฎนี้ใช้กับคำขอถึงโมเดล
 HTTPS ยังตรวจ certificate ของ hostname เหมือน endpoint ที่เป็น IP ส่วนตัว hostname ที่เชื่อถือยังอนุญาต HTTP พร้อม API key ได้ ใช้ HTTPS เว้นแต่เครือข่ายเชื่อถือได้ อนุญาตเฉพาะ host ที่คุณควบคุม endpoint ส่วนตัวต้องตั้ง `MCP_ALLOW_PRIVATE_ENDPOINT=true` สำหรับ deployment ไม่มีบัญชีใดในแอปข้ามนโยบายนี้ได้
 ถ้าโมเดลของ endpoint นั้นรับภาพได้ ให้เปิด **Supports images** ใน **Advanced** ตอนเชื่อมต่อ เพื่อให้ไฟล์แนบและเครื่องมือ computer ที่ใช้ภาพหน้าจอยังใช้ได้ การเชื่อมต่อที่มีอยู่แล้วปิดไว้เป็นค่าเริ่มต้น สำหรับ endpoint ที่จัดการจากส่วนกลาง ค่าสำรองระดับ deployment ยังคงเป็น `RAKAZO_OPENAI_COMPATIBLE_VISION_MODELS=gpt4o-vision,llava`
 
@@ -166,7 +130,7 @@ HTTPS ยังตรวจ certificate ของ hostname เหมือน en
 
 ตั้ง `RAKAZO_MODEL_PROVIDER_ALLOWLIST=provider1,provider2` ในสภาพแวดล้อมของ deployment ทั้ง API และ worker แล้วสร้างคอนเทนเนอร์เหล่านั้นใหม่ เพื่อจำกัดผู้ให้บริการโมเดลที่ผู้ใช้เชื่อมได้ แต่ละรายการคือ provider id ใน model registry (เช่น `openrouter`, `anthropic` และ `openai-compatible` สำหรับ endpoint แบบ OpenAI-compatible) รายการนี้ใช้กับ model catalog: ผู้ให้บริการที่ไม่อยู่ในรายการจะไม่ถูกเสนอ key ของผู้ให้บริการนั้นถูกปฏิเสธตอนบันทึกและตอน import เปลี่ยน bot ไปใช้ไม่ได้ และ run จะล้มเหลวพร้อม error ที่ชัดเจน รายการที่ไม่ตั้งหรือว่างหมายถึงทุกผู้ให้บริการ เหมือนไม่มีค่านี้ทุกประการ
 
-preset แบบ OpenAI-compatible ที่เป็น hosted ได้แก่ Ollama Cloud (`ollama-cloud`), Concentrate AI (`concentrate`) และ DeepInfra (`deepinfra`) เลือกใน **ตั้งค่า (Settings) → Models** ใส่ API key แล้วเลือกโมเดล Rakazo โหลดรายการให้อัตโนมัติ HTTPS host ของ preset เหล่านี้ยังใช้ได้เมื่อ `RAKAZO_OPENAI_COMPAT_ALLOW_PUBLIC=0`
+preset แบบ OpenAI-compatible ที่เป็น hosted ได้แก่ Ollama Cloud (`ollama-cloud`), Concentrate AI (`concentrate`) และ DeepInfra (`deepinfra`) เลือกใน **ตั้งค่า (Settings) → Models** ใส่ API key แล้วพิมพ์ id ของโมเดล HTTPS host ของ preset เหล่านี้ยังใช้ได้เมื่อ `RAKAZO_OPENAI_COMPAT_ALLOW_PUBLIC=0`
 ถ้าตั้ง allowlist ของผู้ให้บริการ ให้ใส่ `openai-compatible` และ id ของ preset ที่ต้องการเก็บไว้ preset ที่ไม่ได้ใส่ id จะถูกซ่อนและเสียข้อยกเว้นของ host
 
 ## Thinking
@@ -192,7 +156,7 @@ PAID_SERVICES_API_KEY=replace-with-org-scoped-token
 
 `PAID_SERVICES_PROVIDER` รับ `disabled` (ค่าเริ่มต้น), `treg` หรือ `fake` (สำหรับทดสอบออฟไลน์เท่านั้น) `PAID_SERVICES_BASE_URL` ชี้ไปยัง Treg ที่ self-host แทน `https://treg.to` ใช้ token ระดับองค์กร และเติมเงินในบัญชีไว้หรือเปิดเติมอัตโนมัติ: ถ้ายอดเงินหมด ทุกการเรียกจะล้มเหลว
 
-บอทค้นหาบริการแบบชำระเงินด้วย `find_tool` และเรียกใช้ด้วย `service_call` โดยการเรียกใช้จะทำตามโหมดการอนุมัติของบอทเหมือนการกระทำอื่น มีเฉพาะการค้นข้อมูลแบบอ่านอย่างเดียว: การกระทำกับบัญชี งานสร้างเนื้อหา และบริการที่ต้องใช้การเชื่อมต่อของบัญชีเองจะไม่ถูกรวม แต่ละการเรียกมีเพดานค่าใช้จ่ายที่ bot ตั้งและแสดงบนการ์ดขออนุมัติ (ไม่เกิน $2) ซึ่งผู้ให้บริการบังคับก่อนเรียกเก็บเงิน เมื่อเปิด model credits การเรียกจะกันเพดานนั้นจาก credit ขององค์กรก่อน แล้วชำระตามที่ผู้ให้บริการเรียกเก็บบวก 20% ไม่เกินเพดาน การเรียกที่ผู้ให้บริการไม่เรียกเก็บเงินจะฟรี การเรียกที่อาจรันไปแล้วแต่ไม่ได้คำตอบจะคงการกันเงินไว้ให้ credit reconciler ตรวจ ทุกการเรียกแสดงใน Usage ภายใต้ผู้ให้บริการ `services`
+บอทค้นหาบริการแบบชำระเงินด้วย `find_tool` และเรียกใช้ด้วย `service_call` โดยการเรียกใช้จะทำตามโหมดการอนุมัติของบอทเหมือนการกระทำอื่น มีเฉพาะการค้นข้อมูลแบบอ่านอย่างเดียว: การกระทำกับบัญชี งานสร้างเนื้อหา และบริการที่ต้องใช้การเชื่อมต่อของบัญชีเองจะไม่ถูกรวม แต่ละการเรียกมีเพดานค่าใช้จ่ายที่ bot ตั้งและแสดงบนการ์ดขออนุมัติ (ไม่เกิน $2) ซึ่งผู้ให้บริการบังคับก่อนเรียกเก็บเงิน ทุกการเรียกแสดงใน Usage ภายใต้ผู้ให้บริการ `services`
 
 ## การสร้างภาพและวิดีโอ
 

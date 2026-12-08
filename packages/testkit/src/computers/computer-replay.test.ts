@@ -9,7 +9,7 @@ import {
   EXPORT_RECEIPT_PATH,
 } from "./computer-replay-fixture.js";
 
-describe("computer replay with real Pi and stateful offline computer", () => {
+describe("computer replay with the real runtime and stateful offline computer", () => {
   it("exports contacts through fresh page refs and verifies the resulting artifact", async () => {
     const sandbox = new FakeSandboxProvider();
     const context = computerReplayContext();

@@ -1,19 +1,18 @@
 import type { SecretStore } from "@rakazo/adapter-kit";
-import { SecretStoreUnavailableError } from "@rakazo/adapter-kit";
 import type { Actor, ModelCredential } from "@rakazo/contracts";
 import type { PrismaClient } from "@rakazo/db";
 import { comparePreferenceOrder, newestModelCredentialOrder } from "@rakazo/db";
 import { modelCredentialDto } from "./model-connect.js";
 import { modelProviderAllowed, modelProviderAllowlist } from "./model-provider-allowlist.js";
 import { resolveMemberMainModel } from "./model-roles.js";
-import { parseModelSecret } from "./model-secret.js";
+import { loadStoredModelSecret } from "./model-selection.js";
 
 /**
  * The member's model connections, newest first, as every model picker reads them. With
  * `showMainModel`, the connection running the member's main model shows that model, as apps
  * display it. With `runnable`, only connections a run could use are listed: an allowed provider
  * whose secret loads. A secret store outage propagates; otherwise an unreadable secret lists its
- * connection without its secret details.
+ * connection without its key.
  */
 export async function listModelCredentials(
   deps: { prisma: PrismaClient; secretStore: Pick<SecretStore, "load"> },
@@ -32,17 +31,6 @@ export async function listModelCredentials(
   const rows = runnable
     ? allRows.filter((row) => modelProviderAllowed(allowlist, row.provider))
     : allRows;
-  const secrets = rows.length
-    ? await deps.prisma.secret.findMany({
-        where: {
-          id: { in: rows.map((row) => row.secretId) },
-          userId: actor.userId,
-          spaceId: null,
-        },
-        select: { id: true, ciphertext: true },
-      })
-    : [];
-  const ciphertextById = new Map(secrets.map((secret) => [secret.id, secret.ciphertext]));
   const preferenceRanks = new Map(
     rows
       .flatMap((row) => row.userPreferences)
@@ -55,49 +43,34 @@ export async function listModelCredentials(
       const own = {
         ...row,
         defaultModel: preference?.modelId ?? null,
-        thinkingLevel: preference?.thinkingLevel ?? null,
       };
       const runsMain = main?.credential && main.credential.id === row.id;
       const dto = (plaintext?: string) => {
         const listed = modelCredentialDto(own, plaintext);
-        // The connection running the main model shows that model, as apps read it,
-        // while its own model stays enabled.
+        // The connection running the main model shows that model, as apps read it.
         const shown = runsMain
           ? modelCredentialDto(
               {
                 ...row,
                 isDefault: true,
                 defaultModel: main.modelId,
-                thinkingLevel: main.thinkingLevel ?? null,
               },
               plaintext,
             )
           : listed;
         return {
           ...shown,
-          ...(shown.enabledModelIds
-            ? {
-                enabledModelIds: [
-                  ...new Set([...shown.enabledModelIds, ...(listed.enabledModelIds ?? [])]),
-                ],
-              }
-            : {}),
           ...(preference ? { preferenceRank: preferenceRanks.get(preference.credentialId) } : {}),
         };
       };
       const unreadable = runnable ? null : dto();
-      const ciphertext = ciphertextById.get(row.secretId);
-      if (!ciphertext) return unreadable;
-      let plaintext: string;
-      try {
-        plaintext = await deps.secretStore.load(ciphertext, row.secretId);
-        // A damaged secret leaves only its own connection out.
-        parseModelSecret(plaintext);
-      } catch (error) {
-        if (error instanceof SecretStoreUnavailableError) throw error;
-        return unreadable;
-      }
-      return dto(plaintext);
+      const secret = await loadStoredModelSecret(
+        deps.prisma,
+        deps.secretStore,
+        actor.userId,
+        row.secretId,
+      );
+      return secret.status === "loaded" ? dto(secret.plaintext) : unreadable;
     }),
   );
   // A connection waiting to be signed in again cannot run anything until it is.

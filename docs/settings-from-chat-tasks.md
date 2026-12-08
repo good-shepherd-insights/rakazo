@@ -14,7 +14,7 @@ rest on demand. Every step is measured with tool-choice evals before and after.
 - `propose_instructions_update` adds a second path the model keeps missing:
   `update_bot` regularly rejects direct instruction writes and tells the model
   to propose instead. Approval modes already cover users who want review.
-- Questions about Rakazo itself (where a setting is, billing, credits, how an
+- Questions about Rakazo itself (where a setting is, how an
   integration works) get web searches, guessed UI steps, or no reply.
 - A run uses a handful of tools, but every model call carries every tool
   definition. Several tools are almost never called.
@@ -51,7 +51,7 @@ rest on demand. Every step is measured with tool-choice evals before and after.
   fleet management, cross-space communication, computer mode and approval
   preferences stay UI-only. Export and clear are not settings.
 - User settings from chat cover low-risk preferences only. Email, password,
-  sign-in, billing, deletion and approval rules are excluded.
+  sign-in, deletion and approval rules are excluded.
 - Settings change only when the user asks. One prompt line says so; evals
   enforce it.
 - Product questions use a built-in help skill, not a new tool.
@@ -70,8 +70,8 @@ rest on demand. Every step is measured with tool-choice evals before and after.
 - [ ] Cases, synthetic only, guard and control, across every tool family, not
   just settings: settings (model by loose name, instructions, name, avatar,
   notifications, thinking, voice, "which model are you?" must read only,
-  "you're slow" must not switch model), product help (where is X, billing,
-  credits, connect an integration), memory, files, shell, web, schedules,
+  "you're slow" must not switch model), product help (where is X,
+  connect an integration), memory, files, shell, web, schedules,
   scratchpad, tickets, skills, fleet, secrets, ask_user/message_user, and
   plain conversation that must call nothing. Target 60+ cases.
 - [ ] `--cases-file <path>` loads extra cases in the same format from a local
@@ -107,7 +107,7 @@ rest on demand. Every step is measured with tool-choice evals before and after.
   connection and its catalog, not a simple value.
 - Theme stays out: it is device-local (`@rakazo/ui-tokens` appearance
   preference), not an account setting.
-- [ ] Eval cases for each preference and for refused ones (email, billing).
+- [ ] Eval cases for each preference and for refused ones (email, deletion).
 
 ### 4. Product help skill
 
@@ -127,7 +127,11 @@ rest on demand. Every step is measured with tool-choice evals before and after.
   lists hidden tool names grouped by area (no schemas). `find_tool` takes
   exact `names` (lookup) or a `query` (deterministic keyword/BM25 ranking
   over name, description and parameter names, top 3). The tool list never
-  changes mid-run, so the prompt cache survives.
+  changes mid-run, so the prompt cache survives. On the Mastra runtime the
+  held-back built-ins now go through Mastra's `search_tools`
+  (`ToolSearchProcessor`), which loads what it finds into the tool list;
+  `find_tool` stays for connectors, paid services and routed tools, and
+  `use_tool` only for agent CLI runs.
 - [x] Evals: rare tasks find then use the right tool; common tasks never call
   `find_tool`; `use_tool` is never called on an unloaded or unknown tool.
 - [x] Tool activity UI shows the real tool, not `use_tool`.

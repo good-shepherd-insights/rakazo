@@ -1,4 +1,4 @@
-import { canonicalPiProviderId } from "@rakazo/contracts";
+import { canonicalProviderId } from "@rakazo/contracts";
 import { ClientError } from "@rakazo/core";
 
 /**
@@ -13,7 +13,7 @@ export function modelProviderAllowlist(): ReadonlySet<string> | null {
   const ids = new Set(
     raw
       .split(",")
-      .map((id) => canonicalPiProviderId(id.trim().toLowerCase()))
+      .map((id) => canonicalProviderId(id.trim().toLowerCase()))
       .filter((id) => id !== ""),
   );
   return ids.size > 0 ? ids : null;
@@ -24,7 +24,7 @@ export function modelProviderAllowed(
   allowlist: ReadonlySet<string> | null,
   provider: string,
 ): boolean {
-  return allowlist === null || allowlist.has(canonicalPiProviderId(provider));
+  return allowlist === null || allowlist.has(canonicalProviderId(provider));
 }
 
 /** Refuses a provider this deployment's allowlist leaves out. */

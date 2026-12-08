@@ -3,7 +3,7 @@
 Research checked 2026-11-17 against official public documentation and the installed adapters.
 No hosted account, line, delivery, billing arrangement, or production configuration was verified.
 All configuration below is illustrative. Keep homepage self-hosted labels until the hosted
-acceptance checks below have actually passed. Model credits and live calls are separate work.
+acceptance checks below have actually passed. Live calls are separate work.
 
 ## Recommendation
 

@@ -1,30 +1,19 @@
 import type { PrismaClient } from "@rakazo/db";
 import { describe, expect, it, vi } from "vitest";
 import type { ModelChoice } from "./model-choice.js";
-import {
-  connectedModelChoices,
-  matchModelChoice,
-  resolveModelChoice,
-  words,
-} from "./model-choice.js";
+import { matchModelChoice, resolveModelChoice, words } from "./model-choice.js";
 import { listModelCredentials } from "./model-credential-list.js";
-import { serializeModelSecret } from "./model-secret.js";
 
-const choice = (provider: string, providerName: string, id: string, label: string) => ({
-  provider,
-  providerName,
-  id,
-  label,
-});
+const choice = (provider: string, id: string, name: string) => ({ provider, id, name });
 
 const choices: ModelChoice[] = [
-  choice("anthropic", "Anthropic", "claude-sonnet-4-5", "Claude Sonnet 4.5"),
-  choice("anthropic", "Anthropic", "claude-sonnet-5", "Claude Sonnet 5"),
-  choice("anthropic", "Anthropic", "claude-sonnet-5-5", "Claude Sonnet 5.5"),
-  choice("openrouter", "OpenRouter", "anthropic/claude-sonnet-5.5", "Anthropic: Claude Sonnet 5.5"),
-  choice("google", "Google", "gemini-3.7-flash", "Gemini 3.7 Flash"),
-  choice("google", "Google", "gemini-3.8-flash", "Gemini 3.8 Flash"),
-  choice("google", "Google", "gemini-3.8-flash-lite", "Gemini 3.8 Flash Lite"),
+  choice("anthropic", "claude-sonnet-4-5", "Claude Sonnet 4.5"),
+  choice("anthropic", "claude-sonnet-5", "Claude Sonnet 5"),
+  choice("anthropic", "claude-sonnet-5-5", "Claude Sonnet 5.5"),
+  choice("openrouter", "anthropic/claude-sonnet-5.5", "Anthropic: Claude Sonnet 5.5"),
+  choice("google", "gemini-3.7-flash", "Gemini 3.7 Flash"),
+  choice("google", "gemini-3.8-flash", "Gemini 3.8 Flash"),
+  choice("google", "gemini-3.8-flash-lite", "Gemini 3.8 Flash Lite"),
 ];
 
 const matched = (query: string, preferred?: string) => {
@@ -57,8 +46,8 @@ describe("matchModelChoice", () => {
 
   it("returns ranked candidates instead of guessing between equal matches", () => {
     const twins = [
-      choice("google", "Google", "gemini-3.8-flash", "Gemini 3.8 Flash"),
-      choice("google-vertex", "Vertex", "gemini-3.8-flash", "Gemini 3.8 Flash"),
+      choice("google", "gemini-3.8-flash", "Gemini 3.8 Flash"),
+      choice("google-vertex", "gemini-3.8-flash", "Gemini 3.8 Flash"),
     ];
     const { match, ranked } = matchModelChoice(twins, "Gemini 3.8 Flash");
     expect(match).toBeUndefined();
@@ -91,7 +80,7 @@ describe("hyphenated versions in ids", () => {
     expect(words(id)).toEqual(expected);
   });
 
-  // Custom servers list models by id alone, so the id is the label.
+  // Mastra names models by id alone, so the id is the name.
   const ids = [
     "claude-sonnet-5",
     "claude-sonnet-5-5",
@@ -99,7 +88,7 @@ describe("hyphenated versions in ids", () => {
     "llama-3-1-8b",
     "llama-3-8b",
     "ministral-3-8b",
-  ].map((id) => choice("openai-compatible", "OpenAI-compatible", id, id));
+  ].map((id) => choice("example", id, id));
   const matchedId = (query: string) => matchModelChoice(ids, query).match?.id;
 
   it.each(["sonnet5.5", "Sonnet 5.5", "claude sonnet 5.5", "sonnet 5-5"])(
@@ -132,9 +121,10 @@ function connected(providers: string[]) {
   const prisma = {
     userModelCredential: { findMany: vi.fn(async () => credentials) },
     secret: {
-      findMany: vi.fn(async () =>
-        credentials.map((credential) => ({ id: credential.secretId, ciphertext: "fake" })),
-      ),
+      findFirst: vi.fn(async ({ where }: { where: { id: string } }) => ({
+        id: where.id,
+        ciphertext: "fake",
+      })),
     },
   };
   return {
@@ -192,11 +182,8 @@ describe("resolveModelChoice", () => {
   });
 });
 
-/** A custom server connection the user named, serving two ids it lists itself. */
-function customServer(
-  load: () => Promise<string> = async () => secret,
-  provider = "openai-compatible",
-) {
+/** One saved connection of this provider. */
+function connection(load: () => Promise<string>, provider: string) {
   const credential = {
     id: "cred-custom",
     provider,
@@ -215,7 +202,7 @@ function customServer(
   };
   const prisma = {
     userModelCredential: { findMany: vi.fn(async () => [credential]) },
-    secret: { findMany: vi.fn(async () => [{ id: "secret-custom", ciphertext: "fake" }]) },
+    secret: { findFirst: vi.fn(async () => ({ id: "secret-custom", ciphertext: "fake" })) },
   };
   return {
     prisma: prisma as unknown as PrismaClient,
@@ -223,73 +210,15 @@ function customServer(
   };
 }
 
-const secret = JSON.stringify({
-  kind: "openai_compatible",
-  baseUrl: "http://models.example.test/v1",
-  enabledModelIds: ["local-llama", "local-qwen"],
-});
-
-describe("custom server models", () => {
-  it("lists the ids a custom connection serves under its own name", async () => {
-    expect(await connectedModelChoices(customServer(), scope)).toEqual([
-      {
-        provider: "openai-compatible",
-        providerName: "Home server",
-        id: "local-llama",
-        label: "local-llama",
-      },
-      {
-        provider: "openai-compatible",
-        providerName: "Home server",
-        id: "local-qwen",
-        label: "local-qwen",
-      },
-    ]);
-  });
-
-  it("lists nothing from a connection whose secret cannot be read", async () => {
-    const unreadable = customServer(async () => {
-      throw new Error("bad ciphertext");
-    });
-    expect(await connectedModelChoices(unreadable, scope)).toEqual([]);
-  });
-
-  it("leaves out only a connection whose secret is damaged", async () => {
-    const damaged = customServer(async () => JSON.stringify({ kind: "openai_compatible" }));
-    expect(await listModelCredentials(damaged, scope, { runnable: true })).toEqual([]);
-  });
-
-  it("adds no saved free-form id from a connection that is not a custom server", async () => {
-    const deps = customServer(async () => "fake-api-key", "anthropic");
-    const choices = await connectedModelChoices(deps, scope);
-    expect(choices.map((choice) => choice.id)).not.toContain("local-llama");
-  });
-
-  it("leaves out a connection that must be signed in again, though settings still show it", async () => {
-    const deps = customServer(
-      async () => serializeModelSecret({ kind: "oauth", reconnectRequired: true }),
+describe("listed connections", () => {
+  it("leaves out a stored subscription sign-in, though settings still show it as unreadable", async () => {
+    const deps = connection(
+      async () => JSON.stringify({ kind: "oauth", reconnectRequired: true }),
       "anthropic",
     );
     expect(await listModelCredentials(deps, scope, { runnable: true })).toEqual([]);
-    expect(await listModelCredentials(deps, scope)).toMatchObject([{ reconnectRequired: true }]);
-  });
-
-  it("skips a provider the deployment does not allow without loading its secret", async () => {
-    vi.stubEnv("RAKAZO_MODEL_PROVIDER_ALLOWLIST", "anthropic");
-    const load = vi.fn(async () => secret);
-    try {
-      expect(await connectedModelChoices(customServer(load), scope)).toEqual([]);
-      expect(load).not.toHaveBeenCalled();
-    } finally {
-      vi.unstubAllEnvs();
-    }
-  });
-
-  it("resolves a custom model by its id alone, as a catalog model is", async () => {
-    expect(await resolveModelChoice(customServer(), scope, { model: "local-qwen" })).toEqual({
-      ok: true,
-      provider: "openai-compatible",
-      model: "local-qwen",
-    });
+    const [shown] = await listModelCredentials(deps, scope);
+    expect(shown).toMatchObject({ provider: "anthropic", hasKey: false });
+    expect(shown).not.toHaveProperty("authKind");
   });
 });

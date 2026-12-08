@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
 import type { InboundAttachmentStore } from "./inbound-attachments.js";
 import { DOWNLOAD_BUDGET_FILES } from "./intake/limits.js";
+import type { createMessagingInboundHandler } from "./messaging-inbound.js";
 import {
   createInboundAttachmentStores,
   startMessagingRuntime,
@@ -13,26 +14,41 @@ const directMessages = vi.hoisted(() => ({
   prepareHandOff: vi.fn(async () => undefined),
   handOffPending: vi.fn(async () => undefined),
 }));
+const inbound = vi.hoisted(() => ({ deps: undefined as undefined | MessagingInboundDeps }));
+const transcribeInboundVoice = vi.hoisted(() => vi.fn(async () => null));
 
 vi.mock("./messaging-inbound.js", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  createMessagingInboundHandler: () =>
-    Object.assign(
+  createMessagingInboundHandler: (deps: MessagingInboundDeps) => {
+    inbound.deps = deps;
+    return Object.assign(
       vi.fn(async () => undefined),
       directMessages,
-    ),
+    );
+  },
 }));
+
+vi.mock("../calls/voice.js", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  transcribeInboundVoice,
+}));
+
+type MessagingInboundDeps = Parameters<typeof createMessagingInboundHandler>[0];
+
+function messagingSurface() {
+  return {
+    onInbound: vi.fn(),
+    stopReceiving: vi.fn(async () => undefined),
+    shutdown: vi.fn(async () => undefined),
+    platforms: () => [],
+    acknowledge: vi.fn(),
+    handleWebhook: vi.fn(),
+  };
+}
 
 describe("startMessagingRuntime", () => {
   it("makes pending settle jobs due soon once receiving stops, before the rest of the stop", async () => {
-    const messaging = {
-      onInbound: vi.fn(),
-      stopReceiving: vi.fn(async () => undefined),
-      shutdown: vi.fn(async () => undefined),
-      platforms: () => [],
-      acknowledge: vi.fn(),
-      handleWebhook: vi.fn(),
-    };
+    const messaging = messagingSurface();
     const runtime = await startMessagingRuntime({
       app: new Hono(),
       prisma: {} as never,
@@ -58,6 +74,37 @@ describe("startMessagingRuntime", () => {
     expect(directMessages.prepareHandOff.mock.invocationCallOrder[0]).toBeLessThan(
       directMessages.handOffPending.mock.invocationCallOrder[0]!,
     );
+  });
+
+  it("transcribes inbound voice with the deployment's runtime, so its sign-in refreshes with the deployment's", async () => {
+    const runtime = await startMessagingRuntime({
+      app: new Hono(),
+      prisma: {} as never,
+      events: {} as never,
+      jobs: {} as never,
+      sandbox: {} as never,
+      secrets: {} as never,
+      artifacts: {} as never,
+      env: { maxUploadSizeBytes: 10, messagingOpenSignup: false, agentRuntime: "mastra" } as never,
+      messaging: messagingSurface() as never,
+      messagingInstallations: undefined,
+      delivery: {} as never,
+      teamChat: {} as never,
+    });
+    const owner = { spaceId: "space-1", userId: "user-1" };
+    const signal = new AbortController().signal;
+    await inbound.deps?.transcribe?.({
+      ...owner,
+      audio: new Uint8Array(1),
+      mimeType: "audio/ogg",
+      signal,
+    });
+    expect(transcribeInboundVoice).toHaveBeenCalledWith(
+      expect.objectContaining({ env: expect.objectContaining({ agentRuntime: "mastra" }) }),
+      owner,
+      expect.anything(),
+    );
+    await runtime.stop();
   });
 });
 

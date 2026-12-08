@@ -25,7 +25,6 @@ import { RunComputerFailedError } from "../assembly/run-computer.js";
 import type { ExecutorDeps } from "../executor/executor-deps.js";
 import {
   failRunBeforeTurn,
-  PausedTurnToolsUnavailableError,
   RUN_SETUP_FAILURE_REASON_MAX,
   requeueComputerRun,
   retryRunSetup,
@@ -361,12 +360,6 @@ describe("retrying a run whose setup failed", () => {
     [
       "an unavailable key manager",
       () => new VaultKeyUnavailableError(new Error(`outage ${SECRET}`)),
-      true,
-      "warn",
-    ],
-    [
-      "a paused turn's tool going offline",
-      () => new PausedTurnToolsUnavailableError(),
       true,
       "warn",
     ],

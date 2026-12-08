@@ -62,6 +62,7 @@ function modelConnectionDeps(
       load: vi.fn((ciphertext: string) => plaintexts[ciphertext.replace(/^cipher:/, "")]),
       put: vi.fn().mockResolvedValue({ id: "voice-secret", ciphertext: "cipher:voice-secret" }),
     },
+    env: { agentRuntime: "mastra" as const },
   };
 }
 
@@ -245,28 +246,12 @@ describe("accountVoiceCatalog", () => {
     ]);
   });
 
-  it("offers the Models sign-in when the account has no connection voice can use", async () => {
-    for (const credentials of [[], [{ ...xaiModelCredential, provider: "openai" }]]) {
-      const xai = (await catalogFor(credentials)).find((entry) => entry.id === "xai");
-      expect(xai).not.toHaveProperty("modelConnections");
-      expect(xai).not.toHaveProperty("modelConnection");
-      expect(xai?.modelSignIn).toBe(
-        adapters.listPiCatalog().find((model) => model.provider === "xai" && model.signIn)
-          ?.oauthLabel,
-      );
-      expect(xai?.modelSignIn).toBeTruthy();
-    }
-    const others = (await catalogFor([])).filter((entry) => entry.id !== "xai");
-    expect(others.some((entry) => entry.modelSignIn || entry.modelConnections)).toBe(false);
-  });
-
-  it("offers neither connections nor a sign-in for a model provider the deployment refuses", async () => {
+  it("offers no connections for a model provider the deployment refuses", async () => {
     vi.stubEnv("RAKAZO_MODEL_PROVIDER_ALLOWLIST", "openrouter");
     for (const credentials of [[], [xaiModelCredential]]) {
       const xai = (await catalogFor(credentials)).find((entry) => entry.id === "xai");
       expect(xai).toBeDefined();
       expect(xai).not.toHaveProperty("modelConnections");
-      expect(xai).not.toHaveProperty("modelSignIn");
     }
   });
 });

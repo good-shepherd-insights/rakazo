@@ -11,7 +11,7 @@ import {
   SecretStoreUnavailableError,
 } from "@rakazo/adapter-kit";
 import * as adapters from "@rakazo/adapters";
-import { LocalAgentHomeStore, serializeModelSecret } from "@rakazo/adapters";
+import { LocalAgentHomeStore } from "@rakazo/adapters";
 import type { Actor } from "@rakazo/contracts";
 import type { PrismaClient } from "@rakazo/db";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -121,7 +121,7 @@ describe("account preferences", () => {
   it("records only validated screens under the authenticated actor", async () => {
     const { deps, actor } = preferencesDeps("robot");
     const capture = vi.fn();
-    deps.analytics = { capture, setPersonProperties: vi.fn(), flush: async () => undefined };
+    deps.analytics = { capture, flush: async () => undefined };
     const client = createRouterClient(createRouter(deps), { context: { actor } as never });
     await expect(client.analytics.screen({ screen: "chat", surface: "desktop" })).resolves.toEqual({
       ok: true,
@@ -151,7 +151,7 @@ describe("account preferences", () => {
       userModelCredential: {
         findMany: vi.fn(async () => [{ secretId: "secret", userPreferences: [] }]),
       },
-      secret: { findMany: vi.fn(async () => [{ id: "secret", ciphertext: "ref" }]) },
+      secret: { findFirst: vi.fn(async () => ({ id: "secret", ciphertext: "ref" })) },
     });
     deps.secrets = {
       load: vi.fn(async () => {
@@ -181,7 +181,6 @@ describe("account preferences", () => {
       provider: "openrouter",
       label: id,
       secretId: `secret-${id}`,
-      supportsImages: false,
       createdAt: new Date(0),
       updatedAt: new Date(0),
       userPreferences: [{ credentialId: id, modelId, thinkingLevel: null, updatedAt: new Date(0) }],
@@ -194,7 +193,7 @@ describe("account preferences", () => {
           rows.find((row) => row.id === where.id),
         ),
       },
-      secret: { findMany: vi.fn(async () => []) },
+      secret: { findFirst: vi.fn(async () => null) },
     });
     // preferencesDeps already gave these deps their role table.
     const client = createRouterClient(createRouterWith(deps), { context: { actor } as never });
@@ -223,72 +222,6 @@ describe("account preferences", () => {
       { id: "first", isDefault: false, modelId: "own-first" },
       { id: "second", isDefault: true, modelId: "main-model" },
     ]);
-  });
-
-  it("keeps a compatible connection's own model enabled while it shows the main model", async () => {
-    const { deps, actor } = preferencesDeps("robot");
-    const row = {
-      id: "compatible",
-      userId: actor.userId,
-      provider: "openai-compatible",
-      label: "Local",
-      secretId: "secret-compatible",
-      supportsImages: false,
-      createdAt: new Date(0),
-      updatedAt: new Date(0),
-      // Its own model is outside the stored list, which enables only the main model.
-      userPreferences: [
-        {
-          credentialId: "compatible",
-          modelId: "own-a",
-          thinkingLevel: null,
-          updatedAt: new Date(0),
-        },
-      ],
-    };
-    Object.assign(deps.prisma, {
-      userModelCredential: {
-        findMany: vi.fn(async () => [row]),
-        findFirst: vi.fn(async () => row),
-      },
-      secret: {
-        findMany: vi.fn(async () => [{ id: row.secretId, ciphertext: "fake-ciphertext" }]),
-      },
-    });
-    deps.secrets = {
-      load: vi.fn(async () =>
-        serializeModelSecret({
-          kind: "openai_compatible",
-          baseUrl: "http://127.0.0.1:11434/v1",
-          enabledModelIds: ["main-b"],
-        }),
-      ),
-    } as never;
-    // preferencesDeps already gave these deps their role table.
-    const client = createRouterClient(createRouterWith(deps), { context: { actor } as never });
-    await (
-      deps.prisma.userModelRoleChoice as unknown as {
-        createMany: (args: { data: unknown[] }) => Promise<unknown>;
-      }
-    ).createMany({
-      data: [
-        {
-          userId: actor.userId,
-          spaceId: actor.spaceId,
-          role: "main",
-          position: 0,
-          provider: "openai-compatible",
-          modelId: "main-b",
-          thinkingLevel: null,
-          credentialId: row.id,
-        },
-      ],
-    });
-
-    const [credential] = await client.models.credentials();
-
-    expect(credential).toMatchObject({ isDefault: true, modelId: "main-b" });
-    expect(credential?.enabledModelIds).toEqual(["main-b", "own-a"]);
   });
 
   it("keeps an unconfigured catalog offline unless explicitly requested", async () => {
@@ -685,30 +618,17 @@ describe("account preferences", () => {
   });
 });
 
-describe("billing", () => {
+describe("signup survey", () => {
   const surveyCreatedAt = new Date("2026-10-23T12:00:00Z");
   const upsertSignupSurvey = vi.fn().mockResolvedValue({ createdAt: surveyCreatedAt });
 
-  function billingDeps(
-    isDeploymentOwner: boolean,
-    billing?: RouterDeps["billing"],
-    signupSurvey: { userId: string } | null = null,
-    analytics?: RouterDeps["analytics"],
-    experiment?: {
-      assignment: NonNullable<RouterDeps["experiments"]>;
-      surface: string;
-      hadPlan?: boolean;
-    },
-  ) {
+  function surveyDeps(analytics?: RouterDeps["analytics"]) {
     const prisma = {
       user: {
         findUniqueOrThrow: vi.fn().mockResolvedValue({
           email: "user@rakazo.test",
           name: "Test User",
           avatarStyle: "robot",
-          signupSurvey,
-          signupSurface: experiment?.surface,
-          billingTrialUsedAt: experiment?.hadPlan ? surveyCreatedAt : null,
           secrets: [],
         }),
       },
@@ -718,9 +638,7 @@ describe("billing", () => {
     } as unknown as PrismaClient;
     const deps = {
       prisma,
-      billing,
       analytics,
-      experiments: experiment?.assignment,
       env: {
         defaultProvider: "fake",
         defaultModel: "fake-model",
@@ -734,82 +652,16 @@ describe("billing", () => {
       spaceId: "workspace-1",
       userId: "user-1",
       email: "user@rakazo.test",
-      isDeploymentOwner,
+      isDeploymentOwner: false,
     } satisfies Actor;
     return createRouterClient(createRouter(deps), { context: { actor } });
   }
 
-  it("is not found when the deployment does not bill", async () => {
-    const client = billingDeps(false);
-    await expect(client.billing.status()).rejects.toMatchObject({ code: "NOT_FOUND" });
-    await expect(client.billing.checkout()).rejects.toMatchObject({ code: "NOT_FOUND" });
-    await expect(client.billing.selectFunding({ funding: "credits" })).rejects.toMatchObject({
-      code: "NOT_FOUND",
-    });
-    await expect(
-      client.billing.purchaseCredits({ amountCents: 2000, monthly: true }),
-    ).rejects.toMatchObject({ code: "NOT_FOUND" });
-    await expect(client.billing.setMonthlyCredits({ amountCents: 2000 })).rejects.toMatchObject({
-      code: "NOT_FOUND",
-    });
-    await expect(client.me()).resolves.toMatchObject({ billingEnabled: false });
-  });
-
-  it("enables billing on me for admins too", async () => {
-    const billing = { status: vi.fn() } as unknown as RouterDeps["billing"];
-    await expect(billingDeps(false, billing).me()).resolves.toMatchObject({
-      billingEnabled: true,
-    });
-    await expect(billingDeps(true, billing).me()).resolves.toMatchObject({
-      billingEnabled: true,
-    });
-  });
-
-  it("asks hosted users the signup survey until they answer or skip it", async () => {
-    const billing = { status: vi.fn() } as unknown as RouterDeps["billing"];
-    await expect(billingDeps(false).me()).resolves.toMatchObject({ needsSignupSurvey: false });
-    await expect(billingDeps(false, billing).me()).resolves.toMatchObject({
-      needsSignupSurvey: true,
-    });
-    await expect(billingDeps(false, billing, { userId: "user-1" }).me()).resolves.toMatchObject({
-      needsSignupSurvey: false,
-    });
-  });
-
-  it("only moves the survey for web and desktop signups assigned survey-first", async () => {
-    const billing = { status: vi.fn() } as unknown as RouterDeps["billing"];
-    const assignment = {
-      variant: vi.fn().mockReturnValue("survey-first"),
-      tags: vi.fn(),
-      running: vi.fn(),
-    };
-    for (const surface of ["web", "desktop", "ios"]) {
-      const client = billingDeps(false, billing, null, undefined, { assignment, surface });
-      await expect(client.me()).resolves.toMatchObject({
-        signupSurveyBeforePayment: surface !== "ios",
-      });
-    }
-    expect(assignment.variant).toHaveBeenCalledWith("signup-survey-order", "user-1");
-    await expect(
-      billingDeps(false, billing, null, undefined, {
-        assignment,
-        surface: "web",
-        hadPlan: true,
-      }).me(),
-    ).resolves.toMatchObject({ signupSurveyBeforePayment: false });
-    await expect(
-      billingDeps(false, billing, { userId: "user-1" }, undefined, {
-        assignment,
-        surface: "web",
-      }).me(),
-    ).resolves.toMatchObject({ signupSurveyBeforePayment: false });
-  });
-
   it("sends only the fixed survey choices to analytics", async () => {
     const capture = vi.fn();
-    const client = billingDeps(false, undefined, null, {
+    const client = surveyDeps({
       capture,
-      setPersonProperties: vi.fn(),
+
       flush: async () => undefined,
     });
     await client.onboarding.signupSurvey({
@@ -830,7 +682,7 @@ describe("billing", () => {
   });
 
   it("records a blank survey as skipped", async () => {
-    await billingDeps(false).onboarding.signupSurvey({});
+    await surveyDeps().onboarding.signupSurvey({});
     expect(upsertSignupSurvey).toHaveBeenLastCalledWith({
       where: { userId: "user-1" },
       create: { userId: "user-1", reason: null, use: null, teamSize: null, source: null },
@@ -839,7 +691,7 @@ describe("billing", () => {
   });
 
   it("keeps team size only for work or both", async () => {
-    const client = billingDeps(false);
+    const client = surveyDeps();
     await client.onboarding.signupSurvey({
       reason: "  Run my inbox  ",
       use: "personal",

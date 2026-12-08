@@ -1,5 +1,4 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { serializeModelSecret } from "../../models/model-secret.js";
 import type { ExecutorDeps } from "../executor/executor-deps.js";
 import { resolveRunModel } from "./run-model.js";
 
@@ -28,12 +27,11 @@ function fixture() {
     return row?.userId === where.userId && !unavailableSecrets.has(where.id)
       ? {
           id: row.secretId,
-          ciphertext: serializeModelSecret({ kind: "api_key", key: `fixture-key-${where.id}` }),
+          ciphertext: `fixture-key-${where.id}`,
         }
       : null;
   });
   const deps = {
-    billingEnabled: false,
     deploymentModelKey: "fixture-deployment-key",
     prisma: {
       deploymentSettings: { findUnique: async () => null },
@@ -79,9 +77,8 @@ it("uses each bot's named connection for the same Gemini model", async () => {
 });
 
 it("does not fall back to a deployment key if a saved Gemini secret disappears", async () => {
-  vi.stubEnv("PI_DEFAULT_PROVIDER", provider);
-  vi.stubEnv("PI_DEFAULT_MODEL", modelId);
-  vi.stubEnv("MODEL_CREDIT_OFFERINGS", undefined);
+  vi.stubEnv("DEFAULT_MODEL_PROVIDER", provider);
+  vi.stubEnv("DEFAULT_MODEL", modelId);
   const { deps, read, unavailableSecrets } = fixture();
   // Disconnect can remove the secret after selection has read the account row.
   unavailableSecrets.add("connection-a");

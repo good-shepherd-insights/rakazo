@@ -25,7 +25,6 @@ vi.mock("./shared.js", async (importOriginal) => {
       canChooseHostComputer: false,
       sandboxProvider: "docker",
       avatarStyle: "robot",
-      billingEnabled: false,
       labs: [],
       botAvatarSet: "rakazo",
       timezone: null,

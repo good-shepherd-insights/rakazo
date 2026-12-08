@@ -1,25 +1,20 @@
-import { getEnvApiKey } from "@earendil-works/pi-ai/compat";
-import type { ModelUsageLookup, SecretStore } from "@rakazo/adapter-kit";
-import { canonicalPiProviderId } from "@rakazo/contracts";
-import { modelCreditOfferings } from "../model-credits/offerings.js";
-import { LOCAL_PROVIDER_ID, localModelIds } from "../runtime/pi/models/pi-local-provider-id.js";
-import type { PiCatalogEntry } from "../runtime/pi/models/pi-models.js";
-import { hiddenCatalogModel, listPiCatalog } from "../runtime/pi/models/pi-models.js";
+import type { SecretStore } from "@rakazo/adapter-kit";
+import { canonicalProviderId } from "@rakazo/contracts";
+import { agentCli } from "../cli-models/agent-clis.js";
+import {
+  GatewayRegistry,
+  getProviderConfig,
+} from "../providers/agent-runtime/mastra/mastra-model-registry.js";
+import {
+  defaultModelCredentials,
+  defaultModelId,
+  defaultModelProvider,
+} from "./default-model-env.js";
+import { modelProviderAllowed, modelProviderAllowlist } from "./model-provider-allowlist.js";
 
-import { modelProviderDefinition, modelProviders } from "./model-provider-registry.js";
-import { parseModelSecret } from "./model-secret.js";
-
-export const DEFAULT_OPENROUTER_MODEL_ID = modelProviders.openrouter.deployment.defaultModel;
-
-/**
- * What Pi reports for a provider that authenticates from the host instead of a key: an AWS
- * profile or task role for Amazon Bedrock, Application Default Credentials for Vertex.
- */
-const HOST_CREDENTIALS = "<authenticated>";
-
-/** The kind of host credentials a provider authenticates with, e.g. "AWS IAM". */
+/** The kind of host credentials a provider authenticates with: an agent CLI's own sign-in. */
 export function hostCredentialSource(provider: string): string {
-  return modelProviderDefinition(provider)?.hostCredentials?.source ?? "host";
+  return agentCli(provider) ? "CLI" : "host";
 }
 
 /**
@@ -32,45 +27,30 @@ export function hostCredentialSource(provider: string): string {
  * other providers must report host credentials in the process environment. Host credentials
  * never become `key`.
  *
- * Vendor env names and model ids live in the model provider registry, not in core.
+ * The key's env name comes from Mastra's provider config. There is no built-in default model:
+ * the deployment model applies only when the operator sets DEFAULT_MODEL.
  */
 export function resolveDeploymentModel(env: NodeJS.ProcessEnv = process.env) {
-  const offerings = modelCreditOfferings(env);
-  if (offerings) {
-    const selected = offerings.offerings.find((entry) => entry.id === offerings.defaultOfferingId);
-    return {
-      provider: selected?.provider ?? "",
-      model: selected?.modelId ?? "",
-      key: undefined,
-      configured: Boolean(selected),
-      hostCredentials: false,
-    };
-  }
-  const provider = env.PI_DEFAULT_PROVIDER?.trim() || "openrouter";
+  const provider = defaultModelProvider(env);
   // An unknown provider gets no key rather than another vendor's.
-  const deployment = modelProviderDefinition(provider)?.deployment;
-  const explicitModel = env.PI_DEFAULT_MODEL?.trim();
-  const key = deployment ? env[deployment.keyEnv] : undefined;
+  const config = getProviderConfig(provider);
+  const explicitModel = defaultModelId(env);
+  const key = [config?.apiKeyEnvVar ?? []]
+    .flat()
+    .map((name) => env[name])
+    .find(Boolean);
   const hostCredentials =
     !key &&
     Boolean(explicitModel) &&
-    env.PI_DEFAULT_CREDENTIALS?.trim() === "host" &&
-    (provider === LOCAL_PROVIDER_ID
-      ? localModelIds(env).includes(explicitModel!)
-      : modelProviderDefinition(provider)?.hostCredentials?.resolvedAtRequest ||
-        getEnvApiKey(provider) === HOST_CREDENTIALS);
+    defaultModelCredentials(env) === "host" &&
+    agentCli(provider) !== undefined;
   return {
     provider,
-    model: explicitModel || deployment?.defaultModel || DEFAULT_OPENROUTER_MODEL_ID,
+    model: explicitModel ?? "",
     key,
-    configured: Boolean(key) || hostCredentials,
+    configured: Boolean(explicitModel) && (Boolean(key) || hostCredentials),
     hostCredentials,
   };
-}
-
-export function deploymentModelUsageLookup(): ModelUsageLookup | undefined {
-  const model = resolveDeploymentModel();
-  return model.key ? modelProviderDefinition(model.provider)?.usageLookup?.(model.key) : undefined;
 }
 
 /** Record id binding the key an admin saved for everyone to the deployment's settings row. */
@@ -83,28 +63,22 @@ export type SavedDeploymentModel = {
   deploymentModelProvider?: string | null;
   deploymentModelId?: string | null;
   deploymentModelCredentialCipher?: string | null;
-  modelCreditsEnabled?: boolean;
 };
 
 /**
- * The model and key an admin connected for everyone, while they apply. Model credits always run
- * on the operator's own connection, so a saved one is never used on a credits deployment, and the
- * provider allowlist governs it like any connection an app account makes.
+ * The model and key an admin connected for everyone, while they apply. The provider allowlist
+ * governs it like any connection an app account makes.
  */
 export function adminDeploymentModel(
   settings: SavedDeploymentModel | null | undefined,
-  env: NodeJS.ProcessEnv = process.env,
 ): { provider: string; modelId: string; cipher: string } | null {
   const provider = settings?.deploymentModelProvider?.trim();
   const modelId = settings?.deploymentModelId?.trim();
   const cipher = settings?.deploymentModelCredentialCipher;
   if (!provider || !modelId || !cipher) return null;
-  if (settings.modelCreditsEnabled || modelCreditOfferings(env)) return null;
   if (
-    !listPiCatalog().some(
-      (entry) =>
-        entry.provider === provider && entry.id === modelId && eligibleDeploymentModel(entry),
-    )
+    !eligibleDeploymentProvider(provider) ||
+    !getProviderConfig(provider)?.models.includes(modelId)
   )
     return null;
   return { provider, modelId, cipher };
@@ -117,7 +91,7 @@ export function matchingAdminDeploymentModel(
 ) {
   const saved = adminDeploymentModel(settings);
   return saved &&
-    canonicalPiProviderId(saved.provider) === canonicalPiProviderId(provider) &&
+    canonicalProviderId(saved.provider) === canonicalProviderId(provider) &&
     saved.modelId === modelId
     ? saved
     : null;
@@ -127,44 +101,28 @@ export async function loadAdminDeploymentModelKey(
   secretStore: Pick<SecretStore, "load">,
   cipher: string,
 ): Promise<string> {
-  const secret = parseModelSecret(await secretStore.load(cipher, DEPLOYMENT_MODEL_RECORD));
-  if (secret.kind !== "api_key") throw new Error("Invalid deployment model credential");
-  return secret.key;
+  const stored = await secretStore.load(cipher, DEPLOYMENT_MODEL_RECORD);
+  // compat-shim(after v0.20.0): deployment keys saved before keys were stored bare
+  return stored.startsWith("{") ? ((JSON.parse(stored) as { key?: string }).key ?? "") : stored;
 }
 
 /**
- * Providers an admin can connect for everyone with a key alone, and the models each runs. Ones
- * that need routing ids, a sign-in or an endpoint stay operator configuration.
+ * Providers an admin can connect for everyone with a key alone, and the models each runs.
  */
 export function deploymentModelProviders(): {
   id: string;
   name: string;
   models: { id: string; label: string }[];
 }[] {
-  const providers = new Map<
-    string,
-    { id: string; name: string; models: { id: string; label: string }[] }
-  >();
-  for (const entry of listPiCatalog()) {
-    if (!eligibleDeploymentModel(entry)) continue;
-    const provider = providers.get(entry.provider) ?? {
-      id: entry.provider,
-      name: entry.providerName ?? entry.provider,
-      models: [],
-    };
-    provider.models.push({ id: entry.id, label: entry.label });
-    providers.set(entry.provider, provider);
-  }
-  return [...providers.values()];
+  return Object.entries(GatewayRegistry.getInstance().getProviders())
+    .filter(([id]) => eligibleDeploymentProvider(id))
+    .map(([id, config]) => ({
+      id,
+      name: config.name,
+      models: config.models.map((model) => ({ id: model, label: model })),
+    }));
 }
 
-function eligibleDeploymentModel(entry: PiCatalogEntry): boolean {
-  return (
-    !entry.placeholder &&
-    !entry.endpointPresets &&
-    !entry.routingFields?.length &&
-    (entry.auth === "api-key" || entry.auth === "both") &&
-    !modelProviderDefinition(entry.provider)?.requiresHostConfiguration &&
-    !hiddenCatalogModel(entry)
-  );
+function eligibleDeploymentProvider(provider: string): boolean {
+  return modelProviderAllowed(modelProviderAllowlist(), provider);
 }

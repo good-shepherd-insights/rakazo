@@ -14,7 +14,7 @@ type App = { request: (input: string, init?: RequestInit) => Response | Promise<
 const databaseAvailable = process.env.VERIFY_DATABASE === "1" && Boolean(process.env.DATABASE_URL);
 const fixtureOrigin = "http://127.0.0.1:5173";
 
-describe.skipIf(!databaseAvailable)("offline Pi computer approval", () => {
+describe.skipIf(!databaseAvailable)("offline computer approval", () => {
   beforeEach(() => {
     // Use the existing compatible-endpoint capability declaration so the real
     // executor exposes computer tools without mocking its model vision gate.
@@ -82,7 +82,7 @@ describe.skipIf(!databaseAvailable)("offline Pi computer approval", () => {
           webOrigin: fixtureOrigin,
           dataDir,
           sandboxProvider: "fake",
-          agentRuntime: "pi",
+          agentRuntime: "mastra",
           wakeupDriver: "memory",
           signupsEnabled: "true",
           composio: new ComposioConnector({ client: new FakeComposioClient() }),
@@ -111,8 +111,6 @@ describe.skipIf(!databaseAvailable)("offline Pi computer approval", () => {
           modelId: model.model.id,
           baseUrl: model.baseUrl,
           apiKey: fixtureKey,
-          contextWindow: 160_000,
-          maxTokens: 4096,
         });
         const bot = await rpc<{ id: string }>(handles.app, cookie, "bots/create", {
           name: "Computer fixture",

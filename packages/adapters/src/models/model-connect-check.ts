@@ -1,10 +1,8 @@
 import type { AgentRunModel } from "@rakazo/adapter-kit";
 import { MODEL_REQUEST_LIMIT_ERROR, normalizeRunError } from "@rakazo/core";
-import { withChatCompletionsCompatibility } from "../runtime/chat-completions-compat.js";
-import { resolveRuntimeModel } from "../runtime/pi/pi-runtime-models.js";
-import { reliableModelStream } from "../runtime/pi/stream/pi-runtime-stream.js";
-import { withCloudflareAuth } from "./endpoints/cloudflare-ai-gateway.js";
-import { MODEL_CONNECT_CHECK_CONTEXT } from "./model-connect-check.prompt.js";
+import { APICallError } from "ai";
+import { runtimeModel } from "../runtime/agent-runtime-factory.js";
+import { MODEL_CONNECT_CHECK_REQUEST } from "./model-connect-check.prompt.js";
 
 /** Long enough for a cold provider to answer headers, short enough to keep Connect snappy. */
 export const MODEL_CONNECT_CHECK_TIMEOUT_MS = 15_000;
@@ -27,48 +25,32 @@ const BLOCKING_KINDS = new Set(["auth", "access", "model", "key", "credit", "spe
  * connect with the reason runs would show. Anything inconclusive passes.
  */
 export async function verifyModelServesAgents(
-  config: Pick<
-    AgentRunModel,
-    "provider" | "id" | "apiKey" | "accountId" | "gatewayId" | "projectId" | "region" | "maxTokens"
-  >,
-  options: { fetch?: typeof globalThis.fetch; signal?: AbortSignal } = {},
+  config: Pick<AgentRunModel, "provider" | "id" | "apiKey">,
+  options: { signal?: AbortSignal } = {},
 ): Promise<void> {
-  const { models, model, apiKey } = resolveRuntimeModel(config);
-  if (!model || !apiKey) return;
-  const accepted = new AbortController();
+  options.signal?.throwIfAborted();
+  if (!config.apiKey) return;
   const signal = AbortSignal.any([
-    accepted.signal,
     AbortSignal.timeout(MODEL_CONNECT_CHECK_TIMEOUT_MS),
     ...(options.signal ? [options.signal] : []),
   ]);
-  const stream = reliableModelStream(
-    models,
-    model,
-    MODEL_CONNECT_CHECK_CONTEXT,
-    withChatCompletionsCompatibility(
-      model,
-      withCloudflareAuth(config, {
-        apiKey,
-        signal,
-        maxRetries: 0,
-        maxTokens: MODEL_CONNECT_CHECK_MAX_TOKENS,
-        ...(options.fetch ? { fetch: options.fetch } : {}),
-      }) ?? {},
-    ),
-    config.maxTokens,
-  );
-  // Providers emit `start` only after a successful HTTP response.
-  for await (const event of stream) {
-    if (event.type === "start") {
-      accepted.abort();
-      break;
-    }
+  try {
+    // A stream is returned once the provider accepted the request; the check needs no more.
+    const model = await runtimeModel(config);
+    const { stream } = await model.doStream({
+      ...MODEL_CONNECT_CHECK_REQUEST,
+      maxOutputTokens: MODEL_CONNECT_CHECK_MAX_TOKENS,
+      abortSignal: signal,
+    });
+    await stream.cancel();
+  } catch (error) {
+    options.signal?.throwIfAborted();
+    // No provider answer at all (a network error or the check's timeout): the run tells.
+    if (!APICallError.isInstance(error) || error.statusCode === undefined) return;
+    const failure = normalizeRunError(
+      `${error.statusCode ?? ""} ${error.responseBody ?? error.message}`,
+    );
+    if (failure.kind === "context") throw new Error(MODEL_REQUEST_LIMIT_ERROR);
+    if (failure.kind && BLOCKING_KINDS.has(failure.kind)) throw new Error(failure.summary);
   }
-  if (accepted.signal.aborted) return;
-  options.signal?.throwIfAborted();
-  const result = await stream.result();
-  if (result.stopReason !== "error" || !result.errorMessage) return;
-  const failure = normalizeRunError(result.errorMessage);
-  if (failure.kind === "context") throw new Error(MODEL_REQUEST_LIMIT_ERROR);
-  if (failure.kind && BLOCKING_KINDS.has(failure.kind)) throw new Error(failure.summary);
 }

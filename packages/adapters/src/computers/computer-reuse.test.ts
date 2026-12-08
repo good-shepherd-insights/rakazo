@@ -14,7 +14,7 @@ import { HostAwareSandbox } from "./sandbox/host-aware-sandbox.js";
 // The plan's size is read from billing, which these Prisma doubles do not model.
 vi.mock("@rakazo/db", async (importOriginal) => ({
   ...(await importOriginal<typeof Db>()),
-  planComputerSize: vi.fn(async () => "standard"),
+  computerStartSize: vi.fn(async () => "standard"),
 }));
 
 const context = {

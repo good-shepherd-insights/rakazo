@@ -5,15 +5,11 @@ import { personalCliAccessCheck } from "./personal-access.js";
 import { personalCliRuntime } from "./personal-cli-runtime.js";
 
 export function cliModelRuntime(
-  env: Pick<RunRuntimeEnv, "defaultProvider" | "defaultModel" | "deploymentModelConfigured">,
+  env: Pick<RunRuntimeEnv, "defaultProvider" | "deploymentModelConfigured">,
   runtime: AgentRuntime,
-  deps: { prisma: PrismaClient; billingEnabled?: boolean },
+  deps: { prisma: PrismaClient },
 ): AgentRuntime {
   if (!env.deploymentModelConfigured) return runtime;
-  const throughCli = personalCliRuntime(
-    env.defaultProvider,
-    env.defaultModel,
-    personalCliAccessCheck(deps),
-  );
+  const throughCli = personalCliRuntime(env.defaultProvider, personalCliAccessCheck(deps));
   return throughCli ? throughCli(runtime) : runtime;
 }

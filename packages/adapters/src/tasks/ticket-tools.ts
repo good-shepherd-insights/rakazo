@@ -17,7 +17,7 @@ import {
   toTicketCommentDto,
   toTicketDto,
 } from "@rakazo/db";
-import { TOOL_RESULT_TEXT_LIMIT } from "../runtime/pi/pi-runtime-limits.js";
+import { TOOL_RESULT_TEXT_LIMIT } from "../runtime/tools/tool-results.js";
 import type { TicketChangeNotifier } from "./ticket-changes.js";
 
 type TicketToolDeps = {

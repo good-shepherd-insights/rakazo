@@ -100,7 +100,7 @@ function calendarDevice(
 }
 
 export function threadsRoutes(ctx: RouterContext) {
-  const { deps, authed, callsEnabled, codexCatalog, repos, agentSkills } = ctx;
+  const { deps, authed, callsEnabled, repos, agentSkills } = ctx;
   /** The bot a reaction can wake: the thread's bot, or in a group the bot that wrote the message. */
   const reactedBotId = async (target: ThreadTarget, messageId: string) =>
     target.kind === "bot"
@@ -116,7 +116,7 @@ export function threadsRoutes(ctx: RouterContext) {
     input: UserSendInput,
     startRoutines?: Parameters<typeof sendAsUser>[3],
     nativeSessionId?: string,
-  ) => sendAsUser({ ...deps, codexCatalog }, actor, input, startRoutines, nativeSessionId);
+  ) => sendAsUser(deps, actor, input, startRoutines, nativeSessionId);
   const answerCard = async (actor: Actor, threadId: string, input: CardAnswer) => {
     const answered = await deps.events
       .answerRunInput({

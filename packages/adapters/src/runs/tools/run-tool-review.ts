@@ -7,15 +7,15 @@ import {
   lastingWriteKind,
   redactSecrets,
 } from "@rakazo/core";
-import { bestEffort } from "@rakazo/logging";
 import type { AutoReviewChecker } from "../../approvals/auto-review.js";
-import { ownComputerReviewArgs, redactToolArgsForReview } from "../../approvals/auto-review.js";
+import { ownComputerReviewArgs } from "../../approvals/auto-review.js";
 import type { AutoReviewCandidate } from "../../approvals/auto-review-backups.js";
 import { reviewWithBackups } from "../../approvals/auto-review-backups.js";
 import { changedTextReviewArgs } from "../../approvals/changed-text-review-args.js";
+import { redactToolArgsForReview } from "../../runtime/transcript/kept-text.js";
 import type { RunContext, RunTrust } from "../assembly/run-context.js";
 import type { ExecutorDeps } from "../executor/executor-deps.js";
-import { autoReviewCheckerProvider, includedAutoReviewChecker } from "../turn/run-auto-review.js";
+import { autoReviewCheckerProvider } from "../turn/run-auto-review.js";
 import { reviewOwnerContext, routinePromptsForReview } from "./run-review-context.js";
 import { auditToolCall } from "./run-tool-audit.js";
 import type { AppliedEffect } from "./run-tool-gate.js";
@@ -150,18 +150,6 @@ export async function reviewToolCall(
         },
         candidate,
       );
-    // The fallback is extra: failing to look it up must not keep the chosen checkers from running.
-    const included = injectedReview
-      ? null
-      : await bestEffort("auto_review.included_checker", includedAutoReviewChecker(deps));
-    const includedIsPrimary =
-      included &&
-      checker &&
-      !memberChecker &&
-      checker.provider === included.provider &&
-      checker.model === included.model &&
-      !checker.credentialId &&
-      !checker.creditOfferingId;
     const judge = await reviewWithBackups(
       [
         ...(checker
@@ -174,11 +162,8 @@ export async function reviewToolCall(
           model: choice.modelId,
           thinkingLevel: choice.thinkingLevel,
           credentialId: choice.credentialId,
-          creditOfferingId: choice.creditOfferingId,
           role: "backup" as const,
         })) ?? []),
-        // A member's unusable choice falls back to the deployment's included reviewer.
-        ...(included && !includedIsPrimary ? [{ ...included, role: "default" as const }] : []),
       ],
       async (checker) => {
         const provider = await checkerProvider(checker);

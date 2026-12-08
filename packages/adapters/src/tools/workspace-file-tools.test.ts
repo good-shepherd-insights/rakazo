@@ -11,7 +11,7 @@ import { describe, expect, it, vi } from "vitest";
 import { TOOL_IMAGE_MAX_BYTES } from "../media/tool-result-image.js";
 import { IMAGE_MODEL_CANNOT_SEE } from "../media/tool-result-image.prompt.js";
 import type { ExecutorDeps } from "../runs/executor/executor-deps.js";
-import { TOOL_RESULT_TEXT_LIMIT } from "../runtime/pi/pi-runtime-limits.js";
+import { TOOL_RESULT_TEXT_LIMIT } from "../runtime/tools/tool-results.js";
 import type { RunWorkspace } from "./workspace-file-tools.js";
 import { matchesRunChart, readFileFromTool, renderPlotFromTool } from "./workspace-file-tools.js";
 

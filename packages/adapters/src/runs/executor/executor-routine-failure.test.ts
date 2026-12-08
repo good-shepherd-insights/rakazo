@@ -1,7 +1,6 @@
 import type { NotificationMessage } from "@rakazo/adapter-kit";
 import {
   ModelAccountError,
-  SandboxAllowanceUsedError,
   SandboxProviderAccountError,
   SandboxRateLimitError,
   TransientModelError,
@@ -648,11 +647,8 @@ describe("backing off a routine after its model connection refuses it", () => {
     expect(retries).toEqual([]);
   });
 
-  it.each([
-    ["a spent computer allowance", new SandboxAllowanceUsedError()],
-    ["an unusable computer provider account", new SandboxProviderAccountError()],
-  ])("counts %s, without a quick retry", async (_label, error) => {
-    const { prisma, retries } = await failRun({ error });
+  it("counts an unusable computer provider account, without a quick retry", async () => {
+    const { prisma, retries } = await failRun({ error: new SandboxProviderAccountError() });
 
     // The run's lease is one transaction, the refusal count the other.
     expect(prisma.$transaction).toHaveBeenCalledTimes(2);

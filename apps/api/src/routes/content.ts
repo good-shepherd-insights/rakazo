@@ -1,4 +1,3 @@
-import { planLimitsReader, readMemberPlanLimits } from "@rakazo/adapters";
 import type { UsageRecord } from "@rakazo/contracts";
 import {
   ACCOUNT_EXPORT_PAGE_PATH,
@@ -8,7 +7,6 @@ import {
 import { AttachmentValidationError, ClientError } from "@rakazo/core";
 import { IsolationError, LISTED_ARTIFACT } from "@rakazo/db";
 import { requireIdentityConfirmation } from "../auth/identity-confirmation.js";
-import { MEDIA_OPERATION_KINDS, readUsageBreakdown } from "../billing/usage-breakdown.js";
 import { exportBotManifest } from "../bots/bot-export.js";
 import {
   createOwnedArtifact,
@@ -20,11 +18,12 @@ import {
   listSpaceArtifacts,
 } from "../content/artifacts.js";
 import { querySpaceSearch } from "../content/search.js";
+import { MEDIA_OPERATION_KINDS, readUsageBreakdown } from "../content/usage-breakdown.js";
 import { listSpaceRuns } from "../threads/runs.js";
 import type { RouterContext } from "./context.js";
 
 export function contentRoutes(ctx: RouterContext) {
-  const { deps, repos, favicons, groupRepos, authed, refreshExpiredCredential } = ctx;
+  const { deps, repos, favicons, groupRepos, authed } = ctx;
   return {
     artifacts: {
       list: authed.artifacts.list.handler(async ({ context, input }) => {
@@ -107,11 +106,7 @@ export function contentRoutes(ctx: RouterContext) {
     usage: {
       list: authed.usage.list.handler(async ({ context }) => {
         const rows = await deps.prisma.usageRecord.findMany({
-          where: {
-            spaceId: context.actor.spaceId,
-            userId: context.actor.userId,
-            fundingSource: "customer",
-          },
+          where: { spaceId: context.actor.spaceId, userId: context.actor.userId },
           orderBy: { createdAt: "desc" },
           take: 100,
         });
@@ -128,9 +123,6 @@ export function contentRoutes(ctx: RouterContext) {
           cacheWrite1hTokens: row.cacheWrite1hTokens,
           reasoningTokens: row.reasoningTokens,
           totalTokens: row.totalTokens,
-          costUsd: row.costUsd,
-          costSource: row.costSource,
-          pricingVersion: row.pricingVersion,
           usageSource: row.usageSource,
           callId: row.callId,
           operationId: row.operationId,
@@ -140,27 +132,9 @@ export function contentRoutes(ctx: RouterContext) {
           createdAt: row.createdAt.toISOString(),
         }));
       }),
-      limits: authed.usage.limits.handler(({ context }) =>
-        readMemberPlanLimits(
-          deps.prisma,
-          deps.secrets,
-          context.actor.userId,
-          deps.planLimits ?? planLimitsReader,
-          (secretId, provider) => refreshExpiredCredential(context.actor, secretId, provider),
-        ),
-      ),
       summary: authed.usage.summary.handler(async ({ context }) => {
-        const where = {
-          spaceId: context.actor.spaceId,
-          userId: context.actor.userId,
-          fundingSource: "customer",
-        };
-        const sums = {
-          inputTokens: true,
-          outputTokens: true,
-          totalTokens: true,
-          costUsd: true,
-        } as const;
+        const where = { spaceId: context.actor.spaceId, userId: context.actor.userId };
+        const sums = { inputTokens: true, outputTokens: true, totalTokens: true } as const;
         const counts = { _all: true, ...sums } as const;
         const [result, modelGroups, runGroups, mediaGroups] = await Promise.all([
           deps.prisma.usageRecord.aggregate({ where, _sum: sums, _count: counts }),
@@ -174,43 +148,35 @@ export function contentRoutes(ctx: RouterContext) {
           deps.prisma.usageRecord.groupBy({
             by: ["provider", "model"],
             where: { ...where, operationKind: { in: MEDIA_OPERATION_KINDS } },
-            _count: { _all: true, costUsd: true },
+            _count: { _all: true },
           }),
         ]);
-        // Media counts no tokens, and one without a known cost leaves the cost total to the others.
+        // Media counts no tokens.
         const mediaCalls = (group?: { provider: string; model: string }) =>
           mediaGroups
             .filter(
               (row) => !group || (row.provider === group.provider && row.model === group.model),
             )
-            .reduce(
-              (total, row) => ({
-                all: total.all + row._count._all,
-                unpriced: total.unpriced + row._count._all - row._count.costUsd,
-              }),
-              { all: 0, unpriced: 0 },
-            );
+            .reduce((total, row) => total + row._count._all, 0);
         const runs = new Set(runGroups.map((row) => row.parentRunId ?? row.runId).filter(Boolean))
           .size;
-        // A total that skips rows without a count would understate spend, so it reads as unknown.
+        // A total that skips rows without a count would understate use, so it reads as unknown.
         const completeSums = (
           group: {
             _sum: Record<keyof typeof sums, number | null>;
             _count: Record<keyof typeof counts, number>;
           },
-          media: { all: number; unpriced: number },
+          media: number,
         ) => {
           // A measured field with nothing in it is a group of media only, which has no such figure.
           const complete = (field: keyof typeof sums) =>
-            group._count[field] + (field === "costUsd" ? media.unpriced : media.all) ===
-            group._count._all
+            group._count[field] + media === group._count._all
               ? (group._sum[field] ?? (group._count._all ? null : 0))
               : null;
           return {
             inputTokens: complete("inputTokens"),
             outputTokens: complete("outputTokens"),
             totalTokens: complete("totalTokens"),
-            costUsd: complete("costUsd"),
             modelCalls: group._count._all,
           };
         };

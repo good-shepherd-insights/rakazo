@@ -1,6 +1,6 @@
 import type { ComputerRef } from "@rakazo/adapter-kit";
 import type { PrismaClient } from "@rakazo/db";
-import { planComputerSize } from "@rakazo/db";
+import { computerStartSize } from "@rakazo/db";
 import { toComputerRef } from "./screens/computer-support.js";
 
 /**
@@ -12,5 +12,5 @@ export async function wakeableComputerRef(
   prisma: Pick<PrismaClient, "computer" | "user">,
   computer: { id: string; homeKey: string; kind: string; providerRef: string | null },
 ): Promise<ComputerRef> {
-  return { ...toComputerRef(computer), startSize: await planComputerSize(prisma, computer.id) };
+  return { ...toComputerRef(computer), startSize: await computerStartSize(prisma, computer.id) };
 }
