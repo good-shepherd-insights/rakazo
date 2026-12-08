@@ -76,11 +76,6 @@ msgstr "{0, plural, other {봇 #개 가져오기}}"
 msgid "{0, plural, one {Show all # picture} other {Show all # pictures}}"
 msgstr "{0, plural, other {이미지 #개 모두 보기}}"
 
-#. placeholder {0}: Math.ceil(oauth.expiresInSeconds / 60)
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "{0, plural, one {The code expires in about # minute.} other {The code expires in about # minutes.}}"
-msgstr "{0, plural, other {코드는 약 #분 후에 만료됩니다.}}"
-
 #. placeholder {0}: file.name
 #: apps/web/src/pages/shell/composer/use-composer-actions.ts
 msgid "{0} (max {ATTACHMENT_MAX_COUNT} attachments)"
@@ -174,11 +169,6 @@ msgstr "{0}: {1}"
 #: apps/web/src/pages/settings/UsageSettingsPanel.tsx
 msgid "{0}: {1} tokens"
 msgstr "{0}: 토큰 {1}개"
-
-#. placeholder {0}: Math.round(used)
-#: apps/web/src/components/billing/PlanUsage.tsx
-msgid "{0}% used"
-msgstr "{0}% 사용됨"
 
 #: apps/mobile/app/(settings)/messaging.tsx
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
@@ -738,10 +728,6 @@ msgstr "{title}, {savedAs}(으)로 저장"
 msgid "{toolCount, plural, one {# tool} other {# tools}}"
 msgstr "{toolCount, plural, other {도구 #개}}"
 
-#: apps/mobile/app/(settings)/account.tsx
-msgid "{used}% used"
-msgstr "{used}% 사용됨"
-
 #: apps/mobile/components/vault/vault-item-editor.tsx
 msgid "{variable} is reserved. Choose another name."
 msgstr "{variable}은(는) 예약된 이름입니다. 다른 이름을 선택하세요."
@@ -874,10 +860,6 @@ msgstr "스페이스 1개"
 #: apps/mobile/components/inbox/unread-jump-overlay.tsx
 msgid "1 unread"
 msgstr "읽지 않음 1개"
-
-#: apps/mobile/app/(settings)/model-connection.tsx
-msgid "2. Get a sign-in code"
-msgstr "2. 로그인 코드 받기"
 
 #: apps/mobile/lib/inbox/inbox-swipe.ts
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
@@ -1651,10 +1633,6 @@ msgstr "응답함"
 msgid "Answered: {answer}"
 msgstr "응답: {answer}"
 
-#: apps/web/src/pages/onboarding/use-onboarding-model.ts
-msgid "Anthropic API"
-msgstr "Anthropic API"
-
 #: apps/mobile/components/models/compatible-endpoint-form.tsx
 #: apps/web/src/pages/model-settings/compatible-model-fields.tsx
 msgid "Anthropic Messages"
@@ -1696,7 +1674,6 @@ msgstr "이 키를 사용하는 모든 항목이 작동을 멈춥니다."
 #: apps/web/src/components/messages/SecretAskCard.tsx
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
 #: apps/web/src/components/vault/kinds.tsx
-#: apps/web/src/lib/models/localized-provider-hint.ts
 #: apps/web/src/pages/model-settings/compatible-key-field.tsx
 #: apps/web/src/pages/model-settings/connection-controls.tsx
 #: apps/web/src/pages/model-settings/deployment-model-settings.tsx
@@ -2692,10 +2669,6 @@ msgstr "{0}과(와) 채팅"
 msgid "Chat with your bots from other apps."
 msgstr "다른 앱에서 봇과 채팅하세요."
 
-#: packages/adapters/src/models/model-provider-registry.ts
-msgid "ChatGPT subscription"
-msgstr "ChatGPT 구독"
-
 #: apps/web/src/pages/shell/app-rail.tsx
 #: packages/i18n/src/identity-display.ts
 msgid "Chats"
@@ -2881,10 +2854,6 @@ msgstr "등록"
 msgid "Claim {address}"
 msgstr "{address} 받기"
 
-#: packages/adapters/src/models/model-provider-registry.ts
-msgid "Claude subscription"
-msgstr "Claude 구독"
-
 #: apps/mobile/app/computer.tsx
 #: apps/web/src/pages/shell/computers/computer-panel.tsx
 msgid "Clean up"
@@ -3066,11 +3035,6 @@ msgstr "코드"
 msgctxt "email sign-in"
 msgid "Code"
 msgstr "인증 코드"
-
-#: apps/mobile/app/(settings)/model-connection.tsx
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Code from {host}"
-msgstr "{host}의 코드"
 
 #. placeholder {0}: headerName(group)
 #: apps/web/src/pages/shell/sidebar/sidebar-roster.tsx
@@ -3542,10 +3506,6 @@ msgstr "컨텍스트를 저장하고 불러오기 위해 대화, 이름, 기억,
 msgid "Copied"
 msgstr "복사됨"
 
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Copied, open again"
-msgstr "복사됨, 다시 열기"
-
 #: apps/mobile/app/(settings)/vault.tsx
 #: apps/mobile/components/cards/run-error-sheet.tsx
 #: apps/mobile/components/thread/message-row.tsx
@@ -3583,11 +3543,6 @@ msgstr "{name} 복사"
 #: apps/web/src/components/messages/markdown-copy.tsx
 msgid "Copy code"
 msgstr "코드 복사"
-
-#: apps/mobile/app/(settings)/model-connection.tsx
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Copy code and open"
-msgstr "코드 복사 후 열기"
 
 #: apps/web/src/components/messages/markdown-copy.tsx
 msgid "Copy diagram source"
@@ -3847,10 +3802,6 @@ msgstr "연결하지 못했습니다. MCP 클라이언트에서 다시 시작하
 msgid "Could not continue"
 msgstr "계속 진행하지 못했습니다."
 
-#: apps/mobile/lib/auth/use-subscription-sign-in.ts
-msgid "Could not copy the code. Try again."
-msgstr "코드를 복사하지 못했습니다. 다시 시도해 주세요."
-
 #: apps/mobile/app/page-share.tsx
 #: apps/mobile/app/pages.tsx
 msgid "Could not copy the link."
@@ -4045,10 +3996,6 @@ msgstr "채팅을 내보내지 못했습니다."
 #: apps/web/src/components/audit/AuditLog.tsx
 msgid "Could not export the log."
 msgstr "로그를 내보내지 못했습니다."
-
-#: apps/mobile/lib/auth/use-subscription-sign-in.ts
-msgid "Could not finish sign-in"
-msgstr "로그인을 완료하지 못했습니다"
 
 #: apps/mobile/lib/calls/call-session.ts
 msgid "Could not hear that."
@@ -4359,17 +4306,9 @@ msgstr "이미지를 열지 못했습니다"
 msgid "Could not open message"
 msgstr "메시지를 열지 못했습니다"
 
-#: apps/mobile/app/(settings)/model-connection.tsx
-msgid "Could not open security settings. Try again."
-msgstr "보안 설정을 열지 못했습니다. 다시 시도해 주세요."
-
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
 msgid "Could not open the bot"
 msgstr "Bot을 열지 못했습니다"
-
-#: apps/mobile/lib/auth/use-subscription-sign-in.ts
-msgid "Could not open the sign-in page. Try again."
-msgstr "로그인 페이지를 열지 못했습니다. 다시 시도해 주세요."
 
 #: apps/mobile/app/meeting-transcript.tsx
 msgid "Could not open the transcript"
@@ -4799,10 +4738,6 @@ msgstr "MCP OAuth를 시작하지 못했습니다"
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
 msgid "Could not start OAuth"
 msgstr "OAuth 인증을 시작하지 못했습니다."
-
-#: apps/mobile/lib/auth/use-subscription-sign-in.ts
-msgid "Could not start sign-in"
-msgstr "로그인을 시작하지 못했습니다"
 
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
 msgid "Could not start signing in"
@@ -5792,7 +5727,6 @@ msgstr "완료"
 #: apps/web/src/components/computers/ComputerCard.tsx
 #: apps/web/src/components/credential-providers/CredentialProvidersSection.tsx
 #: apps/web/src/components/messages/ToolActivityDisclosure.tsx
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
 #: apps/web/src/components/teach/SkillDraftCard.tsx
 #: apps/web/src/components/vault/VaultImport.tsx
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
@@ -6045,10 +5979,6 @@ msgstr "HTTPS URL을 입력하세요"
 #: apps/web/src/components/vault/VaultItemEditor.tsx
 msgid "Enter each site as an HTTPS address a login can be saved for."
 msgstr "각 사이트를 로그인 정보를 저장할 수 있는 HTTPS 주소로 입력하세요."
-
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Enter this code at {host}"
-msgstr "{host}에서 이 코드를 입력하세요"
 
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
 msgid "Environment ID"
@@ -6482,18 +6412,9 @@ msgstr "일반"
 msgid "Generate"
 msgstr "생성"
 
-#: apps/mobile/app/(settings)/model-connection.tsx
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Get a new code"
-msgstr "새 코드 받기"
-
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Get a setup link"
 msgstr "설정 링크 받기"
-
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Get a sign-in code"
-msgstr "로그인 코드 받기"
 
 #: apps/mobile/app/bot-profile.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
@@ -6944,10 +6865,6 @@ msgstr "이 채팅에서"
 #: apps/mobile/app/(settings)/mcp-server.tsx
 msgid "In use"
 msgstr "사용 중"
-
-#: apps/mobile/app/(settings)/model-connection.tsx
-msgid "In your browser, sign in and paste this code when asked. Then return to Rakazo."
-msgstr "브라우저에서 로그인하고 요청이 표시되면 이 코드를 붙여넣으세요. 그런 다음 Rakazo로 돌아오세요."
 
 #: apps/web/src/pages/shell/chat/message-cards.tsx
 msgid "Inbox & email"
@@ -8114,9 +8031,7 @@ msgstr "서버에서 찾은 모델"
 msgid "Monday"
 msgstr "월요일"
 
-#: apps/mobile/app/(settings)/account.tsx
 #: apps/mobile/app/(settings)/spending-limit.tsx
-#: apps/web/src/components/billing/PlanUsage.tsx
 #: apps/web/src/components/billing/SpendingLimitSettings.tsx
 #: packages/i18n/src/cron.ts
 msgid "Monthly"
@@ -9069,11 +8984,6 @@ msgstr "{0} 열기"
 msgid "Open {app}"
 msgstr "{app} 열기"
 
-#: apps/mobile/app/(settings)/model-connection.tsx
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Open {host}"
-msgstr "{host} 열기"
-
 #: apps/mobile/components/cards/ImportSetupCard.tsx
 #: apps/mobile/components/thread/message-bubble.tsx
 #: apps/web/src/pages/shell/bots/import-setup-card.tsx
@@ -9150,10 +9060,6 @@ msgstr "사진 {0}/{1} 열기"
 msgid "Open Rakazo"
 msgstr "Rakazo 열기"
 
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Open settings"
-msgstr "설정 열기"
-
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Open the setup link from your server."
 msgstr "서버의 설정 링크를 여세요."
@@ -9176,10 +9082,6 @@ msgstr "음성 설정 열기"
 #: apps/web/src/pages/space/ScratchpadSection.tsx
 msgid "Open work"
 msgstr "진행 중인 작업"
-
-#: apps/web/src/pages/onboarding/use-onboarding-model.ts
-msgid "OpenAI API"
-msgstr "OpenAI API"
 
 #: apps/mobile/components/models/compatible-endpoint-form.tsx
 #: apps/web/src/pages/model-settings/compatible-model-fields.tsx
@@ -9214,13 +9116,7 @@ msgstr "선택 사항인 헤더 값"
 msgid "Options for {app}"
 msgstr "{app} 옵션"
 
-#: apps/mobile/app/(settings)/model-connection.tsx
-msgid "Or connect an API key"
-msgstr "또는 API 키 연결"
-
 #: apps/mobile/app/(settings)/voice.tsx
-#: apps/web/src/pages/model-settings/connection-controls.tsx
-#: apps/web/src/pages/onboarding/model-step.tsx
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
 msgid "Or paste an API key"
 msgstr "또는 API 키 붙여넣기"
@@ -9492,15 +9388,6 @@ msgstr "비밀번호가 일치하지 않습니다"
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
 msgid "Paste a replacement key"
 msgstr "새 API 키를 붙여넣으세요"
-
-#: apps/mobile/app/(settings)/model-connection.tsx
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Paste code"
-msgstr "코드 붙여넣기"
-
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Paste the code it shows you"
-msgstr "표시된 코드를 붙여넣으세요"
 
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 msgid "Paste the reply"
@@ -10569,11 +10456,6 @@ msgstr "초기화"
 msgid "Resets {date}."
 msgstr "{date}에 초기화됩니다."
 
-#: apps/mobile/app/(settings)/account.tsx
-#: apps/web/src/components/billing/PlanUsage.tsx
-msgid "Resets in {reset}"
-msgstr "{reset} 후 초기화"
-
 #: apps/web/src/pages/shell/sidebar/sidebar-layout.tsx
 msgid "Resize bots sidebar"
 msgstr "봇 사이드바 크기 조정"
@@ -11414,11 +11296,6 @@ msgstr "서버: {title}"
 msgid "Server: {title}, unread chats in another organization"
 msgstr "서버: {title}, 다른 조직에 읽지 않은 채팅이 있습니다"
 
-#: apps/mobile/app/(settings)/account.tsx
-#: apps/web/src/components/billing/PlanUsage.tsx
-msgid "Session"
-msgstr "세션"
-
 #: apps/web/src/pages/settings/OrganizationVaultSettings.tsx
 msgid "Session saved"
 msgstr "세션 저장됨"
@@ -11679,22 +11556,17 @@ msgstr "웹훅 키 표시"
 msgid "Sidebar density"
 msgstr "사이드바 밀도"
 
-#: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/mobile/app/(settings)/plugin.tsx
 #: apps/mobile/app/sign-in.tsx
 #: apps/mobile/components/inbox/inbox-error-state.tsx
 #: apps/mobile/components/integrations/connected-apps.tsx
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
-#: apps/web/src/lib/models/localized-provider-hint.ts
 #: apps/web/src/pages/auth/Auth.tsx
-#: apps/web/src/pages/model-settings/connection-controls.tsx
-#: apps/web/src/pages/onboarding/use-onboarding-model.ts
 #: apps/web/src/pages/plugins/manage-view.tsx
 #: apps/web/src/pages/settings/OrganizationVaultSettings.tsx
 msgid "Sign in"
 msgstr "로그인"
 
-#: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/mobile/components/models/model-providers.tsx
 #: apps/mobile/components/settings/account-deletion.tsx
 #: apps/mobile/components/vault/confirm-identity.tsx
@@ -11702,7 +11574,6 @@ msgstr "로그인"
 #: apps/web/src/components/account/AccountAccess.tsx
 #: apps/web/src/components/account/ConfirmIdentityDialog.tsx
 #: apps/web/src/lib/auth/passkeys.ts
-#: apps/web/src/pages/model-settings/connection-controls.tsx
 #: apps/web/src/pages/model-settings/providers-section.tsx
 #: packages/i18n/src/user-error.ts
 msgid "Sign in again"
@@ -11711,14 +11582,6 @@ msgstr "다시 로그인"
 #: apps/mobile/lib/thread/send/unsent-send-warning.ts
 msgid "Sign in anyway"
 msgstr "그래도 로그인"
-
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Sign in at {host}"
-msgstr "{host}에서 로그인"
-
-#: apps/mobile/app/(settings)/model-connection.tsx
-msgid "Sign in at {host}, then paste the code it shows you here."
-msgstr "{host}에서 로그인한 다음, 표시된 코드를 여기에 붙여넣으세요."
 
 #. placeholder {0}: descriptor.displayName
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
@@ -11885,10 +11748,6 @@ msgstr "건너뛰기"
 #: packages/i18n/src/image-skip.ts
 msgid "Skip {name} for the model"
 msgstr "모델에 {name} 보내지 않기"
-
-#: apps/web/src/lib/models/localized-provider-hint.ts
-msgid "Skip or deploy key"
-msgstr "건너뛰거나 배포 키"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting-status.ts
@@ -12124,11 +11983,6 @@ msgstr "GitHub에서 스타 주기"
 msgid "Start"
 msgstr "시작"
 
-#: apps/mobile/app/(settings)/model-connection.tsx
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Start over"
-msgstr "처음부터 다시"
-
 #: apps/web/src/components/teach/TeachComputerOverlay.tsx
 msgid "Start recording"
 msgstr "작업 녹화 시작"
@@ -12154,8 +12008,6 @@ msgstr "{count}분 늦게 시작됨"
 msgid "Starting"
 msgstr "시작하는 중"
 
-#: apps/mobile/app/(settings)/model-connection.tsx
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
 #: apps/web/src/components/teach/TeachComputerOverlay.tsx
 #: apps/web/src/lib/chat/roster-status.ts
 msgid "Starting…"
@@ -12244,19 +12096,10 @@ msgstr "제목"
 msgid "Subject"
 msgstr "제목"
 
-#: apps/mobile/app/(settings)/model-connection.tsx
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Submit"
-msgstr "확인"
-
 #: apps/mobile/app/(settings)/integrations.tsx
 #: apps/web/src/pages/plugins/plugin-browse.tsx
 msgid "Submit a plugin"
 msgstr "플러그인 제출"
-
-#: apps/mobile/lib/auth/use-subscription-sign-in.ts
-msgid "Subscription connected."
-msgstr "구독이 연결되었습니다."
 
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
 msgid "Summaries"
@@ -12714,11 +12557,6 @@ msgstr "되돌릴 수 없습니다."
 msgid "This cannot be undone."
 msgstr "이 작업은 되돌릴 수 없습니다."
 
-#: apps/mobile/lib/auth/use-subscription-sign-in.ts
-#: apps/web/src/lib/models/use-model-oauth-signin.ts
-msgid "This code expired. Start again."
-msgstr "이 코드는 만료되었습니다. 다시 시작하세요."
-
 #: apps/web/src/pages/shell/host-computer-prompt.tsx
 msgid "this computer"
 msgstr "이 컴퓨터"
@@ -12963,11 +12801,6 @@ msgstr "이 스페이스는 자체 보관함을 사용하므로 이 스페이스
 #: packages/i18n/src/vault.ts
 msgid "This Space keeps its own vault. Its bots save and use items there, not here: open the Space's settings, then Vault."
 msgstr "이 스페이스에는 별도의 보관함이 있습니다. 이 스페이스의 봇은 여기가 아닌 그곳에 항목을 저장하고 사용합니다. 스페이스 설정을 열고 보관함으로 이동하세요."
-
-#: apps/mobile/app/(settings)/model-connection.tsx
-#: apps/web/src/pages/model-settings/connection-controls.tsx
-msgid "This subscription sign-in is not available in Rakazo yet. Use a deployment credential or choose another provider."
-msgstr "이 구독 로그인 방식은 아직 Rakazo에서 지원되지 않습니다. 서버에 설정된 인증 정보를 사용하거나 다른 서비스를 선택하세요."
 
 #: apps/mobile/app/(settings)/bot-template.tsx
 msgid "This template is no longer available."
@@ -13510,7 +13343,6 @@ msgstr "URL"
 
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/pages/settings/settings-nav.ts
-#: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
 msgid "Usage"
 msgstr "사용량"
 
@@ -13801,14 +13633,6 @@ msgstr "입장 승인 대기 중"
 msgid "Waiting for this bot’s response."
 msgstr "이 봇의 응답을 기다리는 중입니다."
 
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Waiting for you to sign in"
-msgstr "로그인을 기다리는 중"
-
-#: apps/mobile/app/(settings)/model-connection.tsx
-msgid "Waiting for you to sign in. The code expires in about {minutes} minutes."
-msgstr "로그인을 기다리는 중입니다. 코드는 약 {minutes}분 후에 만료됩니다."
-
 #: apps/mobile/lib/vault/credential-providers.ts
 #: apps/web/src/components/credential-providers/CredentialProvidersSection.tsx
 msgid "Waiting for your provider"
@@ -13861,9 +13685,7 @@ msgstr "주중"
 msgid "Weekends"
 msgstr "주말"
 
-#: apps/mobile/app/(settings)/account.tsx
 #: apps/mobile/app/(settings)/spending-limit.tsx
-#: apps/web/src/components/billing/PlanUsage.tsx
 #: apps/web/src/components/billing/SpendingLimitSettings.tsx
 msgid "Weekly"
 msgstr "매주"

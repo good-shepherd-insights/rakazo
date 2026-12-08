@@ -1,6 +1,6 @@
 import { onError } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
-import { listModelCatalog, serializeModelSecret } from "@rakazo/adapters";
+import { MastraGatewayRegistry } from "@rakazo/adapters";
 import type { Actor } from "@rakazo/contracts";
 import type { PrismaClient } from "@rakazo/db";
 import { vi } from "vitest";
@@ -21,25 +21,19 @@ export function setupModelSettings(
     credentialProvider?: string;
     allowPrivateEndpoint?: boolean;
     existing?: Array<Record<string, unknown>>;
-    /** An openai-compatible connection with this stored list and own model. */
-    compatible?: { enabledModelIds: string[]; defaultModel: string; baseUrl?: string };
     /** Spaces whose member keeps their own models instead of the account's. */
     overrides?: Array<{ userId: string; spaceId: string }>;
   } = {},
 ) {
-  const userPreferences = options.compatible
-    ? [{ modelId: options.compatible.defaultModel, thinkingLevel: null, updatedAt: new Date(0) }]
-    : [];
   const credential = {
     id: "credential-one",
     userId: owner.userId,
-    provider:
-      options.credentialProvider ?? (options.compatible ? "openai-compatible" : "openrouter"),
+    provider: options.credentialProvider ?? "openrouter",
     label: "fixture",
     secretId: "secret-one",
     createdAt: new Date(0),
     updatedAt: new Date(0),
-    userPreferences,
+    userPreferences: [],
   };
   // `existing` describes the main model's fallbacks, positioned after its primary. A row
   // with a spaceId is that Space's own copy; one without is the account's.
@@ -136,7 +130,7 @@ export function setupModelSettings(
       ),
     },
     userModelPreference: {
-      findMany: vi.fn().mockResolvedValue(userPreferences.map((row) => ({ ...row, credential }))),
+      findMany: vi.fn().mockResolvedValue([]),
       findFirst: vi.fn().mockResolvedValue(null),
       upsert: vi.fn(),
       updateMany: vi.fn(),
@@ -157,15 +151,7 @@ export function setupModelSettings(
     secrets: {
       // A fixture ciphertext that is already a stored secret decrypts to itself.
       load: vi.fn((ciphertext: string) =>
-        ciphertext.startsWith("{")
-          ? ciphertext
-          : options.compatible
-            ? serializeModelSecret({
-                kind: "openai_compatible",
-                baseUrl: options.compatible.baseUrl ?? "http://127.0.0.1:11434/v1",
-                enabledModelIds: options.compatible.enabledModelIds,
-              })
-            : "fake-api-key-for-offline-tests",
+        ciphertext.startsWith("{") ? ciphertext : "fake-api-key-for-offline-tests",
       ),
     },
     env: {
@@ -210,6 +196,7 @@ export function setupModelSettings(
   return { rows, roles, prisma, deps, userModelRoleChoice, spaceModelRoleChoice, call };
 }
 
-export const availableModel = listModelCatalog().find(
-  (entry) => entry.provider === "openrouter" && !entry.placeholder,
-)!;
+export const availableModel = {
+  provider: "openrouter",
+  id: MastraGatewayRegistry.getInstance().getProviderConfig("openrouter")!.models[0]!,
+};

@@ -34,7 +34,6 @@ import { calendarSources } from "./meetings/calendar.ts";
 import { calendarSignInSources } from "./meetings/calendar-sign-in.ts";
 import { meetingSources } from "./meetings/meetings.ts";
 import { connectionSources } from "./models/connection.ts";
-import { modelOptionsSources } from "./models/model-options.ts";
 import { modelsSources } from "./models/models.ts";
 import { onboardingSources } from "./onboarding/onboarding.ts";
 import { organizationActivitySources } from "./organizations/activity.ts";
@@ -203,7 +202,6 @@ const sources: Sources = {
   ...templateSources,
   ...modelsSources,
   ...connectionSources,
-  ...modelOptionsSources,
   ...pagesSources,
   ...pageViewSources,
   ...pagePreviewSources,

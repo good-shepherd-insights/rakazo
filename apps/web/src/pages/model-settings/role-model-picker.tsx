@@ -1,5 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useListSearch } from "@rakazo/chat-ui/hooks";
+import type { ModelCatalogEntry } from "@rakazo/contracts";
 import { canonicalProviderId } from "@rakazo/contracts";
 import { modelCatalogSearchText, newestModelsFirst } from "@rakazo/core";
 import {
@@ -17,10 +18,8 @@ import {
 } from "@rakazo/ui-web";
 import type { ReactElement } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { ModelCatalogEntry } from "../../lib/models/model-auth";
 
-/** `baseUrl` presets an OpenAI-compatible server, such as a hosted preset. */
-export type ConnectableProvider = { id: string; name: string; baseUrl?: string };
+export type ConnectableProvider = { id: string; name: string };
 
 /** A model on one connection; `providerName` is that connection's name. */
 export type RoleModelOption = ModelCatalogEntry & {
@@ -138,7 +137,6 @@ export function RoleModelPicker({
               id: needle,
               label: needle,
               recommended: false,
-              live: true,
               thinkingLevels: undefined,
             }),
           )
@@ -148,7 +146,7 @@ export function RoleModelPicker({
     ...(defaultOption && !needle ? ["default"] : []),
     ...groups.flatMap(([, entries]) => entries.map(optionValue)),
     ...typedOptions.map(optionValue),
-    ...matchingProviders.map((provider) => `connect:${provider.id}:${provider.baseUrl ?? ""}`),
+    ...matchingProviders.map((provider) => `connect:${provider.id}`),
   ];
   // The model in use is the row with the same connection; no connection matches only a row
   // with none, so the deployment's model never marks someone's own connection.
@@ -305,8 +303,8 @@ export function RoleModelPicker({
               <CommandGroup>
                 {matchingProviders.map((provider) => (
                   <CommandItem
-                    key={`${provider.id}:${provider.baseUrl ?? ""}`}
-                    value={`connect:${provider.id}:${provider.baseUrl ?? ""}`}
+                    key={provider.id}
+                    value={`connect:${provider.id}`}
                     onSelect={() => {
                       close();
                       onConnect(provider);

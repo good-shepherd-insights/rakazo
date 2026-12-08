@@ -70,11 +70,6 @@ msgstr "{0, plural, other {นำเข้าบอท # ตัว}}"
 msgid "{0, plural, one {Show all # picture} other {Show all # pictures}}"
 msgstr "{0, plural, other {แสดงรูปภาพทั้งหมด # รูป}}"
 
-#. placeholder {0}: Math.ceil(oauth.expiresInSeconds / 60)
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "{0, plural, one {The code expires in about # minute.} other {The code expires in about # minutes.}}"
-msgstr "{0, plural, other {รหัสจะหมดอายุในอีกประมาณ # นาที}}"
-
 #. placeholder {0}: file.name
 #: apps/web/src/pages/shell/composer/use-composer-actions.ts
 msgid "{0} (max {ATTACHMENT_MAX_COUNT} attachments)"
@@ -168,11 +163,6 @@ msgstr "{0}: {1}"
 #: apps/web/src/pages/settings/UsageSettingsPanel.tsx
 msgid "{0}: {1} tokens"
 msgstr "{0}: {1} token"
-
-#. placeholder {0}: Math.round(used)
-#: apps/web/src/components/billing/PlanUsage.tsx
-msgid "{0}% used"
-msgstr "ใช้แล้ว {0}%"
 
 #: apps/mobile/app/(settings)/messaging.tsx
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
@@ -732,10 +722,6 @@ msgstr "{title}, บันทึกเป็น {savedAs}"
 msgid "{toolCount, plural, one {# tool} other {# tools}}"
 msgstr "{toolCount, plural, other {# เครื่องมือ}}"
 
-#: apps/mobile/app/(settings)/account.tsx
-msgid "{used}% used"
-msgstr "ใช้ไป {used}%"
-
 #: apps/mobile/components/vault/vault-item-editor.tsx
 msgid "{variable} is reserved. Choose another name."
 msgstr "{variable} เป็นชื่อที่สงวนไว้ เลือกชื่ออื่น"
@@ -868,10 +854,6 @@ msgstr "1 สเปซ"
 #: apps/mobile/components/inbox/unread-jump-overlay.tsx
 msgid "1 unread"
 msgstr "ยังไม่อ่าน 1 รายการ"
-
-#: apps/mobile/app/(settings)/model-connection.tsx
-msgid "2. Get a sign-in code"
-msgstr "2. รับรหัสเข้าสู่ระบบ"
 
 #: apps/mobile/lib/inbox/inbox-swipe.ts
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
@@ -1645,10 +1627,6 @@ msgstr "ตอบแล้ว"
 msgid "Answered: {answer}"
 msgstr "ตอบแล้ว: {answer}"
 
-#: apps/web/src/pages/onboarding/use-onboarding-model.ts
-msgid "Anthropic API"
-msgstr "Anthropic API"
-
 #: apps/mobile/components/models/compatible-endpoint-form.tsx
 #: apps/web/src/pages/model-settings/compatible-model-fields.tsx
 msgid "Anthropic Messages"
@@ -1690,7 +1668,6 @@ msgstr "ทุกอย่างที่ใช้ key นี้จะหยุ�
 #: apps/web/src/components/messages/SecretAskCard.tsx
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
 #: apps/web/src/components/vault/kinds.tsx
-#: apps/web/src/lib/models/localized-provider-hint.ts
 #: apps/web/src/pages/model-settings/compatible-key-field.tsx
 #: apps/web/src/pages/model-settings/connection-controls.tsx
 #: apps/web/src/pages/model-settings/deployment-model-settings.tsx
@@ -2686,10 +2663,6 @@ msgstr "แชทกับ {0}"
 msgid "Chat with your bots from other apps."
 msgstr "แชทกับบอทจากแอปอื่น ๆ ได้"
 
-#: packages/adapters/src/models/model-provider-registry.ts
-msgid "ChatGPT subscription"
-msgstr "การสมัครใช้งาน ChatGPT"
-
 #: apps/web/src/pages/shell/app-rail.tsx
 #: packages/i18n/src/identity-display.ts
 msgid "Chats"
@@ -2875,10 +2848,6 @@ msgstr "อ้างสิทธิ์"
 msgid "Claim {address}"
 msgstr "อ้างสิทธิ์ {address}"
 
-#: packages/adapters/src/models/model-provider-registry.ts
-msgid "Claude subscription"
-msgstr "การสมัครใช้งาน Claude"
-
 #: apps/mobile/app/computer.tsx
 #: apps/web/src/pages/shell/computers/computer-panel.tsx
 msgid "Clean up"
@@ -3060,11 +3029,6 @@ msgstr "รหัส"
 msgctxt "email sign-in"
 msgid "Code"
 msgstr "รหัส"
-
-#: apps/mobile/app/(settings)/model-connection.tsx
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Code from {host}"
-msgstr "รหัสจาก {host}"
 
 #. placeholder {0}: headerName(group)
 #: apps/web/src/pages/shell/sidebar/sidebar-roster.tsx
@@ -3536,10 +3500,6 @@ msgstr "การสนทนา ชื่อ ความจำ การค้
 msgid "Copied"
 msgstr "คัดลอกแล้ว"
 
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Copied, open again"
-msgstr "คัดลอกแล้ว เปิดอีกครั้ง"
-
 #: apps/mobile/app/(settings)/vault.tsx
 #: apps/mobile/components/cards/run-error-sheet.tsx
 #: apps/mobile/components/thread/message-row.tsx
@@ -3577,11 +3537,6 @@ msgstr "คัดลอก {name}"
 #: apps/web/src/components/messages/markdown-copy.tsx
 msgid "Copy code"
 msgstr "คัดลอกโค้ด"
-
-#: apps/mobile/app/(settings)/model-connection.tsx
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Copy code and open"
-msgstr "คัดลอกรหัสและเปิด"
 
 #: apps/web/src/components/messages/markdown-copy.tsx
 msgid "Copy diagram source"
@@ -3841,10 +3796,6 @@ msgstr "เชื่อมต่อไม่สำเร็จ เริ่ม�
 msgid "Could not continue"
 msgstr "ดำเนินการต่อไม่สำเร็จ"
 
-#: apps/mobile/lib/auth/use-subscription-sign-in.ts
-msgid "Could not copy the code. Try again."
-msgstr "คัดลอกรหัสไม่สำเร็จ ลองอีกครั้ง"
-
 #: apps/mobile/app/page-share.tsx
 #: apps/mobile/app/pages.tsx
 msgid "Could not copy the link."
@@ -4039,10 +3990,6 @@ msgstr "ส่งออกแชทไม่สำเร็จ"
 #: apps/web/src/components/audit/AuditLog.tsx
 msgid "Could not export the log."
 msgstr "ส่งออกบันทึกไม่สำเร็จ"
-
-#: apps/mobile/lib/auth/use-subscription-sign-in.ts
-msgid "Could not finish sign-in"
-msgstr "เข้าสู่ระบบไม่สำเร็จ"
 
 #: apps/mobile/lib/calls/call-session.ts
 msgid "Could not hear that."
@@ -4353,17 +4300,9 @@ msgstr "เปิดรูปภาพไม่สำเร็จ"
 msgid "Could not open message"
 msgstr "เปิดข้อความไม่สำเร็จ"
 
-#: apps/mobile/app/(settings)/model-connection.tsx
-msgid "Could not open security settings. Try again."
-msgstr "เปิดการตั้งค่าความปลอดภัยไม่สำเร็จ ลองอีกครั้ง"
-
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
 msgid "Could not open the bot"
 msgstr "เปิดบอทไม่สำเร็จ"
-
-#: apps/mobile/lib/auth/use-subscription-sign-in.ts
-msgid "Could not open the sign-in page. Try again."
-msgstr "เปิดหน้าเข้าสู่ระบบไม่สำเร็จ ลองอีกครั้ง"
 
 #: apps/mobile/app/meeting-transcript.tsx
 msgid "Could not open the transcript"
@@ -4793,10 +4732,6 @@ msgstr "เริ่ม MCP OAuth ไม่สำเร็จ"
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
 msgid "Could not start OAuth"
 msgstr "เริ่ม OAuth ไม่สำเร็จ"
-
-#: apps/mobile/lib/auth/use-subscription-sign-in.ts
-msgid "Could not start sign-in"
-msgstr "เริ่มการเข้าสู่ระบบไม่สำเร็จ"
 
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
 msgid "Could not start signing in"
@@ -5786,7 +5721,6 @@ msgstr "เสร็จสิ้น"
 #: apps/web/src/components/computers/ComputerCard.tsx
 #: apps/web/src/components/credential-providers/CredentialProvidersSection.tsx
 #: apps/web/src/components/messages/ToolActivityDisclosure.tsx
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
 #: apps/web/src/components/teach/SkillDraftCard.tsx
 #: apps/web/src/components/vault/VaultImport.tsx
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
@@ -6039,10 +5973,6 @@ msgstr "ป้อน HTTPS URL"
 #: apps/web/src/components/vault/VaultItemEditor.tsx
 msgid "Enter each site as an HTTPS address a login can be saved for."
 msgstr "ป้อนแต่ละเว็บไซต์เป็นที่อยู่ HTTPS ซึ่งบันทึกการเข้าสู่ระบบได้"
-
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Enter this code at {host}"
-msgstr "ป้อนรหัสนี้ที่ {host}"
 
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
 msgid "Environment ID"
@@ -6476,18 +6406,9 @@ msgstr "ทั่วไป"
 msgid "Generate"
 msgstr "สร้าง"
 
-#: apps/mobile/app/(settings)/model-connection.tsx
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Get a new code"
-msgstr "รับรหัสใหม่"
-
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Get a setup link"
 msgstr "รับลิงก์ตั้งค่า"
-
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Get a sign-in code"
-msgstr "รับรหัสเข้าสู่ระบบ"
 
 #: apps/mobile/app/bot-profile.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
@@ -6938,10 +6859,6 @@ msgstr "ในแชทนี้"
 #: apps/mobile/app/(settings)/mcp-server.tsx
 msgid "In use"
 msgstr "ใช้งานอยู่"
-
-#: apps/mobile/app/(settings)/model-connection.tsx
-msgid "In your browser, sign in and paste this code when asked. Then return to Rakazo."
-msgstr "เข้าสู่ระบบในเบราว์เซอร์ แล้ววางรหัสนี้เมื่อระบบขอ จากนั้นกลับมาที่ Rakazo"
 
 #: apps/web/src/pages/shell/chat/message-cards.tsx
 msgid "Inbox & email"
@@ -8108,9 +8025,7 @@ msgstr "โมเดลจากเซิร์ฟเวอร์"
 msgid "Monday"
 msgstr "วันจันทร์"
 
-#: apps/mobile/app/(settings)/account.tsx
 #: apps/mobile/app/(settings)/spending-limit.tsx
-#: apps/web/src/components/billing/PlanUsage.tsx
 #: apps/web/src/components/billing/SpendingLimitSettings.tsx
 #: packages/i18n/src/cron.ts
 msgid "Monthly"
@@ -9063,11 +8978,6 @@ msgstr "เปิด {0}"
 msgid "Open {app}"
 msgstr "เปิด {app}"
 
-#: apps/mobile/app/(settings)/model-connection.tsx
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Open {host}"
-msgstr "เปิด {host}"
-
 #: apps/mobile/components/cards/ImportSetupCard.tsx
 #: apps/mobile/components/thread/message-bubble.tsx
 #: apps/web/src/pages/shell/bots/import-setup-card.tsx
@@ -9144,10 +9054,6 @@ msgstr "เปิดรูปภาพที่ {0} จาก {1}"
 msgid "Open Rakazo"
 msgstr "เปิด Rakazo"
 
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Open settings"
-msgstr "เปิดการตั้งค่า"
-
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Open the setup link from your server."
 msgstr "เปิดลิงก์ตั้งค่าจากเซิร์ฟเวอร์ของคุณ"
@@ -9170,10 +9076,6 @@ msgstr "เปิดการตั้งค่าเสียง"
 #: apps/web/src/pages/space/ScratchpadSection.tsx
 msgid "Open work"
 msgstr "งานที่ยังไม่เสร็จ"
-
-#: apps/web/src/pages/onboarding/use-onboarding-model.ts
-msgid "OpenAI API"
-msgstr "OpenAI API"
 
 #: apps/mobile/components/models/compatible-endpoint-form.tsx
 #: apps/web/src/pages/model-settings/compatible-model-fields.tsx
@@ -9208,13 +9110,7 @@ msgstr "ค่า Header (ไม่บังคับ)"
 msgid "Options for {app}"
 msgstr "ตัวเลือกสำหรับ {app}"
 
-#: apps/mobile/app/(settings)/model-connection.tsx
-msgid "Or connect an API key"
-msgstr "หรือเชื่อมต่อ API key"
-
 #: apps/mobile/app/(settings)/voice.tsx
-#: apps/web/src/pages/model-settings/connection-controls.tsx
-#: apps/web/src/pages/onboarding/model-step.tsx
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
 msgid "Or paste an API key"
 msgstr "หรือวาง API key"
@@ -9486,15 +9382,6 @@ msgstr "รหัสผ่านไม่ตรงกัน"
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
 msgid "Paste a replacement key"
 msgstr "วาง key ใหม่เพื่อใช้แทน"
-
-#: apps/mobile/app/(settings)/model-connection.tsx
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Paste code"
-msgstr "วางรหัส"
-
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Paste the code it shows you"
-msgstr "วางรหัสที่แสดงให้คุณเห็น"
 
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 msgid "Paste the reply"
@@ -10563,11 +10450,6 @@ msgstr "รีเซ็ต"
 msgid "Resets {date}."
 msgstr "รีเซ็ตวันที่ {date}"
 
-#: apps/mobile/app/(settings)/account.tsx
-#: apps/web/src/components/billing/PlanUsage.tsx
-msgid "Resets in {reset}"
-msgstr "รีเซ็ตในอีก {reset}"
-
 #: apps/web/src/pages/shell/sidebar/sidebar-layout.tsx
 msgid "Resize bots sidebar"
 msgstr "ปรับขนาดแถบด้านข้างบอท"
@@ -11408,11 +11290,6 @@ msgstr "เซิร์ฟเวอร์: {title}"
 msgid "Server: {title}, unread chats in another organization"
 msgstr "เซิร์ฟเวอร์: {title} มีแชทที่ยังไม่ได้อ่านในองค์กรอื่น"
 
-#: apps/mobile/app/(settings)/account.tsx
-#: apps/web/src/components/billing/PlanUsage.tsx
-msgid "Session"
-msgstr "เซสชัน"
-
 #: apps/web/src/pages/settings/OrganizationVaultSettings.tsx
 msgid "Session saved"
 msgstr "บันทึกเซสชันแล้ว"
@@ -11673,22 +11550,17 @@ msgstr "แสดง webhook key"
 msgid "Sidebar density"
 msgstr "ความหนาแน่นของแถบด้านข้าง"
 
-#: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/mobile/app/(settings)/plugin.tsx
 #: apps/mobile/app/sign-in.tsx
 #: apps/mobile/components/inbox/inbox-error-state.tsx
 #: apps/mobile/components/integrations/connected-apps.tsx
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
-#: apps/web/src/lib/models/localized-provider-hint.ts
 #: apps/web/src/pages/auth/Auth.tsx
-#: apps/web/src/pages/model-settings/connection-controls.tsx
-#: apps/web/src/pages/onboarding/use-onboarding-model.ts
 #: apps/web/src/pages/plugins/manage-view.tsx
 #: apps/web/src/pages/settings/OrganizationVaultSettings.tsx
 msgid "Sign in"
 msgstr "เข้าสู่ระบบ"
 
-#: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/mobile/components/models/model-providers.tsx
 #: apps/mobile/components/settings/account-deletion.tsx
 #: apps/mobile/components/vault/confirm-identity.tsx
@@ -11696,7 +11568,6 @@ msgstr "เข้าสู่ระบบ"
 #: apps/web/src/components/account/AccountAccess.tsx
 #: apps/web/src/components/account/ConfirmIdentityDialog.tsx
 #: apps/web/src/lib/auth/passkeys.ts
-#: apps/web/src/pages/model-settings/connection-controls.tsx
 #: apps/web/src/pages/model-settings/providers-section.tsx
 #: packages/i18n/src/user-error.ts
 msgid "Sign in again"
@@ -11705,14 +11576,6 @@ msgstr "เข้าสู่ระบบอีกครั้ง"
 #: apps/mobile/lib/thread/send/unsent-send-warning.ts
 msgid "Sign in anyway"
 msgstr "ยังคงเข้าสู่ระบบ"
-
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Sign in at {host}"
-msgstr "เข้าสู่ระบบที่ {host}"
-
-#: apps/mobile/app/(settings)/model-connection.tsx
-msgid "Sign in at {host}, then paste the code it shows you here."
-msgstr "เข้าสู่ระบบที่ {host} แล้ววางรหัสที่แสดงให้คุณเห็นที่นี่"
 
 #. placeholder {0}: descriptor.displayName
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
@@ -11879,10 +11742,6 @@ msgstr "ข้าม"
 #: packages/i18n/src/image-skip.ts
 msgid "Skip {name} for the model"
 msgstr "ข้าม {name} สำหรับโมเดล"
-
-#: apps/web/src/lib/models/localized-provider-hint.ts
-msgid "Skip or deploy key"
-msgstr "ข้ามหรือใช้ deploy key"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting-status.ts
@@ -12118,11 +11977,6 @@ msgstr "ให้ดาวบน GitHub"
 msgid "Start"
 msgstr "เริ่ม"
 
-#: apps/mobile/app/(settings)/model-connection.tsx
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Start over"
-msgstr "เริ่มใหม่"
-
 #: apps/web/src/components/teach/TeachComputerOverlay.tsx
 msgid "Start recording"
 msgstr "เริ่มบันทึก"
@@ -12148,8 +12002,6 @@ msgstr "เริ่มล่าช้า {count} นาที"
 msgid "Starting"
 msgstr "กำลังเริ่ม"
 
-#: apps/mobile/app/(settings)/model-connection.tsx
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
 #: apps/web/src/components/teach/TeachComputerOverlay.tsx
 #: apps/web/src/lib/chat/roster-status.ts
 msgid "Starting…"
@@ -12238,19 +12090,10 @@ msgstr "หัวเรื่อง"
 msgid "Subject"
 msgstr "หัวเรื่อง"
 
-#: apps/mobile/app/(settings)/model-connection.tsx
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Submit"
-msgstr "ส่ง"
-
 #: apps/mobile/app/(settings)/integrations.tsx
 #: apps/web/src/pages/plugins/plugin-browse.tsx
 msgid "Submit a plugin"
 msgstr "เสนอปลั๊กอิน"
-
-#: apps/mobile/lib/auth/use-subscription-sign-in.ts
-msgid "Subscription connected."
-msgstr "เชื่อมต่อการสมัครใช้งานแล้ว"
 
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
 msgid "Summaries"
@@ -12708,11 +12551,6 @@ msgstr "การดำเนินการนี้ย้อนกลับไ
 msgid "This cannot be undone."
 msgstr "การดำเนินการนี้ย้อนกลับไม่ได้"
 
-#: apps/mobile/lib/auth/use-subscription-sign-in.ts
-#: apps/web/src/lib/models/use-model-oauth-signin.ts
-msgid "This code expired. Start again."
-msgstr "รหัสนี้หมดอายุแล้ว เริ่มใหม่อีกครั้ง"
-
 #: apps/web/src/pages/shell/host-computer-prompt.tsx
 msgid "this computer"
 msgstr "คอมพิวเตอร์นี้"
@@ -12957,11 +12795,6 @@ msgstr "สเปซนี้มีห้องนิรภัยของตั
 #: packages/i18n/src/vault.ts
 msgid "This Space keeps its own vault. Its bots save and use items there, not here: open the Space's settings, then Vault."
 msgstr "สเปซนี้มีห้องนิรภัยเฉพาะของตัวเอง บอทจะบันทึกและใช้รายการที่นั่น ไม่ใช่ที่นี่: ให้เปิดการตั้งค่าของสเปซ แล้วเลือกห้องนิรภัย"
-
-#: apps/mobile/app/(settings)/model-connection.tsx
-#: apps/web/src/pages/model-settings/connection-controls.tsx
-msgid "This subscription sign-in is not available in Rakazo yet. Use a deployment credential or choose another provider."
-msgstr "การเข้าสู่ระบบด้วยการสมัครใช้งานนี้ยังไม่พร้อมใช้งานใน Rakazo ให้ใช้ข้อมูลรับรองสำหรับ deployment หรือเลือกผู้ให้บริการอื่น"
 
 #: apps/mobile/app/(settings)/bot-template.tsx
 msgid "This template is no longer available."
@@ -13504,7 +13337,6 @@ msgstr "URL"
 
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/pages/settings/settings-nav.ts
-#: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
 msgid "Usage"
 msgstr "การใช้งาน"
 
@@ -13795,14 +13627,6 @@ msgstr "กำลังรอเข้าร่วม"
 msgid "Waiting for this bot’s response."
 msgstr "กำลังรอการตอบกลับจากบอทนี้"
 
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Waiting for you to sign in"
-msgstr "กำลังรอให้คุณเข้าสู่ระบบ"
-
-#: apps/mobile/app/(settings)/model-connection.tsx
-msgid "Waiting for you to sign in. The code expires in about {minutes} minutes."
-msgstr "กำลังรอให้คุณเข้าสู่ระบบ รหัสจะหมดอายุในอีกประมาณ {minutes} นาที"
-
 #: apps/mobile/lib/vault/credential-providers.ts
 #: apps/web/src/components/credential-providers/CredentialProvidersSection.tsx
 msgid "Waiting for your provider"
@@ -13855,9 +13679,7 @@ msgstr "วันธรรมดา"
 msgid "Weekends"
 msgstr "วันหยุดสุดสัปดาห์"
 
-#: apps/mobile/app/(settings)/account.tsx
 #: apps/mobile/app/(settings)/spending-limit.tsx
-#: apps/web/src/components/billing/PlanUsage.tsx
 #: apps/web/src/components/billing/SpendingLimitSettings.tsx
 msgid "Weekly"
 msgstr "รายสัปดาห์"

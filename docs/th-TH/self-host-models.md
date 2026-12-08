@@ -8,17 +8,11 @@
 
 ใครที่ยังไม่ได้เชื่อมโมเดลของตัวเองจะใช้โมเดลของ deployment `DEFAULT_MODEL_PROVIDER` เลือกผู้ให้บริการ และ `DEFAULT_MODEL` เลือกโมเดล:
 
-| `DEFAULT_MODEL_PROVIDER` | Key                  | โมเดลเริ่มต้น                   |
-| ------------------------ | -------------------- | ---------------------------- |
-| `openrouter` (ค่าเริ่มต้น)   | `OPENROUTER_API_KEY` | `anthropic/claude-haiku-5.5` |
-| `anthropic`              | `ANTHROPIC_API_KEY`  | `claude-sonnet-5`            |
-| `deepseek`               | `DEEPSEEK_API_KEY`   | `deepseek-flash`             |
+`DEFAULT_MODEL_PROVIDER` มีค่าเริ่มต้นเป็น `openrouter` ไม่มีโมเดลเริ่มต้นในตัว: โมเดลของ deployment จะใช้ได้ก็ต่อเมื่อตั้ง `DEFAULT_MODEL` แล้วเท่านั้น key อ่านจาก environment variable ที่ model registry ของ Mastra กำหนดให้ผู้ให้บริการนั้น เช่น `OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY` หรือ `DEEPSEEK_API_KEY`
 
 เลือกโมเดลที่รองรับภาพ เพื่อให้เครื่องมือ computer ที่ใช้ภาพหน้าจอยังใช้ได้
 
-ผู้ให้บริการที่ยืนยันตัวตนจากเครื่อง host ไม่ต้องใช้ key: สำหรับ Amazon Bedrock ที่ใช้ ECS task, IRSA หรือ EC2 instance role ให้เลือกใช้ด้วย `DEFAULT_MODEL_CREDENTIALS=host` แล้วตั้ง `DEFAULT_MODEL_PROVIDER=amazon-bedrock`, `DEFAULT_MODEL` และ `AWS_REGION` ถ้าใช้ instance role ให้เปิด [restricted computer egress](../self-host-docker-computers.md#restricted-computer-egress) ไว้ เพื่อไม่ให้ bot computer อ่าน credentials ของ role จาก metadata endpoint ได้
-
-Google Vertex ทำงานแบบเดียวกันด้วย `DEFAULT_MODEL_PROVIDER=google-vertex` โดยใช้ application default credentials ของเครื่อง (`GOOGLE_APPLICATION_CREDENTIALS`, `GOOGLE_VERTEX_PROJECT`, `GOOGLE_VERTEX_LOCATION`) run ที่ใช้ credentials ของเครื่องจะเรียกเก็บเงินจากบัญชี cloud นั้น
+ผู้ให้บริการที่เป็น agent CLI (OpenCode, Antigravity) ใช้การลงชื่อเข้าใช้ของ CLI นั้นบนเครื่องนี้แทน key ได้: เลือกใช้ด้วย `DEFAULT_MODEL_CREDENTIALS=host` แล้วตั้ง `DEFAULT_MODEL`
 
 ### ค่าเริ่มต้นสำหรับทุกคน
 

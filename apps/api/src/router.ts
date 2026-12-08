@@ -31,9 +31,7 @@ import type {
   MemoryProviderResolver,
   MessagingDelivery,
   MessagingInstallations,
-  ModelSignIns,
   PhoneCallService,
-  PlanLimitsReader,
   PluginRepoFetcher,
   PluginTextReader,
   ProtectedBrowserLauncher,
@@ -47,7 +45,7 @@ import type {
 } from "@rakazo/adapters";
 import { computerProviderRegistry, computerSignInClient } from "@rakazo/adapters";
 import type { Auth } from "@rakazo/auth";
-import type { LabFeature, ModelCredential, NavLink } from "@rakazo/contracts";
+import type { LabFeature, NavLink } from "@rakazo/contracts";
 import type { BoardEvents, PrismaClient, ThreadEvents } from "@rakazo/db";
 import { apiKeysRoutes } from "./bot-access/api-key-routes.js";
 import type { VoiceDeps } from "./calls/voice.js";
@@ -125,9 +123,6 @@ export interface RouterDeps {
     launch: ProtectedBrowserLauncher;
     encryption: EncryptedSecretStore;
   };
-  oauthLogins: ModelSignIns<ModelCredential>;
-  /** Subscription allowance readings; defaults to the shared per-process cache. */
-  planLimits?: PlanLimitsReader;
   /** HTTP transport for model connection checks and catalog probes. */
   modelConnectionFetch?: typeof fetch;
   /** One real request proving a newly keyed model can serve agents; absent skips it. */

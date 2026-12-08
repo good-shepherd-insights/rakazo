@@ -21,15 +21,6 @@ const textReply = (text: string) =>
     { type: "text-end", id: "t" },
     { type: "finish", finishReason: { unified: "stop", raw: "stop" }, usage },
   ]);
-const endpoint = {
-  provider: "test",
-  modelId: "m",
-  providerOptions: {},
-  model: {
-    ...{ id: "m", name: "m", provider: "test", reasoning: false },
-    ...{ baseUrl: "http://127.0.0.1:1", input: ["text"], contextWindow: 128_000, maxTokens: 4096 },
-  },
-};
 
 const url = process.env.DATABASE_URL;
 const describePostgres = process.env.VERIFY_DATABASE === "1" && url ? describe : describe.skip;
@@ -170,16 +161,10 @@ describePostgres("Mastra memory row policies", () => {
     chat: Awaited<ReturnType<typeof seedChat>>,
     replies: ReturnType<typeof stream>[],
     overrides: Partial<AgentRunRequest>,
-    window: { contextWindow: number; maxTokens: number } = endpoint.model,
   ) {
     const model = new MockLanguageModelV4({ doStream: replies as never });
     const runtime = new MastraAgentRuntime({
-      resolveModel: async () =>
-        ({
-          ...endpoint,
-          model: { ...endpoint.model, ...window },
-          router: model,
-        }) as never,
+      model: () => model,
       ...{ pool: db!.pool, sealer: documentSealer(db!.prisma) },
     });
     // Mastra's run ids start with the app run's, under which its run records are kept.
@@ -210,7 +195,7 @@ describePostgres("Mastra memory row policies", () => {
     return model.doStreamCalls.map((call) => JSON.stringify(call.prompt));
   }
 
-  it("recalls the whole conversation that fits the model, dropping the oldest that does not", async () => {
+  it("recalls the whole conversation that fits the model's window", async () => {
     const chat = await seedChat();
     const memory = agentMemory(agentStorage(db!.pool));
     const resourceId = memoryResource(chat.spaceId);
@@ -246,18 +231,6 @@ describePostgres("Mastra memory row policies", () => {
     const [wide] = await turn(chat, [textReply("ok")], { prompt: "next" });
     expect(wide).toContain("msg-00");
     expect(wide).toContain("msg-29");
-    const [narrow] = await turn(
-      chat,
-      [textReply("ok")],
-      { prompt: "again" },
-      {
-        contextWindow: 1_500,
-        maxTokens: 1_000,
-      },
-    );
-    expect(narrow).toContain("again");
-    expect(narrow).toContain("msg-29");
-    expect(narrow).not.toContain("msg-00");
   });
 
   it("keeps each person's memory of a shared chat apart and cleaned, and forgets all with the chat", async () => {

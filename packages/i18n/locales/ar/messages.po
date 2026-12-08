@@ -76,11 +76,6 @@ msgstr "{0, plural, one {استيراد بوت واحد} two {استيراد ب�
 msgid "{0, plural, one {Show all # picture} other {Show all # pictures}}"
 msgstr "{0, plural, one {عرض الصورة} two {عرض الصورتين} few {عرض الصور الـ# كلها} many {عرض الصور الـ# كلها} other {عرض الصور الـ# كلها}}"
 
-#. placeholder {0}: Math.ceil(oauth.expiresInSeconds / 60)
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "{0, plural, one {The code expires in about # minute.} other {The code expires in about # minutes.}}"
-msgstr "{0, plural, one {تنتهي صلاحية الرمز خلال دقيقة تقريبًا.} two {تنتهي صلاحية الرمز خلال دقيقتين تقريبًا.} few {تنتهي صلاحية الرمز خلال # دقائق تقريبًا.} many {تنتهي صلاحية الرمز خلال # دقيقة تقريبًا.} other {تنتهي صلاحية الرمز خلال # دقيقة تقريبًا.}}"
-
 #. placeholder {0}: file.name
 #: apps/web/src/pages/shell/composer/use-composer-actions.ts
 msgid "{0} (max {ATTACHMENT_MAX_COUNT} attachments)"
@@ -174,11 +169,6 @@ msgstr "{0}: {1}"
 #: apps/web/src/pages/settings/UsageSettingsPanel.tsx
 msgid "{0}: {1} tokens"
 msgstr "{0}: {1} رمز مميز"
-
-#. placeholder {0}: Math.round(used)
-#: apps/web/src/components/billing/PlanUsage.tsx
-msgid "{0}% used"
-msgstr "{0}% مستخدم"
 
 #: apps/mobile/app/(settings)/messaging.tsx
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
@@ -738,10 +728,6 @@ msgstr "{title}، محفوظ باسم {savedAs}"
 msgid "{toolCount, plural, one {# tool} other {# tools}}"
 msgstr "{toolCount, plural, one {أداة واحدة} two {أداتان} few {# أدوات} many {# أداة} other {# أداة}}"
 
-#: apps/mobile/app/(settings)/account.tsx
-msgid "{used}% used"
-msgstr "{used}% مستخدم"
-
 #: apps/mobile/components/vault/vault-item-editor.tsx
 msgid "{variable} is reserved. Choose another name."
 msgstr "{variable} محجوز. اختر اسمًا آخر."
@@ -874,10 +860,6 @@ msgstr "مساحة واحدة"
 #: apps/mobile/components/inbox/unread-jump-overlay.tsx
 msgid "1 unread"
 msgstr "1 غير مقروءة"
-
-#: apps/mobile/app/(settings)/model-connection.tsx
-msgid "2. Get a sign-in code"
-msgstr "2. احصل على رمز تسجيل الدخول"
 
 #: apps/mobile/lib/inbox/inbox-swipe.ts
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
@@ -1651,10 +1633,6 @@ msgstr "تمت الإجابة"
 msgid "Answered: {answer}"
 msgstr "تمت الإجابة: {answer}"
 
-#: apps/web/src/pages/onboarding/use-onboarding-model.ts
-msgid "Anthropic API"
-msgstr "Anthropic API"
-
 #: apps/mobile/components/models/compatible-endpoint-form.tsx
 #: apps/web/src/pages/model-settings/compatible-model-fields.tsx
 msgid "Anthropic Messages"
@@ -1696,7 +1674,6 @@ msgstr "سيتوقف كل ما يستخدم هذا المفتاح عن العم�
 #: apps/web/src/components/messages/SecretAskCard.tsx
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
 #: apps/web/src/components/vault/kinds.tsx
-#: apps/web/src/lib/models/localized-provider-hint.ts
 #: apps/web/src/pages/model-settings/compatible-key-field.tsx
 #: apps/web/src/pages/model-settings/connection-controls.tsx
 #: apps/web/src/pages/model-settings/deployment-model-settings.tsx
@@ -2692,10 +2669,6 @@ msgstr "محادثة مع {0}"
 msgid "Chat with your bots from other apps."
 msgstr "تحدّث مع بوتاتك من تطبيقات أخرى."
 
-#: packages/adapters/src/models/model-provider-registry.ts
-msgid "ChatGPT subscription"
-msgstr "اشتراك ChatGPT"
-
 #: apps/web/src/pages/shell/app-rail.tsx
 #: packages/i18n/src/identity-display.ts
 msgid "Chats"
@@ -2881,10 +2854,6 @@ msgstr "مطالبة"
 msgid "Claim {address}"
 msgstr "المطالبة بـ {address}"
 
-#: packages/adapters/src/models/model-provider-registry.ts
-msgid "Claude subscription"
-msgstr "اشتراك Claude"
-
 #: apps/mobile/app/computer.tsx
 #: apps/web/src/pages/shell/computers/computer-panel.tsx
 msgid "Clean up"
@@ -3066,11 +3035,6 @@ msgstr "الرمز"
 msgctxt "email sign-in"
 msgid "Code"
 msgstr "الرمز"
-
-#: apps/mobile/app/(settings)/model-connection.tsx
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Code from {host}"
-msgstr "رمز من {host}"
 
 #. placeholder {0}: headerName(group)
 #: apps/web/src/pages/shell/sidebar/sidebar-roster.tsx
@@ -3542,10 +3506,6 @@ msgstr "تُرسَل المحادثات والأسماء والذكريات وع
 msgid "Copied"
 msgstr "تم النسخ"
 
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Copied, open again"
-msgstr "تم النسخ، افتح مرة أخرى"
-
 #: apps/mobile/app/(settings)/vault.tsx
 #: apps/mobile/components/cards/run-error-sheet.tsx
 #: apps/mobile/components/thread/message-row.tsx
@@ -3583,11 +3543,6 @@ msgstr "نسخ {name}"
 #: apps/web/src/components/messages/markdown-copy.tsx
 msgid "Copy code"
 msgstr "نسخ الرمز"
-
-#: apps/mobile/app/(settings)/model-connection.tsx
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Copy code and open"
-msgstr "نسخ الرمز والفتح"
 
 #: apps/web/src/components/messages/markdown-copy.tsx
 msgid "Copy diagram source"
@@ -3847,10 +3802,6 @@ msgstr "تعذّر الاتصال. ابدأ من جديد من عميل MCP."
 msgid "Could not continue"
 msgstr "تعذّرت المتابعة"
 
-#: apps/mobile/lib/auth/use-subscription-sign-in.ts
-msgid "Could not copy the code. Try again."
-msgstr "تعذّر نسخ الرمز. حاول مرة أخرى."
-
 #: apps/mobile/app/page-share.tsx
 #: apps/mobile/app/pages.tsx
 msgid "Could not copy the link."
@@ -4045,10 +3996,6 @@ msgstr "تعذّر تصدير المحادثة"
 #: apps/web/src/components/audit/AuditLog.tsx
 msgid "Could not export the log."
 msgstr "تعذّر تصدير السجل."
-
-#: apps/mobile/lib/auth/use-subscription-sign-in.ts
-msgid "Could not finish sign-in"
-msgstr "تعذّر إكمال تسجيل الدخول"
 
 #: apps/mobile/lib/calls/call-session.ts
 msgid "Could not hear that."
@@ -4359,17 +4306,9 @@ msgstr "تعذّر فتح الصورة"
 msgid "Could not open message"
 msgstr "تعذّر فتح الرسالة"
 
-#: apps/mobile/app/(settings)/model-connection.tsx
-msgid "Could not open security settings. Try again."
-msgstr "تعذّر فتح إعدادات الأمان. حاول مرة أخرى."
-
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
 msgid "Could not open the bot"
 msgstr "تعذّر فتح البوت"
-
-#: apps/mobile/lib/auth/use-subscription-sign-in.ts
-msgid "Could not open the sign-in page. Try again."
-msgstr "تعذّر فتح صفحة تسجيل الدخول. حاول مرة أخرى."
 
 #: apps/mobile/app/meeting-transcript.tsx
 msgid "Could not open the transcript"
@@ -4799,10 +4738,6 @@ msgstr "تعذّر بدء OAuth لـ MCP"
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
 msgid "Could not start OAuth"
 msgstr "تعذّر بدء OAuth"
-
-#: apps/mobile/lib/auth/use-subscription-sign-in.ts
-msgid "Could not start sign-in"
-msgstr "تعذّر بدء تسجيل الدخول"
 
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
 msgid "Could not start signing in"
@@ -5792,7 +5727,6 @@ msgstr "تم"
 #: apps/web/src/components/computers/ComputerCard.tsx
 #: apps/web/src/components/credential-providers/CredentialProvidersSection.tsx
 #: apps/web/src/components/messages/ToolActivityDisclosure.tsx
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
 #: apps/web/src/components/teach/SkillDraftCard.tsx
 #: apps/web/src/components/vault/VaultImport.tsx
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
@@ -6045,10 +5979,6 @@ msgstr "أدخل عنوان URL يبدأ بـ HTTPS"
 #: apps/web/src/components/vault/VaultItemEditor.tsx
 msgid "Enter each site as an HTTPS address a login can be saved for."
 msgstr "أدخل كل موقع بعنوان HTTPS يمكن حفظ بيانات تسجيل الدخول له."
-
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Enter this code at {host}"
-msgstr "أدخل هذا الرمز على {host}"
 
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
 msgid "Environment ID"
@@ -6482,18 +6412,9 @@ msgstr "عام"
 msgid "Generate"
 msgstr "إنشاء"
 
-#: apps/mobile/app/(settings)/model-connection.tsx
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Get a new code"
-msgstr "احصل على رمز جديد"
-
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Get a setup link"
 msgstr "احصل على رابط الإعداد"
-
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Get a sign-in code"
-msgstr "احصل على رمز تسجيل الدخول"
 
 #: apps/mobile/app/bot-profile.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
@@ -6944,10 +6865,6 @@ msgstr "في هذه المحادثة"
 #: apps/mobile/app/(settings)/mcp-server.tsx
 msgid "In use"
 msgstr "قيد الاستخدام"
-
-#: apps/mobile/app/(settings)/model-connection.tsx
-msgid "In your browser, sign in and paste this code when asked. Then return to Rakazo."
-msgstr "في متصفحك، سجّل الدخول والصق هذا الرمز عند طلبه. ثم عد إلى Rakazo."
 
 #: apps/web/src/pages/shell/chat/message-cards.tsx
 msgid "Inbox & email"
@@ -8114,9 +8031,7 @@ msgstr "النماذج من الخادم"
 msgid "Monday"
 msgstr "الاثنين"
 
-#: apps/mobile/app/(settings)/account.tsx
 #: apps/mobile/app/(settings)/spending-limit.tsx
-#: apps/web/src/components/billing/PlanUsage.tsx
 #: apps/web/src/components/billing/SpendingLimitSettings.tsx
 #: packages/i18n/src/cron.ts
 msgid "Monthly"
@@ -9069,11 +8984,6 @@ msgstr "فتح {0}"
 msgid "Open {app}"
 msgstr "فتح {app}"
 
-#: apps/mobile/app/(settings)/model-connection.tsx
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Open {host}"
-msgstr "فتح {host}"
-
 #: apps/mobile/components/cards/ImportSetupCard.tsx
 #: apps/mobile/components/thread/message-bubble.tsx
 #: apps/web/src/pages/shell/bots/import-setup-card.tsx
@@ -9150,10 +9060,6 @@ msgstr "فتح الصورة {0} من {1}"
 msgid "Open Rakazo"
 msgstr "فتح Rakazo"
 
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Open settings"
-msgstr "فتح الإعدادات"
-
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Open the setup link from your server."
 msgstr "افتح رابط الإعداد من خادمك."
@@ -9176,10 +9082,6 @@ msgstr "فتح إعدادات Voice"
 #: apps/web/src/pages/space/ScratchpadSection.tsx
 msgid "Open work"
 msgstr "العمل المفتوح"
-
-#: apps/web/src/pages/onboarding/use-onboarding-model.ts
-msgid "OpenAI API"
-msgstr "OpenAI API"
 
 #: apps/mobile/components/models/compatible-endpoint-form.tsx
 #: apps/web/src/pages/model-settings/compatible-model-fields.tsx
@@ -9214,13 +9116,7 @@ msgstr "قيمة ترويسة اختيارية"
 msgid "Options for {app}"
 msgstr "خيارات {app}"
 
-#: apps/mobile/app/(settings)/model-connection.tsx
-msgid "Or connect an API key"
-msgstr "أو اربط مفتاح API"
-
 #: apps/mobile/app/(settings)/voice.tsx
-#: apps/web/src/pages/model-settings/connection-controls.tsx
-#: apps/web/src/pages/onboarding/model-step.tsx
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
 msgid "Or paste an API key"
 msgstr "أو الصق مفتاح API"
@@ -9492,15 +9388,6 @@ msgstr "كلمتا المرور غير متطابقتين"
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
 msgid "Paste a replacement key"
 msgstr "الصق مفتاحًا بديلًا"
-
-#: apps/mobile/app/(settings)/model-connection.tsx
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Paste code"
-msgstr "الصق الرمز"
-
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Paste the code it shows you"
-msgstr "الصق الرمز الذي يظهر لك"
 
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 msgid "Paste the reply"
@@ -10569,11 +10456,6 @@ msgstr "يُعاد التعيين"
 msgid "Resets {date}."
 msgstr "يُعاد التعيين في {date}."
 
-#: apps/mobile/app/(settings)/account.tsx
-#: apps/web/src/components/billing/PlanUsage.tsx
-msgid "Resets in {reset}"
-msgstr "يُعاد التعيين خلال {reset}"
-
 #: apps/web/src/pages/shell/sidebar/sidebar-layout.tsx
 msgid "Resize bots sidebar"
 msgstr "تغيير حجم الشريط الجانبي للبوتات"
@@ -11414,11 +11296,6 @@ msgstr "الخادم: {title}"
 msgid "Server: {title}, unread chats in another organization"
 msgstr "الخادم: {title}، محادثات غير مقروءة في مؤسسة أخرى"
 
-#: apps/mobile/app/(settings)/account.tsx
-#: apps/web/src/components/billing/PlanUsage.tsx
-msgid "Session"
-msgstr "الجلسة"
-
 #: apps/web/src/pages/settings/OrganizationVaultSettings.tsx
 msgid "Session saved"
 msgstr "تم حفظ الجلسة"
@@ -11679,22 +11556,17 @@ msgstr "إظهار مفتاح Webhook"
 msgid "Sidebar density"
 msgstr "كثافة الشريط الجانبي"
 
-#: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/mobile/app/(settings)/plugin.tsx
 #: apps/mobile/app/sign-in.tsx
 #: apps/mobile/components/inbox/inbox-error-state.tsx
 #: apps/mobile/components/integrations/connected-apps.tsx
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
-#: apps/web/src/lib/models/localized-provider-hint.ts
 #: apps/web/src/pages/auth/Auth.tsx
-#: apps/web/src/pages/model-settings/connection-controls.tsx
-#: apps/web/src/pages/onboarding/use-onboarding-model.ts
 #: apps/web/src/pages/plugins/manage-view.tsx
 #: apps/web/src/pages/settings/OrganizationVaultSettings.tsx
 msgid "Sign in"
 msgstr "تسجيل الدخول"
 
-#: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/mobile/components/models/model-providers.tsx
 #: apps/mobile/components/settings/account-deletion.tsx
 #: apps/mobile/components/vault/confirm-identity.tsx
@@ -11702,7 +11574,6 @@ msgstr "تسجيل الدخول"
 #: apps/web/src/components/account/AccountAccess.tsx
 #: apps/web/src/components/account/ConfirmIdentityDialog.tsx
 #: apps/web/src/lib/auth/passkeys.ts
-#: apps/web/src/pages/model-settings/connection-controls.tsx
 #: apps/web/src/pages/model-settings/providers-section.tsx
 #: packages/i18n/src/user-error.ts
 msgid "Sign in again"
@@ -11711,14 +11582,6 @@ msgstr "تسجيل الدخول مرة أخرى"
 #: apps/mobile/lib/thread/send/unsent-send-warning.ts
 msgid "Sign in anyway"
 msgstr "تسجيل الدخول على أي حال"
-
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Sign in at {host}"
-msgstr "سجّل الدخول في {host}"
-
-#: apps/mobile/app/(settings)/model-connection.tsx
-msgid "Sign in at {host}, then paste the code it shows you here."
-msgstr "سجّل الدخول في {host}، ثم الصق هنا الرمز الذي يظهر لك."
 
 #. placeholder {0}: descriptor.displayName
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
@@ -11885,10 +11748,6 @@ msgstr "تخطٍّ"
 #: packages/i18n/src/image-skip.ts
 msgid "Skip {name} for the model"
 msgstr "تخطي {name} للنموذج"
-
-#: apps/web/src/lib/models/localized-provider-hint.ts
-msgid "Skip or deploy key"
-msgstr "تخطٍّ أو مفتاح النشر"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting-status.ts
@@ -12124,11 +11983,6 @@ msgstr "ضع نجمة على GitHub"
 msgid "Start"
 msgstr "بدء"
 
-#: apps/mobile/app/(settings)/model-connection.tsx
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Start over"
-msgstr "البدء من جديد"
-
 #: apps/web/src/components/teach/TeachComputerOverlay.tsx
 msgid "Start recording"
 msgstr "بدء التسجيل"
@@ -12154,8 +12008,6 @@ msgstr "بدأ متأخرًا {count} د"
 msgid "Starting"
 msgstr "جارٍ البدء"
 
-#: apps/mobile/app/(settings)/model-connection.tsx
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
 #: apps/web/src/components/teach/TeachComputerOverlay.tsx
 #: apps/web/src/lib/chat/roster-status.ts
 msgid "Starting…"
@@ -12244,19 +12096,10 @@ msgstr "الموضوع"
 msgid "Subject"
 msgstr "الموضوع"
 
-#: apps/mobile/app/(settings)/model-connection.tsx
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Submit"
-msgstr "إرسال"
-
 #: apps/mobile/app/(settings)/integrations.tsx
 #: apps/web/src/pages/plugins/plugin-browse.tsx
 msgid "Submit a plugin"
 msgstr "إرسال إضافة"
-
-#: apps/mobile/lib/auth/use-subscription-sign-in.ts
-msgid "Subscription connected."
-msgstr "تم ربط الاشتراك."
 
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
 msgid "Summaries"
@@ -12714,11 +12557,6 @@ msgstr "لا يمكن التراجع عن هذا."
 msgid "This cannot be undone."
 msgstr "لا يمكن التراجع عن هذا."
 
-#: apps/mobile/lib/auth/use-subscription-sign-in.ts
-#: apps/web/src/lib/models/use-model-oauth-signin.ts
-msgid "This code expired. Start again."
-msgstr "انتهت صلاحية هذا الرمز. ابدأ من جديد."
-
 #: apps/web/src/pages/shell/host-computer-prompt.tsx
 msgid "this computer"
 msgstr "هذا الحاسوب"
@@ -12963,11 +12801,6 @@ msgstr "لهذه المساحة خزنتها الخاصة، لذا لا تستط
 #: packages/i18n/src/vault.ts
 msgid "This Space keeps its own vault. Its bots save and use items there, not here: open the Space's settings, then Vault."
 msgstr "لهذه المساحة خزنتها الخاصة. تحفظ بوتاتها العناصر وتستخدمها هناك، لا هنا: افتح إعدادات المساحة، ثم الخزنة."
-
-#: apps/mobile/app/(settings)/model-connection.tsx
-#: apps/web/src/pages/model-settings/connection-controls.tsx
-msgid "This subscription sign-in is not available in Rakazo yet. Use a deployment credential or choose another provider."
-msgstr "تسجيل الدخول بالاشتراك هذا غير متاح في Rakazo بعد. استخدم بيانات اعتماد النشر أو اختر مزوّدًا آخر."
 
 #: apps/mobile/app/(settings)/bot-template.tsx
 msgid "This template is no longer available."
@@ -13510,7 +13343,6 @@ msgstr "URL"
 
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/pages/settings/settings-nav.ts
-#: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
 msgid "Usage"
 msgstr "الاستخدام"
 
@@ -13801,14 +13633,6 @@ msgstr "في انتظار السماح بالدخول"
 msgid "Waiting for this bot’s response."
 msgstr "في انتظار رد هذا البوت."
 
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Waiting for you to sign in"
-msgstr "في انتظار تسجيل دخولك"
-
-#: apps/mobile/app/(settings)/model-connection.tsx
-msgid "Waiting for you to sign in. The code expires in about {minutes} minutes."
-msgstr "في انتظار تسجيل دخولك. تنتهي صلاحية الرمز خلال {minutes} دقيقة تقريبًا."
-
 #: apps/mobile/lib/vault/credential-providers.ts
 #: apps/web/src/components/credential-providers/CredentialProvidersSection.tsx
 msgid "Waiting for your provider"
@@ -13861,9 +13685,7 @@ msgstr "أيام الأسبوع"
 msgid "Weekends"
 msgstr "عطلات نهاية الأسبوع"
 
-#: apps/mobile/app/(settings)/account.tsx
 #: apps/mobile/app/(settings)/spending-limit.tsx
-#: apps/web/src/components/billing/PlanUsage.tsx
 #: apps/web/src/components/billing/SpendingLimitSettings.tsx
 msgid "Weekly"
 msgstr "أسبوعيًا"

@@ -147,7 +147,6 @@ requires its own explicitly authorized cumulative budget.
 pnpm exec tsx packages/testkit/src/cli/evals.ts \
   --live --provider openrouter --model openai/gpt-6-luna \
   --api-key-env OPENROUTER_API_KEY \
-  --context-window 1050000 --max-output-tokens 4096 \
   --suite history --strategy retrieval --trials 3 --timeout-ms 180000 \
   --pricing packages/testkit/src/evals/fixtures/pricing-openrouter-luna-2026-10-08.json \
   --spend-cap-usd AUTHORIZED_REMAINING_BUDGET \

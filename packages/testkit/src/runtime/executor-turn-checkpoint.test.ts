@@ -1,10 +1,10 @@
 import type { AgentRunModel } from "@rakazo/adapter-kit";
-import { createAgentRuntime } from "@rakazo/adapters";
 import { APPROVED_ACTION_NOT_RUN_ERROR, isConversationalRun } from "@rakazo/core";
 import { describe, expect, it, vi } from "vitest";
 import type * as ComputerLifecycle from "../../../adapters/src/computers/computer-lifecycle.js";
 import { createRunExecutor } from "../../../adapters/src/runs/executor/executor.js";
 import { startModelEmulator } from "../model-emulator.js";
+import { agentRuntimeUnderTest } from "./agent-runtime-under-test.js";
 
 vi.mock("../../../adapters/src/computers/computer-lifecycle.js", async (original) => ({
   ...(await original<typeof ComputerLifecycle>()),
@@ -21,7 +21,7 @@ vi.mock("../../../adapters/src/computers/computer-lifecycle.js", async (original
 }));
 
 /** The runtime every fixture runs on. */
-const runtime = await createAgentRuntime("mastra");
+const runtime = await agentRuntimeUnderTest();
 
 function fixture(
   model: AgentRunModel,
@@ -30,7 +30,6 @@ function fixture(
   requireApproval = true,
   /** A confirmed image reply linked to this run, with its real steering row binding. */
   reply?: { steeringRunId: string | null; messageRunId?: string },
-  supportsImages = false,
 ) {
   const run = {
     id: "fixture-run",
@@ -304,15 +303,7 @@ function fixture(
     mcpAllowPrivateEndpoint: true,
     deploymentModelKey: "fixture-key",
     secretStore: {
-      load: async () =>
-        JSON.stringify({
-          kind: "openai_compatible",
-          baseUrl: model.baseUrl,
-          allowPrivateEndpoint: true,
-          contextWindow: 160000,
-          maxTokens: 1024,
-          visionModelIds: supportsImages ? [model.id] : [],
-        }),
+      load: async () => "fixture-key",
     },
     connector: {
       discoverTools: async () => [
@@ -413,14 +404,9 @@ describe("executor paused transcript", () => {
         ],
       });
       try {
-        const state = fixture(
-          model.model,
-          false,
-          "fixture_write",
-          false,
-          { steeringRunId: "fixture-run" },
-          true,
-        );
+        const state = fixture(model.model, false, "fixture_write", false, {
+          steeringRunId: "fixture-run",
+        });
         state.run.trigger = trigger;
         await state.executor.continueRun(state.run.id, "fixture-worker");
         model.assertComplete();

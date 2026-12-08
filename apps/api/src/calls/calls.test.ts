@@ -61,33 +61,23 @@ describe("call route gates", () => {
 });
 
 describe("voice catalog", () => {
-  it.each([false, true])(
-    "advertises self-hosted speech only with custom endpoint access (%s)",
-    async (mcpAllowPrivateEndpoint) => {
-      vi.stubEnv("RAKAZO_OPENAI_COMPAT_ALLOW_PUBLIC", "0");
-      try {
-        const client = createRouterClient(
-          createRouter({
-            env: { mcpAllowPrivateEndpoint },
-            prisma: {
-              space: unpausedSpace,
-              userModelPreference: { findMany: vi.fn().mockResolvedValue([]) },
-              userModelCredential: { findMany: vi.fn().mockResolvedValue([]) },
-            },
-          } as unknown as RouterDeps),
-          { context: { actor } },
-        );
-        const catalog = await client.voice.catalog();
-        expect(catalog.some((entry) => entry.id === "openai-compatible")).toBe(
-          mcpAllowPrivateEndpoint,
-        );
-        expect(catalog.some((entry) => entry.id === "elevenlabs")).toBe(true);
-        expect(catalog.find((entry) => entry.id === "xai")).toMatchObject({ transcribe: true });
-      } finally {
-        vi.unstubAllEnvs();
-      }
-    },
-  );
+  it("lists the hosted speech providers", async () => {
+    const client = createRouterClient(
+      createRouter({
+        env: {},
+        prisma: {
+          space: unpausedSpace,
+          userModelPreference: { findMany: vi.fn().mockResolvedValue([]) },
+          userModelCredential: { findMany: vi.fn().mockResolvedValue([]) },
+        },
+      } as unknown as RouterDeps),
+      { context: { actor } },
+    );
+    const catalog = await client.voice.catalog();
+    expect(catalog.some((entry) => entry.id === "openai-compatible")).toBe(false);
+    expect(catalog.some((entry) => entry.id === "elevenlabs")).toBe(true);
+    expect(catalog.find((entry) => entry.id === "xai")).toMatchObject({ transcribe: true });
+  });
 });
 
 describe("locked-device declines", () => {

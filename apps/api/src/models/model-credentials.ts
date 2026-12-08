@@ -1,42 +1,15 @@
 import { ORPCError } from "@orpc/server";
-import { SecretStoreUnavailableError } from "@rakazo/adapter-kit";
 import {
   assertModelProviderAllowed,
   buildModelConnectPlaintext,
-  compatibleThinkingLevels,
   defaultCatalogModelId,
-  enabledOpenAiCompatibleModelIds,
-  keptModelSettings,
-  listModelCatalog,
-  liveCatalogEntry,
+  loadStoredModelSecret,
   modelCredentialDto,
-  parseModelSecret,
-  prepareAllowedThinkingLevels as prepareModelThinkingLevels,
   releaseRoutineBackoffs,
-  updateStoredModelSecret,
-  validateModelAuthAvailability,
-  withModelSettings,
 } from "@rakazo/adapters";
-import type {
-  Actor,
-  ModelConnectInput,
-  ModelSettingsSave,
-  SettingsScope,
-  ThinkingLevel,
-} from "@rakazo/contracts";
-import {
-  MAX_MODEL_SETTINGS_PER_CONNECTION,
-  modelOutputLeavesInputRoom,
-  OPENAI_COMPATIBLE_PROVIDER_ID,
-  storedProviderIds,
-  usableModelId,
-} from "@rakazo/contracts";
-import {
-  catalogEntryFor,
-  clampCatalogThinkingLevel,
-  modelSettingsDefaults,
-  sanitizeModelConnectionError,
-} from "@rakazo/core";
+import type { Actor, ModelConnectInput, SettingsScope } from "@rakazo/contracts";
+import { storedProviderIds, usableModelId } from "@rakazo/contracts";
+import { sanitizeModelConnectionError } from "@rakazo/core";
 import {
   deleteUnreferencedCredentialSecret,
   findNewestUserModelCredential,
@@ -50,37 +23,13 @@ import {
   writeModelRole,
 } from "@rakazo/db";
 import { bestEffort } from "@rakazo/logging";
-import { assertNoDanglingModelPins } from "../bots/model-pins.js";
-import { mayUsePrivateEndpoint } from "../integrations/mcp-servers.js";
 import type { RouterDeps } from "../router.js";
-
-export function prepareAllowedThinkingLevels(
-  deps: RouterDeps,
-  actor: Actor,
-  provider: string,
-  modelId: string,
-  resolution?: { credentialId?: string | null },
-) {
-  return prepareModelThinkingLevels(
-    { prisma: deps.prisma, secretStore: deps.secrets },
-    actor,
-    provider,
-    modelId,
-    resolution,
-  );
-}
-
-async function allowedThinkingLevels(
-  ...args: Parameters<typeof prepareAllowedThinkingLevels>
-): Promise<string[] | undefined> {
-  return (await prepareAllowedThinkingLevels(...args)).allowed;
-}
 
 /**
  * The connection a save updates: the named one, none for a new one, or the provider's
  * newest for apps that predate several connections per provider.
  */
-export async function modelConnectionTarget(
+async function modelConnectionTarget(
   deps: RouterDeps,
   actor: Actor,
   provider: string,
@@ -116,12 +65,10 @@ type ModelCredentialInput = {
   plaintext: string;
   label?: string;
   modelId?: string;
-  thinkingLevel?: string | null;
   /** False keeps the current main model. */
   makeDefault?: boolean;
   /** Which copy of the member's models makeDefault sets; omitted means the one that applies. */
   scope?: SettingsScope;
-  supportsImages?: boolean;
   signal?: AbortSignal;
   /** Becomes the main model only while there is none. */
   keepExistingDefault?: boolean;
@@ -136,25 +83,10 @@ export async function prepareModelCredential(
 ) {
   throwIfAborted(input.signal);
   assertModelProviderAllowed(input.provider);
-  const requestedModelId = usableModelId(input.modelId);
-  const authError = requestedModelId
-    ? validateModelAuthAvailability(input.provider, requestedModelId, input.plaintext)
-    : undefined;
-  if (authError) throw new ORPCError("BAD_REQUEST", { message: authError });
   const defaultModel =
-    requestedModelId ??
-    defaultCatalogModelId(input.provider, input.plaintext) ??
+    usableModelId(input.modelId) ??
+    defaultCatalogModelId(input.provider) ??
     usableModelId(deps.env.defaultModel);
-  // A compatible connect may enable its new default, so judge it by the secret being saved.
-  const allowedThinking = !defaultModel
-    ? undefined
-    : input.provider === OPENAI_COMPATIBLE_PROVIDER_ID
-      ? compatibleThinkingLevels(
-          { id: "", provider: input.provider, label: "", defaultModel },
-          input.plaintext,
-          defaultModel,
-        ).allowed
-      : await allowedThinkingLevels(deps, actor, input.provider, defaultModel);
   const stored = await deps.secrets.put(input.plaintext, {
     operationId: "cred",
     traceId: "cred",
@@ -162,7 +94,7 @@ export async function prepareModelCredential(
     userId: actor.userId,
     signal: input.signal ?? new AbortController().signal,
   });
-  return { stored, defaultModel, allowedThinking };
+  return { stored, defaultModel };
 }
 
 /** Create-only: null when the provider is already connected. */
@@ -186,7 +118,7 @@ async function writeModelCredential(
   input: ModelCredentialInput,
   prepared: Awaited<ReturnType<typeof prepareModelCredential>>,
 ) {
-  const { stored, defaultModel, allowedThinking } = prepared;
+  const { stored, defaultModel } = prepared;
   throwIfAborted(input.signal);
   const existing = input.credentialId
     ? await tx.userModelCredential.findFirst({
@@ -237,26 +169,14 @@ async function writeModelCredential(
             ).map((row) => row.label),
           ),
           secretId: secret.id,
-          supportsImages: input.supportsImages ?? false,
         },
       })
     : await tx.userModelCredential.update({
         where: { id: existing.id },
         // A new key or sign-in keeps the connection's name.
-        data: {
-          secretId: secret.id,
-          ...(input.supportsImages !== undefined ? { supportsImages: input.supportsImages } : {}),
-        },
+        data: { secretId: secret.id },
       });
   throwIfAborted(input.signal);
-  // Connect and limit saves can still carry an effort chosen for the previous
-  // model. Keep it only when this model supports it; otherwise clamp or clear.
-  const thinkingLevel =
-    input.thinkingLevel === undefined
-      ? undefined
-      : defaultModel
-        ? clampCatalogThinkingLevel(input.thinkingLevel, allowedThinking)
-        : null;
   const target = await modelRoleTarget(tx, actor, input.scope);
   const mainRole = await getModelRole(tx, target, "main");
   const runsMain = mainRole.primary?.credentialId === credential.id;
@@ -272,12 +192,11 @@ async function writeModelCredential(
           primary: {
             provider: input.provider,
             modelId: defaultModel!,
-            thinkingLevel: thinkingLevel as ThinkingLevel | null | undefined,
             credentialId: credential.id,
           },
         })
       ).primary?.thinkingLevel ?? null)
-    : (thinkingLevel ?? null);
+    : null;
   // The connection's own model; a save for another purpose keeps the one running chat.
   if (becomesMain || !runsMain)
     await saveModelPreference(tx, actor, credential.id, defaultModel, ownThinking);
@@ -293,11 +212,7 @@ async function writeModelCredential(
   return { ...credential, isDefault: becomesMain || runsMain, defaultModel };
 }
 
-export async function persistModelCredential(
-  deps: RouterDeps,
-  actor: Actor,
-  input: ModelCredentialInput,
-) {
+async function persistModelCredential(deps: RouterDeps, actor: Actor, input: ModelCredentialInput) {
   const prepared = await prepareModelCredential(deps, actor, input);
   throwIfAborted(input.signal);
   const cred = await withTransactionRetry(() =>
@@ -317,87 +232,6 @@ export async function persistModelCredential(
     ),
   );
   return modelCredentialDto(cred, input.plaintext);
-}
-
-/** One model's settings on one of the member's connections. */
-export async function saveConnectionModelSettings(
-  deps: RouterDeps,
-  actor: Actor,
-  input: ModelSettingsSave,
-) {
-  const credential = await deps.prisma.userModelCredential.findFirst({
-    where: { id: input.credentialId, userId: actor.userId },
-    include: { userPreferences: { where: { userId: actor.userId } } },
-  });
-  if (!credential) throw new ORPCError("NOT_FOUND", { message: "Connection not found" });
-  const defaultModel = credential.userPreferences[0]?.modelId;
-  const saved = await updateStoredModelSecret(
-    deps.prisma,
-    deps.secrets,
-    actor,
-    credential.secretId,
-    (secret) => {
-      // Clearing a model's settings always works, even after the model left the connection.
-      if (
-        Object.keys(input.settings).length > 0 &&
-        secret.kind === "openai_compatible" &&
-        secret.enabledModelIds !== undefined &&
-        !enabledOpenAiCompatibleModelIds(secret, defaultModel).includes(input.modelId)
-      )
-        throw new ORPCError("BAD_REQUEST", { message: "Unknown model for that connection" });
-      const defaults = modelSettingsDefaults(
-        credential.provider,
-        catalogEntryFor(listModelCatalog(), credential.provider, input.modelId) ??
-          liveCatalogEntry(credential.provider, input.modelId),
-      );
-      if (
-        (input.settings.maxTokens !== undefined || input.settings.contextWindow !== undefined) &&
-        !modelOutputLeavesInputRoom(
-          input.settings.maxTokens ?? defaults.maxTokens,
-          input.settings.contextWindow ?? defaults.contextWindow,
-        )
-      )
-        throw new ORPCError("BAD_REQUEST", {
-          message: "Maximum output tokens must be below the context limit.",
-        });
-      const next = withModelSettings(secret, input.modelId, input.settings);
-      const count = (value: typeof secret) => Object.keys(value.models ?? {}).length;
-      if (count(next) > MAX_MODEL_SETTINGS_PER_CONNECTION && count(next) > count(secret))
-        throw new ORPCError("BAD_REQUEST", {
-          message: "Too many models on this connection have their own settings",
-        });
-      return next;
-    },
-  );
-  if (!saved) throw new ORPCError("NOT_FOUND", { message: "Connection not found" });
-}
-
-/** Keep settings and their source together so a reconnect cannot overwrite a newer save. */
-export async function prepareModelReconnectSettings(
-  deps: RouterDeps,
-  actor: Actor,
-  credential: { secretId: string } | null,
-) {
-  if (!credential) return { settings: {}, expectedSecret: undefined };
-  const row = await deps.prisma.secret.findFirst({
-    where: { id: credential.secretId, userId: actor.userId, spaceId: null },
-    select: { ciphertext: true },
-  });
-  let settings: ReturnType<typeof keptModelSettings> = {};
-  if (row) {
-    try {
-      settings = keptModelSettings(
-        parseModelSecret(await deps.secrets.load(row.ciphertext, credential.secretId)),
-      );
-    } catch (error) {
-      // An outage must not replace settings it could not read; a corrupt copy has none to keep.
-      if (error instanceof SecretStoreUnavailableError) throw error;
-    }
-  }
-  return {
-    settings,
-    expectedSecret: { id: credential.secretId, ciphertext: row?.ciphertext ?? null },
-  };
 }
 
 type ConnectionCredentials = { apiKey?: string; headers?: Record<string, string> };
@@ -421,18 +255,6 @@ export function modelConnectionErrorMessage(
   ]);
 }
 
-/** The key and headers a saved connection holds, which a request that leaves them out reuses. */
-function savedConnectionCredentials(plaintext: string): ConnectionCredentials {
-  try {
-    const saved = parseModelSecret(plaintext);
-    if (saved.kind === "api_key") return { apiKey: saved.key };
-    if (saved.kind === "openai_compatible") return saved;
-  } catch {
-    // A corrupt saved secret is never sent.
-  }
-  return {};
-}
-
 export function throwIfAborted(signal?: AbortSignal) {
   if (signal?.aborted) throw signal.reason ?? new Error("Request cancelled");
 }
@@ -449,58 +271,35 @@ export function createModelConnector(deps: RouterDeps) {
     const credential = await modelConnectionTarget(deps, actor, input.provider, input.credentialId);
     let plaintext: string;
     let expectedSecret: ModelCredentialInput["expectedSecret"];
-    // What the request carries, then the saved key and headers it may reuse, once they are read.
+    // What the request carries, then the saved key it may reuse, once it is read.
     const attempted: ConnectionCredentials[] = [input];
     try {
-      let previousPlaintext: string | undefined;
-      let omitVisionModelIds = false;
+      let previousKey: string | undefined;
       if (credential) {
-        const secret = await deps.prisma.secret.findFirst({
-          where: { id: credential.secretId, userId: actor.userId, spaceId: null },
-          select: { ciphertext: true },
-        });
-        expectedSecret = { id: credential.secretId, ciphertext: secret?.ciphertext ?? null };
-        if (secret) {
-          try {
-            previousPlaintext = await deps.secrets.load(secret.ciphertext, credential.secretId);
-            attempted.push(savedConnectionCredentials(previousPlaintext));
-          } catch (error) {
-            // Explicit key replacement must still succeed when the prior ciphertext is
-            // unreadable. Omitting visionModelIds keeps a partial one-model list from
-            // wiping other enabled models.
-            if (input.apiKey === undefined) throw error;
-            if (input.provider === OPENAI_COMPATIBLE_PROVIDER_ID) {
-              omitVisionModelIds = true;
-            }
-          }
+        const secret = await loadStoredModelSecret(
+          deps.prisma,
+          deps.secrets,
+          actor.userId,
+          credential.secretId,
+        );
+        expectedSecret = {
+          id: credential.secretId,
+          ciphertext: secret.status === "missing" ? null : secret.ciphertext,
+        };
+        if (secret.status === "loaded") {
+          previousKey = secret.plaintext;
+          attempted.push({ apiKey: secret.plaintext });
         }
+        // Explicit key replacement must still succeed when the prior ciphertext is unreadable.
+        else if (secret.status === "unreadable" && input.apiKey === undefined)
+          throw new Error("Stored model credential is corrupt. Connect the provider again.");
       }
-      const options = { omitVisionModelIds, allowPrivateEndpoint: mayUsePrivateEndpoint(deps) };
-      plaintext = buildModelConnectPlaintext(input, previousPlaintext, options);
-      const saved = parseModelSecret(plaintext);
-      const replacingKey = Boolean(input.apiKey?.trim());
-      // A replacement key must still repair a decryptable but malformed saved secret.
-      const previous =
-        !replacingKey && previousPlaintext ? parseModelSecret(previousPlaintext) : undefined;
-      const routingChanged =
-        saved.kind === "api_key" &&
-        (saved.projectId !== (previous?.kind === "api_key" ? previous.projectId : undefined) ||
-          saved.region !== (previous?.kind === "api_key" ? previous.region : undefined));
-      if (replacingKey || routingChanged) {
-        const modelId =
-          usableModelId(input.modelId) ?? defaultCatalogModelId(input.provider, plaintext);
-        if (saved.kind === "api_key" && modelId && deps.modelConnectionCheck) {
+      plaintext = buildModelConnectPlaintext(input, previousKey);
+      if (input.apiKey?.trim()) {
+        const modelId = usableModelId(input.modelId) ?? defaultCatalogModelId(input.provider);
+        if (modelId && deps.modelConnectionCheck) {
           await deps.modelConnectionCheck(
-            {
-              provider: input.provider,
-              id: modelId,
-              apiKey: saved.key,
-              accountId: saved.accountId,
-              gatewayId: saved.gatewayId,
-              projectId: saved.projectId,
-              region: saved.region,
-              maxTokens: saved.maxTokens,
-            },
+            { provider: input.provider, id: modelId, apiKey: plaintext },
             { signal },
           );
         }
@@ -509,14 +308,6 @@ export function createModelConnector(deps: RouterDeps) {
       throw new ORPCError("BAD_REQUEST", {
         message: modelConnectionErrorMessage(error, "Invalid model connection", ...attempted),
       });
-    }
-    if (input.provider === OPENAI_COMPATIBLE_PROVIDER_ID) {
-      // Known race: this runs before persistModelCredential's transaction, so a pin saved in
-      // between can fall outside the stored list and fail at run time. Concurrent saves of
-      // the same connection are rejected when their source secret changes.
-      const saved = parseModelSecret(plaintext);
-      if (credential)
-        await assertNoDanglingModelPins(deps, actor, credential, saved, input.modelId ?? "");
     }
     return { plaintext, credential, expectedSecret };
   };
@@ -537,13 +328,8 @@ export function createModelConnector(deps: RouterDeps) {
       expectedSecret,
       label: input.label,
       modelId: input.modelId,
-      // openai-compatible keeps its effort inside the stored endpoint
-      // secret; catalog providers store it on the space preference.
-      thinkingLevel:
-        input.provider === OPENAI_COMPATIBLE_PROVIDER_ID ? undefined : input.thinkingLevel,
       makeDefault: input.makeDefault,
       scope: input.scope,
-      supportsImages: input.supportsImages,
       signal,
     });
   };

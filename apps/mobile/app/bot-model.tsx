@@ -1,6 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
 import { botModelState } from "@rakazo/core";
-import { localizeModelEntry } from "@rakazo/i18n/model-provider";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { ModelPickerList } from "../components/models/model-picker-list";
 import { errorText } from "../lib/api/user-error";
@@ -20,7 +19,7 @@ export default function BotModelScreen() {
     me.data && catalog.data && credentials.data
       ? botModelState({
           credentials: credentials.data,
-          catalog: catalog.data.map(localizeModelEntry),
+          catalog: catalog.data,
           me: me.data,
           modelKey: value,
         })

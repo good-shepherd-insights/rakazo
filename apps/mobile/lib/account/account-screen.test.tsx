@@ -1146,24 +1146,3 @@ it("hangs up the active call before signing out", async () => {
   await view.press("Sign out");
   expect(order).toEqual(["hang-up", "sign-out"]);
 });
-
-it("shows subscription allowances only for members who have them", async () => {
-  let view = await renderAccount();
-  let titles = Array.from(view.screen.querySelectorAll("[data-row]"), (row) => row.textContent);
-  expect(titles).not.toContain("Session");
-
-  act(() => root?.unmount());
-  container?.remove();
-  account.plans = [
-    {
-      credentialId: "c1",
-      name: "Claude",
-      label: "Claude",
-      windows: [{ period: "session", usedPercent: 37.6, resetsAt: null }],
-    },
-  ];
-  view = await renderAccount();
-  titles = Array.from(view.screen.querySelectorAll("[data-row]"), (row) => row.textContent);
-  expect(titles).toContain("Session");
-  expect(view.button("Session")!.dataset.value).toBe("38% used");
-});

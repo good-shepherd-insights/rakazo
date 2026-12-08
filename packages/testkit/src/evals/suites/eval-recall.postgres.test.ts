@@ -78,10 +78,7 @@ describe.skipIf(!databaseAvailable)("recall eval through the product", () => {
             connection: {
               provider: model.model.provider,
               modelId: model.model.id,
-              baseUrl: model.baseUrl,
               apiKey: fixtureKey,
-              contextWindow: 160_000,
-              maxTokens: 4096,
             },
             timeoutMs: 30_000,
             maxToolCalls: 8,

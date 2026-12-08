@@ -100,26 +100,12 @@ describe("semantic judge boundary", () => {
 });
 
 describe("judgeSettings", () => {
-  it("records a short endpoint hash, not the URL, and treats equivalent URLs alike", () => {
-    const model = { provider: "fake", id: "judge", baseUrl: "https://judge.example.test/v1/" };
-    const settings = judgeSettings({ ...model, maxTokens: 2048 });
-    expect(settings).toEqual({
-      endpoint: expect.stringMatching(/^[0-9a-f]{12}$/),
-      maxOutputTokens: 2048,
+  it("records only the thinking level, since a connection keeps nothing else", () => {
+    expect(judgeSettings({ provider: "fake", id: "judge", thinkingLevel: "low" })).toEqual({
+      endpoint: null,
+      maxOutputTokens: null,
       reasoning: null,
-      thinkingLevel: null,
+      thinkingLevel: "low",
     });
-    expect(JSON.stringify(settings)).not.toContain("example");
-    expect(judgeSettings({ ...model, baseUrl: " HTTPS://Judge.example.test/v1" }).endpoint).toBe(
-      settings.endpoint,
-    );
-    expect(judgeSettings({ ...model, baseUrl: "https://other.example.test/v1" }).endpoint).not.toBe(
-      settings.endpoint,
-    );
-    expect(judgeSettings({ ...model, region: "eu" }).endpoint).not.toBe(settings.endpoint);
-    expect(judgeSettings({ ...model, zeroDataRetention: true }).endpoint).not.toBe(
-      settings.endpoint,
-    );
-    expect(judgeSettings({ provider: "fake", id: "judge" }).endpoint).toBeNull();
   });
 });

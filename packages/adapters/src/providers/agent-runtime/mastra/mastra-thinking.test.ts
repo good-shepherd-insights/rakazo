@@ -1,8 +1,7 @@
-import type { LanguageModel, MastraModelConfig } from "@mastra/core/llm";
+import type { LanguageModel } from "@mastra/core/llm";
 import { resolveModelConfig } from "@mastra/core/llm";
 import type { AgentRunModel } from "@rakazo/adapter-kit";
 import { describe, expect, it, vi } from "vitest";
-import { modelEndpoint } from "../../../models/model-resolver.js";
 import { runProviderOptions } from "./mastra-thinking.js";
 
 const SENT = new Error("request recorded");
@@ -14,8 +13,8 @@ async function send(config: AgentRunModel, thinkingLevel: AgentRunModel["thinkin
     body = JSON.parse(String(init?.body));
     throw SENT;
   });
-  const endpoint = await modelEndpoint(config);
-  const model = (await resolveModelConfig(endpoint.router as MastraModelConfig)) as Extract<
+  const { provider: providerId, id: modelId, apiKey } = config;
+  const model = (await resolveModelConfig({ providerId, modelId, apiKey })) as Extract<
     LanguageModel,
     { specificationVersion: "v2" }
   >;
@@ -23,8 +22,7 @@ async function send(config: AgentRunModel, thinkingLevel: AgentRunModel["thinkin
     .doStream({
       prompt: [{ role: "user", content: [{ type: "text", text: "hi" }] }],
       // As the Mastra runtime passes them to every call.
-      maxOutputTokens: endpoint.model.maxTokens,
-      providerOptions: runProviderOptions(endpoint, thinkingLevel) as Parameters<
+      providerOptions: runProviderOptions({ ...config, thinkingLevel }) as Parameters<
         typeof model.doStream
       >[0]["providerOptions"],
     })
@@ -68,10 +66,5 @@ describe("a run's thinking level", () => {
   it("sends nothing at off, so the model's default applies", async () => {
     const config = { provider: "anthropic", id: "claude-opus-4-7", apiKey: "k" };
     expect((await atLevel(config, "off")).body.thinking).toBeUndefined();
-  });
-
-  it("sends a run's call within the model's reply limit", async () => {
-    const config = { provider: "openai", id: "gpt-5", apiKey: "k", maxTokens: 1234 };
-    expect((await atLevel(config, null)).body.max_output_tokens).toBe(1234);
   });
 });

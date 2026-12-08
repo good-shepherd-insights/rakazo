@@ -70,11 +70,6 @@ msgstr "{0, plural, other {Impor # Bot}}"
 msgid "{0, plural, one {Show all # picture} other {Show all # pictures}}"
 msgstr "{0, plural, other {Tampilkan semua # gambar}}"
 
-#. placeholder {0}: Math.ceil(oauth.expiresInSeconds / 60)
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "{0, plural, one {The code expires in about # minute.} other {The code expires in about # minutes.}}"
-msgstr "{0, plural, other {Kode kedaluwarsa dalam sekitar # menit.}}"
-
 #. placeholder {0}: file.name
 #: apps/web/src/pages/shell/composer/use-composer-actions.ts
 msgid "{0} (max {ATTACHMENT_MAX_COUNT} attachments)"
@@ -168,11 +163,6 @@ msgstr "{0}: {1}"
 #: apps/web/src/pages/settings/UsageSettingsPanel.tsx
 msgid "{0}: {1} tokens"
 msgstr "{0}: {1} token"
-
-#. placeholder {0}: Math.round(used)
-#: apps/web/src/components/billing/PlanUsage.tsx
-msgid "{0}% used"
-msgstr "{0}% terpakai"
 
 #: apps/mobile/app/(settings)/messaging.tsx
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
@@ -732,10 +722,6 @@ msgstr "{title}, disimpan sebagai {savedAs}"
 msgid "{toolCount, plural, one {# tool} other {# tools}}"
 msgstr "{toolCount, plural, other {# alat}}"
 
-#: apps/mobile/app/(settings)/account.tsx
-msgid "{used}% used"
-msgstr "{used}% terpakai"
-
 #: apps/mobile/components/vault/vault-item-editor.tsx
 msgid "{variable} is reserved. Choose another name."
 msgstr "{variable} sudah dicadangkan. Pilih nama lain."
@@ -868,10 +854,6 @@ msgstr "1 ruang"
 #: apps/mobile/components/inbox/unread-jump-overlay.tsx
 msgid "1 unread"
 msgstr "1 belum dibaca"
-
-#: apps/mobile/app/(settings)/model-connection.tsx
-msgid "2. Get a sign-in code"
-msgstr "2. Dapatkan kode masuk"
 
 #: apps/mobile/lib/inbox/inbox-swipe.ts
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
@@ -1645,10 +1627,6 @@ msgstr "Terjawab"
 msgid "Answered: {answer}"
 msgstr "Dijawab: {answer}"
 
-#: apps/web/src/pages/onboarding/use-onboarding-model.ts
-msgid "Anthropic API"
-msgstr "Anthropic API"
-
 #: apps/mobile/components/models/compatible-endpoint-form.tsx
 #: apps/web/src/pages/model-settings/compatible-model-fields.tsx
 msgid "Anthropic Messages"
@@ -1690,7 +1668,6 @@ msgstr "Apa pun yang menggunakan kunci ini akan berhenti berfungsi."
 #: apps/web/src/components/messages/SecretAskCard.tsx
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
 #: apps/web/src/components/vault/kinds.tsx
-#: apps/web/src/lib/models/localized-provider-hint.ts
 #: apps/web/src/pages/model-settings/compatible-key-field.tsx
 #: apps/web/src/pages/model-settings/connection-controls.tsx
 #: apps/web/src/pages/model-settings/deployment-model-settings.tsx
@@ -2686,10 +2663,6 @@ msgstr "Mengobrol dengan {0}"
 msgid "Chat with your bots from other apps."
 msgstr "Mengobrol dengan bot Anda dari aplikasi lain."
 
-#: packages/adapters/src/models/model-provider-registry.ts
-msgid "ChatGPT subscription"
-msgstr "Langganan ChatGPT"
-
 #: apps/web/src/pages/shell/app-rail.tsx
 #: packages/i18n/src/identity-display.ts
 msgid "Chats"
@@ -2875,10 +2848,6 @@ msgstr "Klaim"
 msgid "Claim {address}"
 msgstr "Klaim {address}"
 
-#: packages/adapters/src/models/model-provider-registry.ts
-msgid "Claude subscription"
-msgstr "Langganan Claude"
-
 #: apps/mobile/app/computer.tsx
 #: apps/web/src/pages/shell/computers/computer-panel.tsx
 msgid "Clean up"
@@ -3060,11 +3029,6 @@ msgstr "Kode"
 msgctxt "email sign-in"
 msgid "Code"
 msgstr "Kode"
-
-#: apps/mobile/app/(settings)/model-connection.tsx
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Code from {host}"
-msgstr "Kode dari {host}"
 
 #. placeholder {0}: headerName(group)
 #: apps/web/src/pages/shell/sidebar/sidebar-roster.tsx
@@ -3536,10 +3500,6 @@ msgstr "Percakapan, nama, memori, pencarian, serta ID bot dan Ruang dikirim untu
 msgid "Copied"
 msgstr "Disalin"
 
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Copied, open again"
-msgstr "Disalin, buka lagi"
-
 #: apps/mobile/app/(settings)/vault.tsx
 #: apps/mobile/components/cards/run-error-sheet.tsx
 #: apps/mobile/components/thread/message-row.tsx
@@ -3577,11 +3537,6 @@ msgstr "Salin {name}"
 #: apps/web/src/components/messages/markdown-copy.tsx
 msgid "Copy code"
 msgstr "Salin kode"
-
-#: apps/mobile/app/(settings)/model-connection.tsx
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Copy code and open"
-msgstr "Salin kode dan buka"
 
 #: apps/web/src/components/messages/markdown-copy.tsx
 msgid "Copy diagram source"
@@ -3841,10 +3796,6 @@ msgstr "Tidak dapat terhubung. Mulai ulang dari klien MCP Anda."
 msgid "Could not continue"
 msgstr "Tidak dapat melanjutkan"
 
-#: apps/mobile/lib/auth/use-subscription-sign-in.ts
-msgid "Could not copy the code. Try again."
-msgstr "Tidak dapat menyalin kode. Coba lagi."
-
 #: apps/mobile/app/page-share.tsx
 #: apps/mobile/app/pages.tsx
 msgid "Could not copy the link."
@@ -4039,10 +3990,6 @@ msgstr "Tidak dapat mengekspor obrolan"
 #: apps/web/src/components/audit/AuditLog.tsx
 msgid "Could not export the log."
 msgstr "Tidak dapat mengekspor log."
-
-#: apps/mobile/lib/auth/use-subscription-sign-in.ts
-msgid "Could not finish sign-in"
-msgstr "Tidak dapat menyelesaikan proses masuk"
 
 #: apps/mobile/lib/calls/call-session.ts
 msgid "Could not hear that."
@@ -4353,17 +4300,9 @@ msgstr "Tidak dapat membuka gambar"
 msgid "Could not open message"
 msgstr "Tidak dapat membuka pesan"
 
-#: apps/mobile/app/(settings)/model-connection.tsx
-msgid "Could not open security settings. Try again."
-msgstr "Tidak dapat membuka pengaturan keamanan. Coba lagi."
-
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
 msgid "Could not open the bot"
 msgstr "Tidak dapat membuka bot"
-
-#: apps/mobile/lib/auth/use-subscription-sign-in.ts
-msgid "Could not open the sign-in page. Try again."
-msgstr "Tidak dapat membuka halaman masuk. Coba lagi."
 
 #: apps/mobile/app/meeting-transcript.tsx
 msgid "Could not open the transcript"
@@ -4793,10 +4732,6 @@ msgstr "Tidak dapat memulai MCP OAuth"
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
 msgid "Could not start OAuth"
 msgstr "Tidak dapat memulai OAuth"
-
-#: apps/mobile/lib/auth/use-subscription-sign-in.ts
-msgid "Could not start sign-in"
-msgstr "Tidak dapat memulai proses masuk"
 
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
 msgid "Could not start signing in"
@@ -5786,7 +5721,6 @@ msgstr "Selesai"
 #: apps/web/src/components/computers/ComputerCard.tsx
 #: apps/web/src/components/credential-providers/CredentialProvidersSection.tsx
 #: apps/web/src/components/messages/ToolActivityDisclosure.tsx
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
 #: apps/web/src/components/teach/SkillDraftCard.tsx
 #: apps/web/src/components/vault/VaultImport.tsx
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
@@ -6039,10 +5973,6 @@ msgstr "Masukkan URL HTTPS"
 #: apps/web/src/components/vault/VaultItemEditor.tsx
 msgid "Enter each site as an HTTPS address a login can be saved for."
 msgstr "Masukkan setiap situs sebagai alamat HTTPS yang dapat menyimpan info masuk."
-
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Enter this code at {host}"
-msgstr "Masukkan kode ini di {host}"
 
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
 msgid "Environment ID"
@@ -6476,18 +6406,9 @@ msgstr "Umum"
 msgid "Generate"
 msgstr "Buat"
 
-#: apps/mobile/app/(settings)/model-connection.tsx
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Get a new code"
-msgstr "Dapatkan kode baru"
-
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Get a setup link"
 msgstr "Dapatkan tautan penyiapan"
-
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Get a sign-in code"
-msgstr "Dapatkan kode masuk"
 
 #: apps/mobile/app/bot-profile.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
@@ -6938,10 +6859,6 @@ msgstr "Di obrolan ini"
 #: apps/mobile/app/(settings)/mcp-server.tsx
 msgid "In use"
 msgstr "Sedang digunakan"
-
-#: apps/mobile/app/(settings)/model-connection.tsx
-msgid "In your browser, sign in and paste this code when asked. Then return to Rakazo."
-msgstr "Di browser Anda, masuk lalu tempel kode ini saat diminta. Kemudian kembali ke Rakazo."
 
 #: apps/web/src/pages/shell/chat/message-cards.tsx
 msgid "Inbox & email"
@@ -8108,9 +8025,7 @@ msgstr "Model dari server"
 msgid "Monday"
 msgstr "Senin"
 
-#: apps/mobile/app/(settings)/account.tsx
 #: apps/mobile/app/(settings)/spending-limit.tsx
-#: apps/web/src/components/billing/PlanUsage.tsx
 #: apps/web/src/components/billing/SpendingLimitSettings.tsx
 #: packages/i18n/src/cron.ts
 msgid "Monthly"
@@ -9063,11 +8978,6 @@ msgstr "Buka {0}"
 msgid "Open {app}"
 msgstr "Buka {app}"
 
-#: apps/mobile/app/(settings)/model-connection.tsx
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Open {host}"
-msgstr "Buka {host}"
-
 #: apps/mobile/components/cards/ImportSetupCard.tsx
 #: apps/mobile/components/thread/message-bubble.tsx
 #: apps/web/src/pages/shell/bots/import-setup-card.tsx
@@ -9144,10 +9054,6 @@ msgstr "Buka foto {0} dari {1}"
 msgid "Open Rakazo"
 msgstr "Buka Rakazo"
 
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Open settings"
-msgstr "Buka pengaturan"
-
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Open the setup link from your server."
 msgstr "Buka tautan penyiapan dari server Anda."
@@ -9170,10 +9076,6 @@ msgstr "Buka pengaturan Voice"
 #: apps/web/src/pages/space/ScratchpadSection.tsx
 msgid "Open work"
 msgstr "Buka pekerjaan"
-
-#: apps/web/src/pages/onboarding/use-onboarding-model.ts
-msgid "OpenAI API"
-msgstr "OpenAI API"
 
 #: apps/mobile/components/models/compatible-endpoint-form.tsx
 #: apps/web/src/pages/model-settings/compatible-model-fields.tsx
@@ -9208,13 +9110,7 @@ msgstr "Nilai header opsional"
 msgid "Options for {app}"
 msgstr "Opsi untuk {app}"
 
-#: apps/mobile/app/(settings)/model-connection.tsx
-msgid "Or connect an API key"
-msgstr "Atau hubungkan kunci API"
-
 #: apps/mobile/app/(settings)/voice.tsx
-#: apps/web/src/pages/model-settings/connection-controls.tsx
-#: apps/web/src/pages/onboarding/model-step.tsx
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
 msgid "Or paste an API key"
 msgstr "Atau tempel kunci API"
@@ -9486,15 +9382,6 @@ msgstr "Kata sandi tidak cocok"
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
 msgid "Paste a replacement key"
 msgstr "Tempel kunci pengganti"
-
-#: apps/mobile/app/(settings)/model-connection.tsx
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Paste code"
-msgstr "Tempel kode"
-
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Paste the code it shows you"
-msgstr "Tempel kode yang ditampilkan"
 
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 msgid "Paste the reply"
@@ -10563,11 +10450,6 @@ msgstr "Diatur ulang"
 msgid "Resets {date}."
 msgstr "Direset pada {date}."
 
-#: apps/mobile/app/(settings)/account.tsx
-#: apps/web/src/components/billing/PlanUsage.tsx
-msgid "Resets in {reset}"
-msgstr "Direset dalam {reset}"
-
 #: apps/web/src/pages/shell/sidebar/sidebar-layout.tsx
 msgid "Resize bots sidebar"
 msgstr "Ubah ukuran bilah samping bot"
@@ -11408,11 +11290,6 @@ msgstr "Server: {title}"
 msgid "Server: {title}, unread chats in another organization"
 msgstr "Server: {title}, obrolan belum dibaca di organisasi lain"
 
-#: apps/mobile/app/(settings)/account.tsx
-#: apps/web/src/components/billing/PlanUsage.tsx
-msgid "Session"
-msgstr "Sesi"
-
 #: apps/web/src/pages/settings/OrganizationVaultSettings.tsx
 msgid "Session saved"
 msgstr "Sesi disimpan"
@@ -11673,22 +11550,17 @@ msgstr "Tampilkan kunci Webhook"
 msgid "Sidebar density"
 msgstr "Kepadatan bilah sisi"
 
-#: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/mobile/app/(settings)/plugin.tsx
 #: apps/mobile/app/sign-in.tsx
 #: apps/mobile/components/inbox/inbox-error-state.tsx
 #: apps/mobile/components/integrations/connected-apps.tsx
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
-#: apps/web/src/lib/models/localized-provider-hint.ts
 #: apps/web/src/pages/auth/Auth.tsx
-#: apps/web/src/pages/model-settings/connection-controls.tsx
-#: apps/web/src/pages/onboarding/use-onboarding-model.ts
 #: apps/web/src/pages/plugins/manage-view.tsx
 #: apps/web/src/pages/settings/OrganizationVaultSettings.tsx
 msgid "Sign in"
 msgstr "Masuk"
 
-#: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/mobile/components/models/model-providers.tsx
 #: apps/mobile/components/settings/account-deletion.tsx
 #: apps/mobile/components/vault/confirm-identity.tsx
@@ -11696,7 +11568,6 @@ msgstr "Masuk"
 #: apps/web/src/components/account/AccountAccess.tsx
 #: apps/web/src/components/account/ConfirmIdentityDialog.tsx
 #: apps/web/src/lib/auth/passkeys.ts
-#: apps/web/src/pages/model-settings/connection-controls.tsx
 #: apps/web/src/pages/model-settings/providers-section.tsx
 #: packages/i18n/src/user-error.ts
 msgid "Sign in again"
@@ -11705,14 +11576,6 @@ msgstr "Masuk lagi"
 #: apps/mobile/lib/thread/send/unsent-send-warning.ts
 msgid "Sign in anyway"
 msgstr "Tetap masuk"
-
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Sign in at {host}"
-msgstr "Masuk di {host}"
-
-#: apps/mobile/app/(settings)/model-connection.tsx
-msgid "Sign in at {host}, then paste the code it shows you here."
-msgstr "Masuk di {host}, lalu tempel kode yang ditampilkan di sini."
 
 #. placeholder {0}: descriptor.displayName
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
@@ -11879,10 +11742,6 @@ msgstr "Lewati"
 #: packages/i18n/src/image-skip.ts
 msgid "Skip {name} for the model"
 msgstr "Lewati {name} untuk model"
-
-#: apps/web/src/lib/models/localized-provider-hint.ts
-msgid "Skip or deploy key"
-msgstr "Lewati atau deploy key"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting-status.ts
@@ -12118,11 +11977,6 @@ msgstr "Beri bintang di GitHub"
 msgid "Start"
 msgstr "Mulai"
 
-#: apps/mobile/app/(settings)/model-connection.tsx
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Start over"
-msgstr "Mulai ulang"
-
 #: apps/web/src/components/teach/TeachComputerOverlay.tsx
 msgid "Start recording"
 msgstr "Mulai merekam"
@@ -12148,8 +12002,6 @@ msgstr "Dimulai terlambat {count} mnt"
 msgid "Starting"
 msgstr "Memulai"
 
-#: apps/mobile/app/(settings)/model-connection.tsx
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
 #: apps/web/src/components/teach/TeachComputerOverlay.tsx
 #: apps/web/src/lib/chat/roster-status.ts
 msgid "Starting…"
@@ -12238,19 +12090,10 @@ msgstr "subjek"
 msgid "Subject"
 msgstr "Subjek"
 
-#: apps/mobile/app/(settings)/model-connection.tsx
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Submit"
-msgstr "Kirim"
-
 #: apps/mobile/app/(settings)/integrations.tsx
 #: apps/web/src/pages/plugins/plugin-browse.tsx
 msgid "Submit a plugin"
 msgstr "Kirim plugin"
-
-#: apps/mobile/lib/auth/use-subscription-sign-in.ts
-msgid "Subscription connected."
-msgstr "Langganan terhubung."
 
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
 msgid "Summaries"
@@ -12708,11 +12551,6 @@ msgstr "Tindakan ini tidak dapat dibatalkan."
 msgid "This cannot be undone."
 msgstr "Tindakan ini tidak dapat dibatalkan."
 
-#: apps/mobile/lib/auth/use-subscription-sign-in.ts
-#: apps/web/src/lib/models/use-model-oauth-signin.ts
-msgid "This code expired. Start again."
-msgstr "Kode ini telah kedaluwarsa. Mulai lagi."
-
 #: apps/web/src/pages/shell/host-computer-prompt.tsx
 msgid "this computer"
 msgstr "komputer ini"
@@ -12957,11 +12795,6 @@ msgstr "Ruang ini menyimpan brankasnya sendiri, jadi botnya tidak dapat mengguna
 #: packages/i18n/src/vault.ts
 msgid "This Space keeps its own vault. Its bots save and use items there, not here: open the Space's settings, then Vault."
 msgstr "Ruang ini menyimpan brankasnya sendiri. Botnya menyimpan dan menggunakan item di sana, bukan di sini: buka pengaturan Ruang, lalu Brankas."
-
-#: apps/mobile/app/(settings)/model-connection.tsx
-#: apps/web/src/pages/model-settings/connection-controls.tsx
-msgid "This subscription sign-in is not available in Rakazo yet. Use a deployment credential or choose another provider."
-msgstr "Masuk dengan langganan ini belum tersedia di Rakazo. Gunakan kredensial penerapan atau pilih penyedia lain."
 
 #: apps/mobile/app/(settings)/bot-template.tsx
 msgid "This template is no longer available."
@@ -13504,7 +13337,6 @@ msgstr "URL"
 
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/pages/settings/settings-nav.ts
-#: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
 msgid "Usage"
 msgstr "Penggunaan"
 
@@ -13795,14 +13627,6 @@ msgstr "Menunggu izin masuk"
 msgid "Waiting for this bot’s response."
 msgstr "Menunggu respons bot ini."
 
-#: apps/web/src/components/models/SubscriptionSignInSteps.tsx
-msgid "Waiting for you to sign in"
-msgstr "Menunggu Anda masuk"
-
-#: apps/mobile/app/(settings)/model-connection.tsx
-msgid "Waiting for you to sign in. The code expires in about {minutes} minutes."
-msgstr "Menunggu Anda masuk. Kode kedaluwarsa dalam sekitar {minutes} menit."
-
 #: apps/mobile/lib/vault/credential-providers.ts
 #: apps/web/src/components/credential-providers/CredentialProvidersSection.tsx
 msgid "Waiting for your provider"
@@ -13855,9 +13679,7 @@ msgstr "Hari kerja"
 msgid "Weekends"
 msgstr "Akhir pekan"
 
-#: apps/mobile/app/(settings)/account.tsx
 #: apps/mobile/app/(settings)/spending-limit.tsx
-#: apps/web/src/components/billing/PlanUsage.tsx
 #: apps/web/src/components/billing/SpendingLimitSettings.tsx
 msgid "Weekly"
 msgstr "Mingguan"

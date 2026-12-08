@@ -162,7 +162,7 @@ async function prepareModel(
   if (input.apiKey) {
     await verifyKey(deps, provider.id, input.modelId, input.apiKey, signal);
     const sealed = await deps.secrets.put(
-      JSON.stringify({ kind: "api_key", key: input.apiKey }),
+      input.apiKey,
       {
         operationId: "deployment-model",
         traceId: "deployment-model",

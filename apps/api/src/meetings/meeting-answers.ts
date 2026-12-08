@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { AgentRunRequest, AgentRuntime } from "@rakazo/adapter-kit";
-import { estimateTextTokens, listModelCatalog } from "@rakazo/adapters";
+import { estimateTextTokens } from "@rakazo/adapters";
 import type { Actor, MeetingTurn } from "@rakazo/contracts";
 import { anySignal, ClientError, deadlineSignal, MISSING_MODEL_RUN_ERROR } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
@@ -14,7 +14,7 @@ import {
 } from "./meeting-answers.prompt.js";
 
 const MAX_CONTEXT_TOKENS = 40_000;
-const UNKNOWN_MODEL_CONTEXT_TOKENS = 16_384;
+const MEETING_CONTEXT_TOKENS = 16_384;
 const MAX_REPLY_TOKENS = 1_024;
 const MAX_EXCERPTS = 12;
 const MAX_EVIDENCE_CHARS = 720;
@@ -43,16 +43,8 @@ export function createMeetingAnswers(deps: MeetingAnswerDeps) {
     if (deps.offline) return "The launch draft is due Friday. Sam will check the final copy.";
     const scope = { userId: actor.userId, spaceId: actor.spaceId, botId };
     const model = await resolveMeetingModel(deps, scope);
-    const catalog = listModelCatalog().find(
-      (entry) => entry.provider === model.provider && entry.id === model.id,
-    );
-    const contextWindow =
-      model.contextWindow ?? catalog?.contextWindow ?? UNKNOWN_MODEL_CONTEXT_TOKENS;
-    const outputTokens = Math.min(
-      model.maxTokens ?? catalog?.maxTokens ?? MAX_REPLY_TOKENS,
-      MAX_REPLY_TOKENS,
-      Math.max(1, Math.floor(contextWindow / 4)),
-    );
+    const contextWindow = MEETING_CONTEXT_TOKENS;
+    const outputTokens = Math.min(MAX_REPLY_TOKENS, Math.max(1, Math.floor(contextWindow / 4)));
     // Leave room for the runtime's message framing and differences between provider tokenizers.
     const inputTokens = Math.min(
       MAX_CONTEXT_TOKENS,
@@ -85,19 +77,13 @@ export function createMeetingAnswers(deps: MeetingAnswerDeps) {
               meetingEvidenceInstructions(evidenceChars),
               meetingTranscriptPrompt(encodedQuestion, chunk),
               evidenceSchema,
-              Math.min(outputTokens, tokensPerExcerpt),
             );
             return limitEvidence(evidence, tokensPerExcerpt);
           }),
         );
         answerPrompt = meetingEvidencePrompt(question, notes.filter(Boolean));
       }
-      const { answer } = await run(
-        MEETING_ANSWER_INSTRUCTIONS,
-        answerPrompt,
-        answerSchema,
-        outputTokens,
-      );
+      const { answer } = await run(MEETING_ANSWER_INSTRUCTIONS, answerPrompt, answerSchema);
       return answer;
     } finally {
       stop.abort();
@@ -107,7 +93,6 @@ export function createMeetingAnswers(deps: MeetingAnswerDeps) {
       instructions: string,
       prompt: string,
       schema: T,
-      maxTokens: number,
     ): Promise<z.infer<T>> {
       budget.throwIfAborted();
       const id = `meeting-answer:${randomUUID()}`;
@@ -123,7 +108,7 @@ export function createMeetingAnswers(deps: MeetingAnswerDeps) {
           botId,
           runId: id,
           threadId: id,
-          model: { ...model, maxTokens },
+          model,
           prompt,
           instructions,
           history: [],

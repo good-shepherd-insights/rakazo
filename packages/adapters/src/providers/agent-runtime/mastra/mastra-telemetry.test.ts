@@ -15,7 +15,6 @@ import { APICallError } from "ai";
 import { convertArrayToReadableStream, MockLanguageModelV4 } from "ai/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createAgentRuntime, shutdownTelemetry } from "../../../runtime/agent-runtime-factory.js";
-import type { RuntimeModelEndpoint } from "../../../runtime/runtime-model.js";
 import type { Traces } from "../../../telemetry/traces.js";
 import { MastraAgentRuntime } from "./mastra-runtime.js";
 
@@ -95,22 +94,6 @@ it("flushes the traces of the Mastra runtime it built as the process stops, quie
 describe("traces", () => {
   afterEach(() => vi.unstubAllEnvs());
 
-  const endpoint: RuntimeModelEndpoint = {
-    provider: "test",
-    modelId: "m",
-    router: undefined,
-    providerOptions: {},
-    model: {
-      id: "m",
-      name: "m",
-      provider: "test",
-      baseUrl: "http://127.0.0.1:1",
-      reasoning: false,
-      input: ["text"],
-      contextWindow: 128_000,
-      maxTokens: 4096,
-    },
-  };
   const usage = {
     inputTokens: { total: 10, noCache: 10, cacheRead: 0, cacheWrite: 0 },
     outputTokens: { total: 5, text: 5, reasoning: 0 },
@@ -162,7 +145,7 @@ describe("traces", () => {
     });
     const model = retriedToolTurn();
     const runtime = new MastraAgentRuntime({
-      resolveModel: async () => ({ ...endpoint, router: model }),
+      model: () => model,
       traces: { provider: async () => provider, shutdown: () => provider.shutdown() },
     });
     const request = {

@@ -8,7 +8,6 @@ use RowText, SettingsChoice from "../models/models.contract"
 shape OrgModelProvider
   key: string
   title: string
-  customEndpoint: bool
 
 shape OrgModels
   scope: OrganizationScope
@@ -22,7 +21,6 @@ shape OrgModelDraft
   label: string
   modelId: string
   apiKey: string
-  baseUrl: string
 
 shape OrgModelChange
   scope: OrganizationScope
@@ -46,13 +44,12 @@ component OrganizationModelsPane
   state label = ""
   state modelId = ""
   state apiKey = ""
-  state baseUrl = ""
   derive current = models.loaded and sameOrganizationScope(models.scope, scope)
   derive busy = pending(changed) or pending(models)
   derive editing = sameOrganizationScope(editingFor, scope)
-  derive selected = match first(models.providers.filter(p => p.key == provider)) { case some(p) => p, case none => OrgModelProvider(key="", title="Choose a provider", customEndpoint=false) }
+  derive selected = match first(models.providers.filter(p => p.key == provider)) { case some(p) => p, case none => OrgModelProvider(key="", title="Choose a provider") }
   derive choices = models.providers.map(p => Choice(key=p.key, title=p.title))
-  derive canAdd = current and models.canManage and not busy and selected.key != "" and label.trim() != "" and modelId.trim() != "" and apiKey.trim().length >= 8 and (not selected.customEndpoint or baseUrl.trim() != "")
+  derive canAdd = current and models.canManage and not busy and selected.key != "" and label.trim() != "" and modelId.trim() != "" and apiKey.trim().length >= 8
   derive error = match changed { case some(r) => sameOrganizationScope(r.scope, scope) ? r.error : "", case none => "" }
   action reload
     refresh models
@@ -63,7 +60,6 @@ component OrganizationModelsPane
     label = ""
     modelId = ""
     apiKey = ""
-    baseUrl = ""
   action cancel
     editingFor = OrganizationScope(server="", email="", spaceId="")
     changed = none
@@ -73,20 +69,15 @@ component OrganizationModelsPane
       provider = value
       apiKey = ""
       modelId = ""
-      baseUrl = ""
   action editLabel(value: string)
     label = value
   action editModel(value: string)
     modelId = value
   action editKey(value: string)
     apiKey = value
-  action editUrl(value: string)
-    if baseUrl.trim() != "" and baseUrl.trim() != value.trim()
-      apiKey = ""
-    baseUrl = value
   action save
     if canAdd and editing
-      send changed = addOrganizationModel(scope, OrgModelDraft(provider=provider, label=label, modelId=modelId, apiKey=apiKey, baseUrl=baseUrl))
+      send changed = addOrganizationModel(scope, OrgModelDraft(provider=provider, label=label, modelId=modelId, apiKey=apiKey))
   action askRemove(item: Choice)
     if not busy
       removingFor = scope
@@ -132,10 +123,6 @@ component OrganizationModelsPane
             SettingsRow(label="Provider", first=true)
               SettingsChoice(id="organization-model-provider", optionTestId="organization-model-option", label="Provider",
                 choices=choices, selected=provider, selectedTitle=selected.title, disabled=busy, pick=chooseProvider)
-            if selected.customEndpoint
-              SettingsRow(label="Server URL", first=false)
-                FormInput(value=baseUrl, label="Server URL", placeholder="https://", kind="url",
-                  disabled=busy, edit=editUrl, submit=save, testId="organization-model-url")
             SettingsRow(label="Model ID", first=false)
               FormInput(value=modelId, label="Model ID", placeholder="", kind="text",
                   disabled=busy, edit=editModel, submit=save, testId="organization-model-id")

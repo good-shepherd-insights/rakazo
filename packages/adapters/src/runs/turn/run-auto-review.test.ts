@@ -20,14 +20,10 @@ vi.mock("../../models/model-selection.js", async (importOriginal) => ({
 }));
 vi.mock("./run-model.js", async (importOriginal) => ({
   ...(await importOriginal<typeof RunModel>()),
-  resolveModelKey: vi.fn(async () => ({
-    apiKey: "fixture-model-key",
-    projectId: "example-project",
-    region: "global",
-  })),
+  resolveModelKey: vi.fn(async () => ({ apiKey: "fixture-model-key" })),
 }));
 
-it("keeps project routing from the saved checker connection through the runtime request", async () => {
+it("passes the saved checker connection's key through the runtime request", async () => {
   const run = vi.fn(async function* (_request: AgentRunRequest) {
     yield { type: "done", text: '{"decision":"ask","reason":"Requires review."}' };
   });
@@ -68,11 +64,7 @@ it("keeps project routing from the saved checker connection through the runtime 
   );
   expect(result).toMatchObject({ decision: "ask" });
   expect(run).toHaveBeenCalledOnce();
-  expect(run.mock.calls[0]?.[0].model).toMatchObject({
-    projectId: "example-project",
-    region: "global",
-    apiKey: "fixture-model-key",
-  });
+  expect(run.mock.calls[0]?.[0].model).toMatchObject({ apiKey: "fixture-model-key" });
 });
 
 it("uses the member's own connection for a deployment checker", async () => {
@@ -336,49 +328,7 @@ const checkerDeps = {
   runtime: { describe: () => ({ capabilities: { scripted: false } }), run: vi.fn() },
 } as unknown as ExecutorDeps;
 
-it("keeps a decision-model checker on a data-retention connection to hosts that retain nothing", async () => {
-  vi.mocked(resolveModelKey).mockResolvedValueOnce({
-    apiKey: "fixture-model-key",
-    zeroDataRetention: true,
-  } as Awaited<ReturnType<typeof resolveModelKey>>);
-  const fetchMock = vi.fn<typeof fetch>(async () =>
-    Response.json({
-      answers: { decision: { type: "choice", choice: "pass", confidence: 0.99 } },
-    }),
-  );
-  vi.stubGlobal("fetch", fetchMock);
-  const provider = await autoReviewCheckerProvider(
-    checkerDeps,
-    reviewScope,
-    { memberChecker: true, registerSecrets: vi.fn() },
-    { provider: "openrouter", model: "typesafe/jev-1.14" },
-  );
-  await provider.review(reviewRequest, reviewContext);
-  expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toMatchObject({
-    model: "typesafe/jev-1.14",
-    provider: { zdr: true },
-  });
-});
-
-it("refuses a decision-model checker whose host cannot restrict data retention", async () => {
-  vi.mocked(resolveModelKey).mockResolvedValueOnce({
-    apiKey: "fixture-model-key",
-    zeroDataRetention: true,
-  } as Awaited<ReturnType<typeof resolveModelKey>>);
-  await expect(
-    autoReviewCheckerProvider(
-      checkerDeps,
-      reviewScope,
-      { memberChecker: true, registerSecrets: vi.fn() },
-      { provider: "typesafe", model: "jev-1.14" },
-    ),
-  ).rejects.toMatchObject({
-    code: "DATA_RETENTION_UNSUPPORTED",
-    message: expect.stringContaining("cannot restrict data retention"),
-  });
-});
-
-it("still builds a decision-model checker when data retention is not restricted", async () => {
+it("builds a decision-model checker", async () => {
   await expect(
     autoReviewCheckerProvider(
       checkerDeps,
@@ -387,25 +337,4 @@ it("still builds a decision-model checker when data retention is not restricted"
       { provider: "openrouter", model: "typesafe/jev-1.14" },
     ),
   ).resolves.toBeDefined();
-});
-
-it("passes the data retention choice to a language-model checker", async () => {
-  const run = vi.fn(async function* (_request: AgentRunRequest) {
-    yield { type: "done", text: '{"decision":"ask","reason":"Requires review."}' };
-  });
-  vi.mocked(resolveModelKey).mockResolvedValueOnce({
-    apiKey: "fixture-model-key",
-    zeroDataRetention: true,
-  } as Awaited<ReturnType<typeof resolveModelKey>>);
-  const provider = await autoReviewCheckerProvider(
-    {
-      ...checkerDeps,
-      runtime: { describe: () => ({ capabilities: { scripted: false } }), run },
-    } as unknown as ExecutorDeps,
-    reviewScope,
-    { memberChecker: true, registerSecrets: vi.fn() },
-    { provider: "openrouter", model: "example/model" },
-  );
-  await provider.review(reviewRequest, reviewContext);
-  expect(run.mock.calls[0]?.[0].model).toMatchObject({ zeroDataRetention: true });
 });

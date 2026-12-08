@@ -8,16 +8,13 @@ import type {
   AutoReviewProvider,
   AutoReviewRequest,
   AutoReviewResult,
-  CacheCapabilities,
 } from "@rakazo/adapter-kit";
 import type { AutoReviewJudgeDecision } from "@rakazo/core";
 import { isTimeoutError, redactSecrets } from "@rakazo/core";
 import { sitesInText } from "@rakazo/core/egress";
 import { z } from "zod";
 import { resolveDeploymentModel } from "../models/deployment-model.js";
-import { LOCAL_PROVIDER_ID, localModelIds } from "../models/local-provider-id.js";
 import { parseModelJson } from "../models/model-json.js";
-import { secretValuesToRedact } from "../models/model-secret.js";
 import {
   autoReviewInstructions,
   buildAutoReviewPrompt,
@@ -116,11 +113,6 @@ export function resolveAutoReviewChecker(
     return { provider: overrideProvider, model: overrideModel };
   }
 
-  const localIds = localModelIds(env);
-  if (localIds[0]) {
-    return { provider: LOCAL_PROVIDER_ID, model: localIds[0]! };
-  }
-
   const deployment = resolveDeploymentModel(env);
   if (!deployment.model) return null;
   return { provider: deployment.provider, model: deployment.model };
@@ -128,7 +120,7 @@ export function resolveAutoReviewChecker(
 
 /**
  * Whether the checker can actually run without a hosted vendor being required for core.
- * Local models count; otherwise the checker provider needs a deployment key or a user key.
+ * The checker provider needs a deployment key or a user key.
  */
 export function isAutoReviewCheckerConfigured(input: {
   env?: NodeJS.ProcessEnv;
@@ -140,7 +132,6 @@ export function isAutoReviewCheckerConfigured(input: {
   if (!checker) return false;
   if (checker.provider === JEV_AUTO_REVIEW_PROVIDER) return Boolean(typesafeApiKey(env));
   if (checker.provider === SCRIPTED_AUTO_REVIEW_PROVIDER) return true;
-  if (checker.provider === LOCAL_PROVIDER_ID) return localModelIds(env).length > 0;
 
   const decision = decisionModel(checker.provider, checker.model);
   if (decision?.deploymentApiKey(env)) return true;
@@ -398,21 +389,8 @@ export async function runAutoReviewJudge(
           model: {
             provider: input.checker.provider,
             id: input.checker.model,
-            apiKey: input.oauth ? undefined : input.apiKey,
-            accountId: input.accountId,
-            gatewayId: input.gatewayId,
-            projectId: input.projectId,
-            region: input.region,
-            zeroDataRetention: input.zeroDataRetention,
-            baseUrl: input.baseUrl,
-            headers: input.headers,
-            allowPrivateEndpoint: input.allowPrivateEndpoint,
-            cacheCapabilities: input.cacheCapabilities,
-            contextWindow: input.contextWindow,
-            maxTokens: input.maxTokens,
-            reasoning: input.reasoning,
+            apiKey: input.apiKey,
             thinkingLevel: input.checker.thinkingLevel ?? null,
-            oauth: input.oauth,
           },
         },
         {
@@ -440,12 +418,7 @@ export async function runAutoReviewJudge(
       const timedOut =
         timeoutSignal.aborted ||
         (input.signal?.aborted === true && isTimeoutError(input.signal.reason));
-      const secrets = secretValuesToRedact({
-        kind: "openai_compatible",
-        baseUrl: input.baseUrl ?? "",
-        apiKey: input.apiKey,
-        headers: input.headers,
-      });
+      const secrets = input.apiKey ? [input.apiKey] : [];
       const detail = timedOut
         ? timeoutSignal.aborted
           ? `timed out after ${timeoutMs}ms`
@@ -485,19 +458,6 @@ export type LlmAutoReviewOptions = {
   runtime: AgentRuntime;
   checker: AutoReviewChecker;
   apiKey?: string;
-  accountId?: string;
-  gatewayId?: string;
-  projectId?: string;
-  region?: string;
-  zeroDataRetention?: boolean;
-  baseUrl?: string;
-  headers?: Record<string, string>;
-  allowPrivateEndpoint?: boolean;
-  cacheCapabilities?: CacheCapabilities;
-  contextWindow?: number;
-  maxTokens?: number;
-  reasoning?: boolean;
-  oauth?: AgentRunModel["oauth"];
   runId: string;
   spaceId: string;
   userId: string;

@@ -120,10 +120,7 @@ describe.skipIf(!enabled)("persisted source-verified history followups", () => {
             connection: {
               provider: model.model.provider,
               modelId: model.model.id,
-              baseUrl: model.baseUrl,
               apiKey: key,
-              contextWindow: 1_000_000,
-              maxTokens: 4096,
             },
             timeoutMs: 30_000,
             maxToolCalls: 2,

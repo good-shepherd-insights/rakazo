@@ -50,9 +50,7 @@ function setup(options: { row?: Row | null } = {}) {
       id: "record",
       ciphertext: `sealed-${++sealed}`,
     })),
-    load: vi.fn(async (_ref: string, _context: unknown) =>
-      JSON.stringify({ kind: "api_key", key: "fake-saved-key" }),
-    ),
+    load: vi.fn(async (_ref: string, _context: unknown) => "fake-saved-key"),
     delete: vi.fn(async () => undefined),
     isRemote: () => false,
   };
@@ -91,11 +89,9 @@ describe("the model an admin sets for everyone", () => {
       { provider: "anthropic", id: "claude-sonnet-5", apiKey: "fake-admin-key" },
       expect.anything(),
     );
-    expect(secrets.put).toHaveBeenCalledWith(
-      JSON.stringify({ kind: "api_key", key: "fake-admin-key" }),
-      expect.anything(),
-      { recordId: "deployment-model" },
-    );
+    expect(secrets.put).toHaveBeenCalledWith("fake-admin-key", expect.anything(), {
+      recordId: "deployment-model",
+    });
     expect(row()).toEqual({
       deploymentModelProvider: "anthropic",
       deploymentModelId: "claude-sonnet-5",

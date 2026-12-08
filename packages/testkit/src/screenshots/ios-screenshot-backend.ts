@@ -6,7 +6,7 @@ import {
   ComposioConnector,
   EmailEmulator,
   FakeComposioClient,
-  listModelCatalog,
+  MastraGatewayRegistry,
   MessagingTeamChatEmulator,
   ThirdPartyConnectorEmulator,
 } from "@rakazo/adapters";
@@ -66,7 +66,9 @@ export async function startIosScreenshotBackend(input: {
     email: new EmailEmulator(),
     // A chat app, so Messaging and its conversations appear.
     messaging: new MessagingTeamChatEmulator({ provider: "slack" }),
-    modelConnectionFetch: createModelConnectionFixtureFetch(listModelCatalog()),
+    modelConnectionFetch: createModelConnectionFixtureFetch(
+      MastraGatewayRegistry.getInstance().getProviderConfig("openrouter")?.models ?? [],
+    ),
     remoteConnectors: { fetch: marketplace.fetch, resolveHostname: thirdParties.resolveHostname },
     pluginRepoFetcher: marketplace.repo,
     pluginMarketplaceRead: marketplace.index,

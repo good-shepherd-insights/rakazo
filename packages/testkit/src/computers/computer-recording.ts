@@ -11,11 +11,11 @@ import {
   browserNavigateFromTool,
   browserSnapshotFromTool,
   builtinAgentTools,
-  createAgentRuntime,
   observationToolResult,
 } from "@rakazo/adapters";
 import type { ModelEmulatorRequest, ModelEmulatorStep } from "../model-emulator.js";
 import { startModelEmulator } from "../model-emulator.js";
+import { agentRuntimeUnderTest } from "../runtime/agent-runtime-under-test.js";
 import { computerReplayContext, controlsInTree, waitForReplayFile } from "./computer-replay.js";
 import {
   CONTACTS_CSV,
@@ -142,7 +142,7 @@ export async function executeContactsJourney(
   recorder: ReturnType<typeof createContactsRecorder>,
   context: AdapterContext,
 ) {
-  for await (const _event of (await createAgentRuntime("mastra")).run(
+  for await (const _event of (await agentRuntimeUnderTest()).run(
     {
       botId: context.botId!,
       threadId: "fixture-thread",

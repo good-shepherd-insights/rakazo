@@ -1,13 +1,5 @@
-import type { Bot, ModelApiProtocol, ModelCatalogEntry, ModelSettings } from "@rakazo/contracts";
-import {
-  canonicalProviderId,
-  modelConnectionNames,
-  normalizeOpenAiCompatibleBaseUrl,
-  OPENAI_COMPATIBLE_PROVIDER_ID,
-  savedCompatibleEndpointMatches,
-  selectCompatibleModelCredential,
-  withConnectionName,
-} from "@rakazo/contracts";
+import type { Bot, ModelCatalogEntry } from "@rakazo/contracts";
+import { canonicalProviderId, modelConnectionNames, withConnectionName } from "@rakazo/contracts";
 import { listSearch } from "../primitives/list-search.js";
 
 /** Bots that pick their own model ignore the space default and its changes. */
@@ -17,28 +9,8 @@ export function botsWithOwnModel<T extends Pick<Bot, "modelProvider" | "modelId"
   return bots.filter((bot) => Boolean(bot.modelProvider && bot.modelId));
 }
 
-/** Effort choices an OpenAI-compatible endpoint stores when reasoning is enabled. */
-export const COMPATIBLE_THINKING_LEVELS = [
-  "minimal",
-  "low",
-  "medium",
-  "high",
-  "xhigh",
-  "max",
-] as const;
-
-/**
- * Effort choices by wire protocol. Anthropic Messages maps every level to a
- * budget, and the bundled budgets top out at the "high" level, so the two levels
- * above it are not offered for that protocol.
- */
-export function compatibleThinkingLevels(
-  apiProtocol: ModelApiProtocol | undefined,
-): readonly (typeof COMPATIBLE_THINKING_LEVELS)[number][] {
-  return apiProtocol === "anthropic-messages"
-    ? COMPATIBLE_THINKING_LEVELS.filter((level) => level !== "xhigh" && level !== "max")
-    : COMPATIBLE_THINKING_LEVELS;
-}
+/** Every effort a thinking model can be set to. */
+const COMPATIBLE_THINKING_LEVELS = ["low", "medium", "high", "xhigh", "max"] as const;
 
 const THINKING_LEVELS = ["off", ...COMPATIBLE_THINKING_LEVELS] as const;
 
@@ -72,13 +44,7 @@ export function clampCatalogThinkingLevel(
   return null;
 }
 
-export const POPULAR_MODEL_PROVIDER_IDS = [
-  "openai-codex",
-  "anthropic",
-  "openai",
-  "openrouter",
-  "google",
-] as const;
+export const POPULAR_MODEL_PROVIDER_IDS = ["anthropic", "openai", "openrouter", "google"] as const;
 
 const DEFAULT_PROVIDER_COUNT = POPULAR_MODEL_PROVIDER_IDS.length;
 const POPULAR_MODEL_PROVIDER_IDS_LIST: readonly string[] = POPULAR_MODEL_PROVIDER_IDS;
@@ -164,8 +130,6 @@ type CatalogModelRef = {
   id: string;
   label: string;
   providerName?: string;
-  subscriptionName?: string;
-  auth?: ModelCatalogEntry["auth"];
   placeholder?: boolean;
   images?: boolean;
   /** The connections that serve the model, when not every connection of its provider does. */
@@ -179,10 +143,6 @@ type CredentialModelRef = {
   provider: string;
   label: string;
   modelId?: string | null;
-  enabledModelIds?: readonly string[] | null;
-  modelSettings?: Readonly<Record<string, ModelSettings>>;
-  /** The enabled compatible models that read images, as the server runs them. */
-  visionModelIds?: readonly string[];
   isDefault?: boolean;
   preferenceRank?: number;
 };
@@ -288,7 +248,7 @@ function catalogChoices(
   });
 }
 
-/** The connected credential that runs `modelId`: an enabled id or the connection default. */
+/** The connected credential that runs `modelId`: the connection whose default it is. */
 export function credentialForModel<C extends CredentialModelRef>(
   credentials: readonly C[],
   provider: string | null | undefined,
@@ -301,28 +261,7 @@ export function credentialForModel<C extends CredentialModelRef>(
       Number(Boolean(right.isDefault)) - Number(Boolean(left.isDefault)) ||
       (left.preferenceRank ?? Infinity) - (right.preferenceRank ?? Infinity),
   );
-  const matching = preferences.filter((credential) => credential.modelId === modelId);
-  const preferred =
-    preferences.find(
-      (credential) =>
-        credential.isDefault || credential.preferenceRank !== undefined || credential.modelId,
-    ) ?? candidates[0];
-  const selected = matching.find((credential) => credential.isDefault) ?? matching[0] ?? preferred;
-  if (provider !== "openai-compatible")
-    return (
-      matching[0] ?? candidates.find((credential) => credential.enabledModelIds?.includes(modelId))
-    );
-  if (!selected) return undefined;
-  const refs = candidates.map((credential) => ({
-    credential,
-    defaultModel: credential.modelId,
-    enabledModelIds: credential.enabledModelIds,
-  }));
-  return selectCompatibleModelCredential(
-    refs.find((ref) => ref.credential === selected)!,
-    refs,
-    modelId,
-  )?.credential;
+  return preferences.find((credential) => credential.modelId === modelId);
 }
 
 /**
@@ -378,7 +317,6 @@ export function connectedModelChoices(
   const ownRows = (credential: CredentialModelRef) =>
     options.byConnection === true &&
     Boolean(credential.id) &&
-    credential.provider !== OPENAI_COMPATIBLE_PROVIDER_ID &&
     (connectionCount.get(canonicalProviderId(credential.provider)) ?? 0) > 1;
   for (const credential of credentials) {
     const allProviderModels = modelsByProvider.get(canonicalProviderId(credential.provider)) ?? [];
@@ -396,24 +334,10 @@ export function connectedModelChoices(
     const resolvedInCatalog = allProviderModels.some(
       (entry) => resolveSelectableModelId(allProviderModels, entry.provider, entry.id) === resolved,
     );
-    const enabled = (credential.enabledModelIds ?? []).map((id) => id.trim()).filter(Boolean);
     const next: ConnectedModelChoice[] =
-      enabled.length > 0
-        ? enabled.map((id) => {
-            const known = providerModels.find((entry) => entry.id === id)?.images;
-            const own = credential.modelSettings?.[id]?.images;
-            const served = credential.visionModelIds?.includes(id);
-            return {
-              ...freeFormChoice(credential, id),
-              images:
-                credential.provider === OPENAI_COMPATIBLE_PROVIDER_ID
-                  ? (served ?? own ?? known)
-                  : (known ?? own),
-            };
-          })
-        : raw && !resolvedInCatalog
-          ? [freeFormChoice(credential, resolved || raw)]
-          : catalogChoices(providerModels, credential.preserveModelOrder);
+      raw && !resolvedInCatalog
+        ? [freeFormChoice(credential, resolved || raw)]
+        : catalogChoices(providerModels, credential.preserveModelOrder);
     choices.push(
       ...(ownRows(credential)
         ? next.map((choice) => ({
@@ -433,7 +357,7 @@ export function connectedModelChoices(
     const models = modelsByProvider.get(canonicalProviderId(choice.provider)) ?? [];
     const exact = models.find((entry) => entry.id === choice.modelId);
     const entry = exact ?? models[0];
-    if (!entry || (!entry.subscriptionName && !choice.credentialId)) return choice;
+    if (!entry || !choice.credentialId) return choice;
     const serving = connectionForModelChoice(credentials, choice);
     const { connectionName: providerLabel } = modelConnectionNames(entry, serving);
     return {
@@ -682,68 +606,6 @@ export function filterModelChoices<C extends ChatModelChoice>(
   query: string,
 ): readonly C[] {
   return listSearch(choices, query, { text: modelChoiceSearchText }).visible;
-}
-
-type SavedCompatibleModels = { baseUrl?: string; enabledModelIds?: readonly string[] };
-
-/** The server's endpoint form; half-typed text that is not a URL yet compares as trimmed text. */
-function comparableBaseUrl(baseUrl: string): string {
-  try {
-    return normalizeOpenAiCompatibleBaseUrl(baseUrl);
-  } catch {
-    return baseUrl.trim();
-  }
-}
-
-/** The saved enabled ids, but only while the form still points at the saved endpoint. */
-export function savedCompatibleModelIds(
-  credential: SavedCompatibleModels | undefined,
-  baseUrl: string,
-): string[] {
-  if (
-    !credential?.enabledModelIds ||
-    comparableBaseUrl(credential.baseUrl ?? "") !== comparableBaseUrl(baseUrl)
-  ) {
-    return [];
-  }
-  return [...credential.enabledModelIds];
-}
-
-/** A key can survive an edit only when it still targets the same endpoint. */
-export function sameCompatibleModelEndpoint(previous: string, next: string): boolean {
-  if (previous.trim() === next.trim()) return true;
-  try {
-    return savedCompatibleEndpointMatches(next, normalizeOpenAiCompatibleBaseUrl(previous));
-  } catch {
-    return false;
-  }
-}
-
-/** One row per model the endpoint may run: saved ids, then local ticks. */
-export function compatibleModelRows(
-  savedIds: readonly string[],
-  enabledIds: readonly string[],
-): string[] {
-  return [...new Set([...savedIds, ...enabledIds])];
-}
-
-export function toggleEnabledModelId(
-  enabledIds: readonly string[],
-  id: string,
-  enabled: boolean,
-): string[] {
-  return enabled ? [...new Set([...enabledIds, id])] : enabledIds.filter((entry) => entry !== id);
-}
-
-/**
- * Whether "Use this model" may switch the default to `modelId`. The server
- * refuses ids outside a saved list; an unread list (undefined) is not checked.
- */
-export function canUseCompatibleModelAsDefault(
-  savedIds: readonly string[] | undefined,
-  modelId: string,
-): boolean {
-  return savedIds === undefined || savedIds.includes(modelId);
 }
 
 export const modelCatalogSearchText = (entry: ModelCatalogEntry) => [

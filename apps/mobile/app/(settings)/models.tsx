@@ -1,14 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
-import {
-  canonicalProviderId,
-  compatibleEndpointPresets,
-  OPENAI_COMPATIBLE_PROVIDER_ID,
-  providerDisplayName,
-  savedCompatibleEndpointMatches,
-} from "@rakazo/contracts";
+import { canonicalProviderId, providerDisplayName } from "@rakazo/contracts";
 import { isFirstModelConnection, popularModelProvidersFirst } from "@rakazo/core";
 import { fetchFresh } from "@rakazo/core/query";
-import { localizeModelEntry } from "@rakazo/i18n/model-provider";
 import { bestEffort } from "@rakazo/logging/best-effort";
 import { isCancelledError, useQuery } from "@tanstack/react-query";
 import type { Href } from "expo-router";
@@ -167,7 +160,6 @@ export default function Models() {
   const connectRoute = (provider: ConnectableProvider, intent: ModelConnectIntent) =>
     connectionRoute({
       provider: provider.id,
-      baseUrl: provider.baseUrl,
       credentialId: null,
       target,
       ...intent,
@@ -182,25 +174,17 @@ export default function Models() {
       }),
     );
 
-  const manageModel = (credential: MobileModelCredential, modelId: string) =>
-    router.push({
-      pathname: "/model-settings",
-      params: { credentialId: credential.id, modelId, ...(spaceId ? { spaceId } : {}) },
-    });
-
-  /** Every provider, popular first, plus the hosted presets of the compatible one. */
+  /** Every provider, popular first. */
   const allProviders = (() => {
     const grouped = new Map<string, ConnectableProvider>();
     for (const entry of catalog) {
       if (grouped.has(entry.provider)) continue;
       grouped.set(entry.provider, {
         id: entry.provider,
-        name: providerDisplayName(localizeModelEntry(entry)),
+        name: providerDisplayName(entry),
       });
     }
     const all = [...grouped.values()];
-    for (const preset of compatibleEndpointPresets(catalog))
-      all.push({ id: OPENAI_COMPATIBLE_PROVIDER_ID, name: preset.name, baseUrl: preset.baseUrl });
     return popularModelProvidersFirst(
       all,
       (provider) => provider.id,
@@ -211,21 +195,10 @@ export default function Models() {
   // Deployment-funded providers stay listed so people can still add their own key.
   const providers = (() => {
     const connected = new Set(credentials.map((entry) => canonicalProviderId(entry.provider)));
-    const savedPreset = (baseUrl: string) =>
-      credentials.some(
-        (entry) =>
-          entry.provider === OPENAI_COMPATIBLE_PROVIDER_ID &&
-          savedCompatibleEndpointMatches(entry.baseUrl ?? "", baseUrl),
-      );
-    return allProviders.filter((provider) =>
-      provider.baseUrl
-        ? !savedPreset(provider.baseUrl)
-        : !connected.has(canonicalProviderId(provider.id)),
-    );
+    return allProviders.filter((provider) => !connected.has(canonicalProviderId(provider.id)));
   })();
 
-  const providerKey = (provider: ConnectableProvider) =>
-    `connect:${provider.id}:${provider.baseUrl ?? ""}`;
+  const providerKey = (provider: ConnectableProvider) => `connect:${provider.id}`;
   /** Adds a connection, even for a provider that has one, without touching any list. */
   function addProvider() {
     pushModelPicker({
@@ -242,7 +215,6 @@ export default function Models() {
         return provider
           ? connectionRoute({
               provider: provider.id,
-              baseUrl: provider.baseUrl,
               credentialId: null,
               makeDefault: false,
               target,
@@ -293,7 +265,6 @@ export default function Models() {
     pickerRoute,
     connectRoute,
     onManage: manage,
-    onManageModel: manageModel,
     userId: me?.userId ?? "",
     spaceId: target.scope === "space" ? target.spaceId : (me?.spaceId ?? ""),
     scope: target.scope,

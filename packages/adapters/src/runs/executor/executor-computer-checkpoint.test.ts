@@ -438,16 +438,7 @@ beforeEach(() => {
   vi.mocked(resolveConnectedRunModel).mockClear();
 });
 
-it.each([
-  { provider: "google" },
-  { id: "other-model" },
-  { connectionId: "other-account" },
-  {
-    oauth: {
-      credential: { type: "oauth" as const, access: "fixture", refresh: "fixture", expires: 1 },
-    },
-  },
-])(
+it.each([{ provider: "google" }, { id: "other-model" }, { connectionId: "other-account" }])(
   "fails the run once for mismatched saved credentials %j without consulting current B",
   async (override) => {
     const f = paused();

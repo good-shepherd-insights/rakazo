@@ -33,16 +33,6 @@ const RUNTIME_PACKAGES = {
 };
 
 /**
- * Model packages every provider folder shares, like the AI SDK: code-sdk's subscription sign-ins
- * and their request signing. Only these narrow subpaths; its root pulls in agent-browser,
- * stagehand and memory, and stays the Mastra runtime's.
- */
-export const SHARED_MODEL_PACKAGES = /^@mastra\/code-sdk\/(?:auth|providers)\/[\w./-]+$/;
-
-/** Whether `spec` is a shared model package any folder may import as the model contract. */
-export const sharedModelImport = (spec) => SHARED_MODEL_PACKAGES.test(spec);
-
-/**
  * The one runtime module other code may import: Mastra's bundled model registry (model ids, hosts,
  * image and reasoning support), which model listing, the model resolver and vision checks read.
  * It only reads `@mastra/core/llm` data, so reaching it is not reaching the runtime.
@@ -57,7 +47,6 @@ const isRegistryModule = (file) =>
  * the isolation checks and the agent-runtime-owned-imports ratchet, so they agree on ownership.
  */
 export function runtimeOwning(runtimes, file, spec) {
-  if (sharedModelImport(spec)) return undefined;
   const target = spec.startsWith(".")
     ? `${path.posix.normalize(path.posix.join(path.posix.dirname(file), spec))}/`
     : undefined;
@@ -70,7 +59,6 @@ export function runtimeOwning(runtimes, file, spec) {
 /** Modules every runtime shares. They stay runtime-neutral: none reaches any runtime's code. */
 export const NEUTRAL_MODULES = [
   `${SRC}/runtime/tools/`,
-  `${SRC}/runtime/runtime-model.ts`,
   `${SRC}/runtime/context/turn-history.prompt.ts`,
   `${SRC}/runtime/transcript/run-transcript.ts`,
   `${SRC}/runtime/transcript/kept-text.ts`,
@@ -78,10 +66,8 @@ export const NEUTRAL_MODULES = [
   `${SRC}/runtime/agent-runtime-options.ts`,
   `${SRC}/runtime/runtime-errors.ts`,
   `${SRC}/runtime/runtime-limits.ts`,
-  `${SRC}/runtime/thinking-levels.ts`,
   `${SRC}/runs/turn/turn-checkpoint.ts`,
   `${SRC}/runs/turn/turn-opening.ts`,
-  `${SRC}/models/local-provider-id.ts`,
   `${SRC}/models/model-target.ts`,
   `${SRC}/telemetry/`,
 ];
@@ -210,11 +196,9 @@ export function forbiddenChains(root, entries, isForbidden) {
 }
 
 export const inFolder = (folder) => (target) => Boolean(target.file?.startsWith(folder));
-/** Whether an import reaches the runtime's packages; a shared model package is reached by all. */
+/** Whether an import reaches the runtime's packages. */
 export const ownsPackage = (runtime) => (target) =>
-  Boolean(
-    target.pkg && runtime.packages?.test(target.pkg) && !SHARED_MODEL_PACKAGES.test(target.pkg),
-  );
+  Boolean(target.pkg && runtime.packages?.test(target.pkg));
 
 // --- Duplication -----------------------------------------------------------------------------
 

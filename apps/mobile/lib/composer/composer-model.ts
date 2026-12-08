@@ -1,7 +1,6 @@
 import { t } from "@lingui/core/macro";
 import type { ModelMark } from "@rakazo/core";
 import { botModelKey, botModelState } from "@rakazo/core";
-import { localizeModelEntry } from "@rakazo/i18n/model-provider";
 import { thinkingLevelLabel } from "@rakazo/i18n/thinking-level";
 import { useRouter } from "expo-router";
 import { useSyncExternalStore } from "react";
@@ -64,7 +63,7 @@ export function composerModelChip(
   const modelKey = botModelKey(bot);
   const state = botModelState({
     credentials,
-    catalog: catalog.map(localizeModelEntry),
+    catalog,
     me,
     modelKey,
   });

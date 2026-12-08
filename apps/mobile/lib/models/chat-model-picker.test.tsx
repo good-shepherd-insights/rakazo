@@ -35,11 +35,6 @@ const mocks = vi.hoisted(() => ({
   serverCredentials: false,
   catalogEmpty: false,
   extraProviders: false,
-  gateway: false,
-  workers: false,
-  savedMaxTokens: undefined as number | undefined,
-  savedAccountId: "account-fixture",
-  savedGatewayId: "gateway-fixture",
   vendorLabels: false,
   subscriptionSignIn: false,
   signInSetup: false,
@@ -107,8 +102,6 @@ const catalog = Array.from({ length: 11 }, (_, index) => ({
   label: `Model ${index + 1}`,
   auth: "api-key",
   thinkingLevels: ["low", "medium", "high"],
-  // Only a model the provider lists live has settings of its own to manage.
-  ...(index === 1 ? { live: true } : {}),
 }));
 
 vi.mock("../platform/app-version", () => ({ analyticsAppVersion: () => undefined }));
@@ -151,38 +144,13 @@ vi.mock("../api/api", () => ({
   }),
   selectedSpaceId: () => "space-fixture",
   rpc: async (procedure: string, input?: unknown, options?: { signal?: AbortSignal }) => {
-    const cloudflare = mocks.gateway
-      ? {
-          provider: "cloudflare-ai-gateway",
-          providerName: "Cloudflare AI Gateway",
-          routingFields: ["accountId", "gatewayId"],
-        }
-      : mocks.workers
-        ? {
-            provider: "cloudflare-workers-ai",
-            providerName: "Cloudflare Workers AI",
-            routingFields: ["accountId"],
-          }
-        : undefined;
     const result = mocks.rpc(procedure, input);
     if (procedure === "models/connect") {
       await result;
-      const saved = input as {
-        maxTokens?: number | null;
-        accountId?: string;
-        gatewayId?: string;
-      };
-      // A null limit clears it, as the server does.
-      mocks.savedMaxTokens = saved.maxTokens ?? undefined;
-      if (saved.accountId) mocks.savedAccountId = saved.accountId;
-      if (saved.gatewayId) mocks.savedGatewayId = saved.gatewayId;
       return {
         id: CREDENTIAL_ID,
-        provider: cloudflare?.provider ?? "openrouter",
-        label: cloudflare?.providerName ?? "OpenRouter",
-        maxTokens: mocks.savedMaxTokens,
-        accountId: mocks.savedAccountId,
-        gatewayId: mocks.savedGatewayId,
+        provider: "openrouter",
+        label: "OpenRouter",
         modelId: "vendor/model-1a",
         hasKey: true,
       };
@@ -251,7 +219,7 @@ vi.mock("../api/api", () => ({
       return {
         userId: "user-fixture",
         spaceId: "space-fixture",
-        defaultProvider: cloudflare?.provider ?? "openrouter",
+        defaultProvider: "openrouter",
         defaultModel: "vendor/model-1a",
         hostCredentialProvider: mocks.serverCredentials ? "openrouter" : undefined,
       };
@@ -284,12 +252,7 @@ vi.mock("../api/api", () => ({
                   : {}),
               }))
             : [
-                ...catalog.map((entry) => ({
-                  ...entry,
-                  provider: cloudflare?.provider ?? entry.provider,
-                  providerName: cloudflare?.providerName ?? entry.providerName,
-                  ...(cloudflare ? { routingFields: cloudflare.routingFields } : {}),
-                })),
+                ...catalog,
                 ...(mocks.extraProviders
                   ? ["Anthropic", "Google", "OpenAI", "Other", "Last"].map((name) => ({
                       ...catalog[0],
@@ -303,17 +266,10 @@ vi.mock("../api/api", () => ({
         ? [
             {
               id: CREDENTIAL_ID,
-              provider: cloudflare?.provider ?? "openrouter",
-              label: cloudflare?.providerName ?? "OpenRouter",
-              maxTokens: mocks.savedMaxTokens,
-              ...(mocks.gateway
-                ? { accountId: mocks.savedAccountId, gatewayId: mocks.savedGatewayId }
-                : mocks.workers
-                  ? { accountId: mocks.savedAccountId }
-                  : {}),
+              provider: "openrouter",
+              label: "OpenRouter",
               modelId: "vendor/model-1a",
               isDefault: true,
-              thinkingLevel: "high",
               reconnectRequired: mocks.reconnectRequired,
               ...(mocks.subscriptionSignIn ? { authKind: "oauth" } : {}),
             },
@@ -685,11 +641,6 @@ beforeEach(() => {
   mocks.serverCredentials = false;
   mocks.catalogEmpty = false;
   mocks.extraProviders = false;
-  mocks.gateway = false;
-  mocks.workers = false;
-  mocks.savedMaxTokens = undefined;
-  mocks.savedAccountId = "account-fixture";
-  mocks.savedGatewayId = "gateway-fixture";
   mocks.vendorLabels = false;
   mocks.subscriptionSignIn = false;
   mocks.signInSetup = false;
@@ -759,25 +710,6 @@ describe("chat model list", () => {
       options.headerSearchBarOptions.onChangeText({ nativeEvent: { text } });
     });
   const rows = () => [...container.querySelectorAll("li button")];
-
-  it.each([
-    [true, "Example Abonnement"],
-    [false, "OpenRouter"],
-  ])(
-    "names the serving connection in the model list (subscription: %s)",
-    async (subscription, name) => {
-      mocks.subscriptionSignIn = subscription;
-      i18n.load("de", { "Example subscription": "Example Abonnement" });
-      i18n.activate("de");
-      try {
-        mocks.params = { botId: "bot-fixture", value: "" };
-        await act(async () => root.render(<BotModelScreen />));
-        expect(container.querySelector("h2")?.textContent).toBe(name);
-      } finally {
-        i18n.activate("en");
-      }
-    },
-  );
 
   it("checks the current model, filters by name or id, and returns the pick", async () => {
     mocks.params = { botId: "bot-fixture", value: "openrouter::vendor/model-2b" };
@@ -879,11 +811,7 @@ const renderModels = () => renderStack("models");
 /** Opens the connect or manage screen the model list would push for one provider. */
 async function renderConnection(request: Partial<ModelConnectionRequest> = {}) {
   const requestId = openModelConnection({
-    provider: mocks.gateway
-      ? "cloudflare-ai-gateway"
-      : mocks.workers
-        ? "cloudflare-workers-ai"
-        : "openrouter",
+    provider: "openrouter",
     credentialId: mocks.connected ? CREDENTIAL_ID : null,
     makeDefault: false,
     target: { scope: "account" },
@@ -923,32 +851,6 @@ function editField(label: string, value: string) {
 }
 
 describe("provider connection screen", () => {
-  it.each([
-    [true, "Example Abonnement"],
-    [false, "OpenRouter"],
-  ])("keeps list and page names consistent (subscription: %s)", async (subscription, name) => {
-    mocks.subscriptionSignIn = subscription;
-    mocks.secondConnection = true;
-    i18n.load("de", { "Example subscription": "Example Abonnement" });
-    i18n.activate("de");
-    try {
-      await renderModels();
-      const rows = [...container.querySelectorAll("[data-settings-row]")].map((row) =>
-        row.getAttribute("aria-label"),
-      );
-      expect(rows).toEqual(expect.arrayContaining([name, "OpenRouter (Work)"]));
-      mocks.setOptions.mockClear();
-      await renderConnection();
-      expect(mocks.setOptions).toHaveBeenCalledWith({ title: name });
-      act(() => root.render(null));
-      mocks.setOptions.mockClear();
-      await renderConnection({ credentialId: WORK_CREDENTIAL_ID });
-      expect(mocks.setOptions).toHaveBeenCalledWith({ title: "OpenRouter (Work)" });
-    } finally {
-      i18n.activate("en");
-    }
-  });
-
   it("connects a provider with only its connection controls", async () => {
     mocks.connected = false;
     await renderConnection({ makeDefault: true });
@@ -972,13 +874,9 @@ describe("provider connection screen", () => {
     expect(disconnect.dataset.prominence).toBe("destructive");
     expect(disconnect.dataset.variant).toBe("text");
     expect([...container.querySelectorAll("button")].at(-1)).toBe(disconnect);
-    expect(container.querySelector(`section[aria-label="Models"]`)?.textContent).toBe(
-      "ModelsModel 2",
-    );
     const keySection = buttonWithText("Replace API key")!.parentElement!;
     expect(keySection.firstElementChild?.textContent).toBe("API key");
     expect(buttonWithText("Replace API key")?.dataset.prominence).toBe("secondary");
-    // A model's own limits live in its Manage model screen.
     expect(buttonWithText("Advanced")).toBeUndefined();
   });
 
@@ -1031,62 +929,6 @@ describe("provider connection screen", () => {
     expect(mocks.back).toHaveBeenCalledOnce();
   });
 
-  it("offers signing in again only once a subscription needs it", async () => {
-    mocks.subscriptionSignIn = true;
-    await renderConnection();
-    expect(buttonWithText("Sign in again")).toBeUndefined();
-    act(() => root.render(null));
-    mocks.reconnectRequired = true;
-    await renderConnection();
-    expect(buttonWithText("Sign in again")).toBeDefined();
-  });
-
-  it("aborts pending subscription sign-in when the screen unmounts", async () => {
-    mocks.connected = false;
-    mocks.subscriptionSignIn = true;
-    const completeSignIn = deferred<{ status: "ready" }>();
-    mocks.completeOAuth.mockReturnValueOnce(completeSignIn.promise);
-    await renderConnection({ makeDefault: true });
-    await act(async () => buttonWithText("Sign in")!.click());
-    expect(mocks.rpc).toHaveBeenCalledWith(
-      "models/beginOAuth",
-      expect.objectContaining({ provider: "openrouter", makeDefault: true }),
-    );
-    const signal = mocks.completeOAuth.mock.lastCall![0] as AbortSignal;
-    expect(signal.aborted).toBe(false);
-    // The code shows first; the page opens only from its button.
-    expect(mocks.rpc).not.toHaveBeenCalledWith("analytics/modelSignInStep", expect.anything());
-    await act(async () => buttonWithText("Copy code and open")!.click());
-    expect(mocks.rpc).toHaveBeenCalledWith("analytics/modelSignInStep", {
-      loginId: "login-fixture",
-      step: "page_opened",
-    });
-    act(() => root.render(null));
-    expect(signal.aborted).toBe(true);
-    expect(mocks.rpc).toHaveBeenCalledWith("models/cancelOAuth", {
-      loginId: "login-fixture",
-      reason: "left",
-    });
-    await act(async () => completeSignIn.resolve({ status: "ready" }));
-    expect(mocks.rpc).not.toHaveBeenCalledWith("models/finishOAuth", expect.anything());
-  });
-
-  it("hands a finished sign-in to the screen that opened it and returns there", async () => {
-    mocks.connected = false;
-    mocks.subscriptionSignIn = true;
-    mocks.completeOAuth.mockResolvedValueOnce({ status: "ready" });
-    const onSaved = vi.fn();
-    await renderConnection({ onSaved });
-    await act(async () => buttonWithText("Sign in")!.click());
-    expect(mocks.rpc).toHaveBeenCalledWith(
-      "models/beginOAuth",
-      expect.objectContaining({ provider: "openrouter", credentialId: null, makeDefault: false }),
-    );
-    expect(onSaved).toHaveBeenCalledExactlyOnceWith(CREDENTIAL_ID);
-    expect(mocks.back).toHaveBeenCalledOnce();
-    expect(mocks.replace).not.toHaveBeenCalled();
-  });
-
   it("hands a saved API key to the screen that opened it and returns there", async () => {
     mocks.connected = false;
     const onSaved = vi.fn();
@@ -1122,113 +964,6 @@ describe("provider connection screen", () => {
 
     expect(onSaved).not.toHaveBeenCalled();
     expect(mocks.back).not.toHaveBeenCalled();
-  });
-
-  it("opens prerequisites before issuing a code and lets the browser handoff be retried", async () => {
-    mocks.connected = false;
-    mocks.platform = "android";
-    mocks.subscriptionSignIn = true;
-    mocks.signInSetup = true;
-    const completeSignIn = deferred<{ status: "ready" }>();
-    const copied = deferred<boolean>();
-    mocks.completeOAuth.mockReturnValueOnce(completeSignIn.promise);
-    mocks.copyCode.mockReturnValueOnce(copied.promise);
-    await renderConnection();
-    expect(container.textContent).toContain("Workspace accounts need an admin to turn this on.");
-    const setupLink = container.querySelector<HTMLButtonElement>(
-      'button[aria-label="1. Turn on device code sign-in in security settings"]',
-    );
-    await act(async () => setupLink!.click());
-    expect(mocks.openURL).toHaveBeenCalledWith("https://example.com/security");
-    expect(mocks.rpc).not.toHaveBeenCalledWith("models/beginOAuth", expect.anything());
-    mocks.openURL.mockClear();
-    mocks.openURL.mockRejectedValueOnce(new Error("Browser unavailable"));
-    await act(async () => buttonWithText("2. Get a sign-in code")!.click());
-    expect(container.textContent).toContain("paste this code when asked. Then return to Rakazo.");
-
-    await act(async () => buttonWithText("Copy code and open")!.click());
-    expect(mocks.copyCode).toHaveBeenCalledOnce();
-    expect(mocks.openURL).not.toHaveBeenCalled();
-    await act(async () => copied.resolve(true));
-    expect(container.textContent).toContain("Could not open the sign-in page. Try again.");
-    expect(mocks.rpc).not.toHaveBeenCalledWith("models/cancelOAuth", expect.anything());
-    expect(mocks.rpc).not.toHaveBeenCalledWith("analytics/modelSignInStep", {
-      loginId: "login-fixture",
-      step: "page_opened",
-    });
-
-    await act(async () => buttonWithText("Copy code and open")!.click());
-    expect(mocks.openURL).toHaveBeenCalledTimes(2);
-    expect(container.textContent).not.toContain("Could not open the sign-in page. Try again.");
-    expect(mocks.rpc).toHaveBeenCalledWith("analytics/modelSignInStep", {
-      loginId: "login-fixture",
-      step: "page_opened",
-    });
-  });
-
-  it("lets a new sign-in submit its code while the one it replaced is still submitting", async () => {
-    mocks.connected = false;
-    mocks.subscriptionSignIn = true;
-    mocks.pasteBackSignIn = true;
-    mocks.completeOAuth.mockReturnValue(new Promise(() => {}));
-    const firstSubmit = deferred<unknown>();
-    mocks.submitOAuthCode.mockReturnValueOnce(firstSubmit.promise);
-    await renderConnection();
-    await act(async () => buttonWithText("Sign in")!.click());
-    editField("Code from example.com", "first-code");
-    await act(async () => buttonWithText("Submit")!.click());
-    await act(async () => buttonWithText("Start over")!.click());
-    editField("Code from example.com", "second-code");
-    await act(async () => buttonWithText("Submit")!.click());
-    await act(async () => firstSubmit.reject(new Error("aborted")));
-    expect(mocks.submitOAuthCode.mock.calls.map(([input]) => input)).toEqual([
-      { loginId: "login-1", code: "first-code" },
-      { loginId: "login-2", code: "second-code" },
-    ]);
-  });
-});
-
-describe("provider connection settings saves", () => {
-  it("edits a Workers AI account without a gateway or replacement key", async () => {
-    mocks.workers = true;
-    await renderConnection();
-    expect(container.querySelector('input[aria-label="Account ID"]')).not.toBeNull();
-    expect(container.querySelector('input[aria-label="Gateway ID"]')).toBeNull();
-    editField("Account ID", "account-updated");
-    await act(async () => buttonWithText("Save")!.click());
-    expect(mocks.rpc).toHaveBeenCalledWith(
-      "models/connect",
-      expect.objectContaining({ provider: "cloudflare-workers-ai", accountId: "account-updated" }),
-    );
-    expect(
-      mocks.rpc.mock.calls.find(([procedure]) => procedure === "models/connect")?.[1].apiKey,
-    ).toBeUndefined();
-  });
-
-  it("enables the connected gateway Save only for changed routing and keeps feedback at that button", async () => {
-    mocks.gateway = true;
-    await renderConnection();
-    expect(buttonWithText("Save")?.disabled).toBe(true);
-    editField("Account ID", "account-updated");
-    expect(buttonWithText("Save")?.disabled).toBe(false);
-    await act(async () => buttonWithText("Save")!.click());
-    expect(mocks.rpc).toHaveBeenCalledWith(
-      "models/connect",
-      expect.objectContaining({
-        provider: "cloudflare-ai-gateway",
-        accountId: "account-updated",
-        gatewayId: "gateway-fixture",
-      }),
-    );
-    expect(buttonWithText("Save")?.disabled).toBe(true);
-    expect(
-      container.querySelector('input[aria-label="API key"]')?.parentElement?.nextElementSibling
-        ?.textContent,
-    ).toBe("Saved.");
-    editField("Gateway ID", "gateway-updated");
-    expect(container.textContent).not.toContain("Saved.");
-    editField("Gateway ID", "gateway-fixture");
-    expect(buttonWithText("Save")?.disabled).toBe(true);
   });
 });
 
@@ -1353,7 +1088,6 @@ describe("model role lists", () => {
       "thinking",
       "moveUp",
       "moveDown",
-      "manageModel",
       "manage",
       "remove",
     ]);
@@ -2057,39 +1791,5 @@ describe("connection screen targets", () => {
       "models/connect",
       expect.objectContaining({ apiKey: "fixture-key-2", credentialId: CREDENTIAL_ID }),
     );
-  });
-
-  it("signs a new account in and disconnects only the managed connection", async () => {
-    mocks.connected = false;
-    mocks.subscriptionSignIn = true;
-    mocks.completeOAuth.mockReturnValueOnce(new Promise(() => undefined));
-    await renderConnection();
-    await act(async () => buttonWithText("Sign in")!.click());
-    expect(mocks.rpc).toHaveBeenCalledWith(
-      "models/beginOAuth",
-      expect.objectContaining({ provider: "openrouter", credentialId: null }),
-    );
-    act(() => root.render(null));
-
-    mocks.connected = true;
-    mocks.subscriptionSignIn = false;
-    await renderConnection();
-    // The question opens once it knows what goes with the connection, and says so.
-    mocks.disconnectPreview = {
-      mainModel: true,
-      otherChoice: false,
-      usedBy: ["Inbox"],
-      usedByTotal: 1,
-    };
-    await act(async () => buttonWithText("Disconnect")!.click());
-    const [, message, choices] = mocks.alert.mock.lastCall!;
-    expect(message).toBe(
-      "This removes the connection from every space.\n\nReconnecting will not restore the main model choice that uses this connection. Inbox may stop until you reconnect.",
-    );
-    await act(async () => choices[1].onPress());
-    expect(mocks.rpc).toHaveBeenCalledWith("models/disconnect", {
-      provider: "openrouter",
-      credentialId: CREDENTIAL_ID,
-    });
   });
 });

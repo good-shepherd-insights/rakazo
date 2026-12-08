@@ -192,14 +192,14 @@ export async function startModelEmulator(options: {
   const model: AgentRunRequest["model"] = {
     provider: "openai-compatible",
     id: modelId,
-    baseUrl,
-    // The emulator listens on loopback, as an owner-run local model server would.
-    allowPrivateEndpoint: true,
     ...(options.apiKey ? { apiKey: options.apiKey } : {}),
   };
-  return {
+  /** Mastra's model router config that reaches this server. */
+  const router = { providerId: "openai-compatible", modelId, url: baseUrl, apiKey: options.apiKey };
+  const emulator = {
     baseUrl,
     model,
+    router,
     requests,
     assertComplete() {
       if (failures.length)
@@ -207,12 +207,23 @@ export async function startModelEmulator(options: {
       assert.equal(stepIndex, options.steps.length, "Not all model fixture steps were consumed");
     },
     async close() {
+      openEmulators.delete(emulator);
       await new Promise<void>((resolve, reject) => {
         server.close((error) => (error ? reject(error) : resolve()));
         server.closeAllConnections();
       });
     },
   };
+  openEmulators.add(emulator);
+  return emulator;
+}
+
+/** The emulators started and not yet closed, latest last. */
+const openEmulators = new Set<{ model: AgentRunRequest["model"]; router: object }>();
+
+/** Mastra's router config for the latest open emulator serving a run's model, if any. */
+export function emulatorRouter(run: AgentRunRequest["model"]): object | undefined {
+  return [...openEmulators].findLast((emulator) => emulator.model.id === run.id)?.router;
 }
 
 function failResponse(response: ServerResponse) {

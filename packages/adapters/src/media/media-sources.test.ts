@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from "vitest";
-import { serializeModelSecret } from "../models/model-secret.js";
 import { FakeMediaGenerationProvider } from "./media-generation-provider.js";
 import type { MediaSource, MediaSourceDeps } from "./media-sources.js";
 import { mediaVideoProviderForSource, resolveRunMediaSources } from "./media-sources.js";
@@ -39,7 +38,7 @@ function deps(
       secret: { findFirst: vi.fn().mockResolvedValue({ id: "secret", ciphertext: "sealed" }) },
     } as unknown as MediaSourceDeps["prisma"],
     secretStore: {
-      load: vi.fn(async () => serializeModelSecret({ kind: "api_key", key: "fake-key" })),
+      load: vi.fn(async () => "fake-key"),
     },
     mediaGeneration: new FakeMediaGenerationProvider(),
   };
@@ -86,8 +85,9 @@ describe("run media sources", () => {
 
   it("falls back to the deployment when the connection holds no usable key", async () => {
     const broken = deps({ id: "connection", provider: "openai" });
+    // A subscription sign-in stored before sign-ins were removed.
     broken.secretStore.load = async () =>
-      serializeModelSecret({ kind: "oauth", reconnectRequired: true });
+      JSON.stringify({ kind: "oauth", reconnectRequired: true });
     const sources = await resolveRunMediaSources(broken, scope);
     expect(await settle(sources.image)).toEqual({ record: { kind: "hosted" }, provider: "fake" });
   });

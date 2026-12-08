@@ -1,9 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import type { OrganizationModelConnectInput } from "@rakazo/contracts";
-import {
-  OPENAI_COMPATIBLE_PROVIDER_ID,
-  ORGANIZATION_MODEL_API_KEY_MIN_LENGTH,
-} from "@rakazo/contracts";
+import { ORGANIZATION_MODEL_API_KEY_MIN_LENGTH } from "@rakazo/contracts";
 import { organizationProviderChoices } from "@rakazo/i18n/model-provider";
 import {
   Button,
@@ -133,7 +130,6 @@ export function OrganizationModelsSettings({ onBack }: { onBack: () => void }) {
                   modelId: String(data.get("modelId")),
                   label: String(data.get("label")),
                   apiKey: String(data.get("apiKey")),
-                  baseUrl: String(data.get("baseUrl") ?? "") || undefined,
                 },
               });
             }}
@@ -148,12 +144,6 @@ export function OrganizationModelsSettings({ onBack }: { onBack: () => void }) {
                   options={providers.map((item) => ({ value: item.id, label: item.name }))}
                 />
               </Field>
-              {provider === OPENAI_COMPATIBLE_PROVIDER_ID ? (
-                <Field>
-                  <FieldLabel htmlFor={`${field}-url`}>{t`Base URL`}</FieldLabel>
-                  <Input id={`${field}-url`} name="baseUrl" type="url" required />
-                </Field>
-              ) : null}
               <Field>
                 <FieldLabel htmlFor={`${field}-model`}>{t`Model ID`}</FieldLabel>
                 <Input id={`${field}-model`} name="modelId" required />

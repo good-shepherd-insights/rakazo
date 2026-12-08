@@ -1,14 +1,12 @@
 import type { AgentRunRequest, AgentRuntime } from "@rakazo/adapter-kit";
-import { canonicalProviderId, OPENAI_COMPATIBLE_PROVIDER_ID } from "@rakazo/contracts";
-import { MISSING_MODEL_RUN_ERROR, savedThinkingLevel } from "@rakazo/core";
+import { canonicalProviderId } from "@rakazo/contracts";
+import { MISSING_MODEL_RUN_ERROR } from "@rakazo/core";
 import type { SavedDeploymentModel } from "../../models/deployment-model.js";
 import {
   loadAdminDeploymentModelKey,
   matchingAdminDeploymentModel,
   resolveDeploymentModel,
 } from "../../models/deployment-model.js";
-import { assertAllowedOpenAiCompatibleUrl } from "../../models/endpoints/openai-compatible-url.js";
-import { LOCAL_PROVIDER_ID } from "../../models/local-provider-id.js";
 import {
   MODEL_PROVIDER_NOT_ALLOWED_ERROR,
   modelProviderAllowed,
@@ -20,20 +18,14 @@ import {
   selectConfiguredModel,
   selectedOrganizationModelConnection,
 } from "../../models/model-roles.js";
-import type { StoredModelSecret } from "../../models/model-secret.js";
-import { parseModelSecret, secretValuesToRedact } from "../../models/model-secret.js";
 import {
-  enabledOpenAiCompatibleModelIds,
   findConnectedModelCredential,
+  loadStoredModelSecret,
   ModelConnectionGoneError,
   PINNED_PROVIDER_NOT_CONNECTED,
-  UNKNOWN_PROVIDER_MODEL,
   UnavailableModelForAuthError,
   validateConnectedModelChoice,
-  validateModelAuthAvailability,
 } from "../../models/model-selection.js";
-import { connectionModelSettings } from "../../models/model-settings.js";
-import { storedModelKey } from "../../models/sign-in/sign-in-refresh.js";
 import type { FleetPrepareDeps } from "../../tools/fleet-tools.js";
 import type { ExecutorDeps } from "../executor/executor-deps.js";
 
@@ -78,22 +70,6 @@ function operatorModelKey(deps: ExecutorDeps, provider: string) {
   return provider === resolveDeploymentModel().provider ? deps.deploymentModelKey : undefined;
 }
 
-// Listed connections serve enabled ids and their space default; legacy connections serve any id.
-function assertCompatibleModelEnabled(
-  credential: { provider: string; defaultModel?: string | null },
-  secret: StoredModelSecret,
-  modelId: string,
-) {
-  if (credential.provider !== OPENAI_COMPATIBLE_PROVIDER_ID) return;
-  if (secret.kind !== "openai_compatible") return;
-  if (secret.enabledModelIds !== undefined) {
-    if (!enabledOpenAiCompatibleModelIds(secret, credential.defaultModel).includes(modelId)) {
-      throw new UnavailableModelForAuthError(UNKNOWN_PROVIDER_MODEL);
-    }
-    return;
-  }
-}
-
 export async function resolveModelKey(...args: Parameters<typeof resolveModelKeyMaterial>) {
   const [deps, userId, spaceId, , provider] = args;
   const selectedConnection = args[7]?.connectionId;
@@ -110,11 +86,8 @@ export async function resolveModelKey(...args: Parameters<typeof resolveModelKey
   const credential = args[3];
   const material = await resolveModelKeyMaterial(...args);
   const deployment = resolveDeploymentModel();
-  // Local and compatible endpoints can intentionally be keyless. Host auth is
-  // allowed only for the deployment provider that explicitly opted into it.
+  // Host auth is allowed only for the deployment provider that explicitly opted into it.
   const keyless =
-    provider === LOCAL_PROVIDER_ID ||
-    (provider === OPENAI_COMPATIBLE_PROVIDER_ID && Boolean(material.baseUrl)) ||
     (provider === "scripted" && deps.runtime?.describe().capabilities.scripted) ||
     (!credential && deployment.provider === provider && deployment.hostCredentials);
   // Use the OpenRouter fallback only when no explicit key overrides it.
@@ -136,7 +109,7 @@ export async function resolveModelKey(...args: Parameters<typeof resolveModelKey
 }
 
 export async function resolveOrganizationModelKey(
-  deps: Pick<ExecutorDeps, "prisma" | "secretStore" | "mcpAllowPrivateEndpoint">,
+  deps: Pick<ExecutorDeps, "prisma" | "secretStore">,
   scope: { userId: string; spaceId: string },
   connectionId: string,
   provider: string,
@@ -160,68 +133,15 @@ export async function resolveOrganizationModelKey(
     throw new UnavailableModelForAuthError(
       "Choose an available organization model or switch to your saved model.",
     );
-  const plaintext = await deps.secretStore.load(row.ciphertext, row.secretId);
-  const secret = parseModelSecret(plaintext);
-  const redact = secretValuesToRedact(secret);
+  const stored = await deps.secretStore.load(row.ciphertext, row.secretId);
+  // compat-shim(after v0.20.0): organization connections saved before keys were stored bare
+  const apiKey = stored.startsWith("{")
+    ? ((JSON.parse(stored) as { key?: string }).key ?? "")
+    : stored;
+  const redact = [apiKey];
   registerSecrets?.(redact);
-  if (secret.kind === "oauth")
-    throw new UnavailableModelForAuthError("The organization model requires an API key.");
-  const authError = validateModelAuthAvailability(provider, modelId, plaintext);
-  if (authError) throw new UnavailableModelForAuthError(authError);
-  const apiKey = secret.kind === "api_key" ? secret.key : secret.apiKey;
-  if (!apiKey?.trim()) throw new UnavailableModelForAuthError(MISSING_MODEL_RUN_ERROR);
-  return {
-    ...storedModelRunFields(deps, secret, provider, modelId, {
-      defaultModel: modelId,
-      supportsImages: row.supportsImages,
-    }),
-    apiKey,
-    redact,
-    connectionId,
-  };
-}
-
-function storedModelRunFields(
-  deps: Pick<ExecutorDeps, "mcpAllowPrivateEndpoint">,
-  secret: StoredModelSecret,
-  provider: string,
-  modelId: string,
-  credential: NonNullable<Parameters<typeof connectionModelSettings>[3]>,
-) {
-  const endpoint = secret.kind === "openai_compatible" ? secret : undefined;
-  const apiKeySecret = secret.kind === "api_key" ? secret : undefined;
-  const baseUrl = endpoint?.baseUrl;
-  const allowPrivateEndpoint = baseUrl ? deps.mcpAllowPrivateEndpoint === true : undefined;
-  if (baseUrl) {
-    try {
-      // The public gate stays with the request-time fetch guard.
-      assertAllowedOpenAiCompatibleUrl(baseUrl, {
-        allowPublic: true,
-        allowPrivate: allowPrivateEndpoint,
-      });
-    } catch (error) {
-      throw new UnavailableModelForAuthError((error as Error).message);
-    }
-  }
-  const settings = connectionModelSettings(secret, provider, modelId, credential);
-  return {
-    baseUrl,
-    headers: endpoint?.headers,
-    apiProtocol: endpoint?.apiProtocol,
-    allowPrivateEndpoint,
-    accountId: apiKeySecret?.accountId,
-    gatewayId: apiKeySecret?.gatewayId,
-    projectId: apiKeySecret?.projectId,
-    region: apiKeySecret?.region,
-    zeroDataRetention: apiKeySecret?.zeroDataRetention,
-    cacheCapabilities: secret.kind !== "oauth" ? secret.cacheCapabilities : undefined,
-    acceptsImages: settings.images,
-    maxImagesPerPrompt: settings.maxImagesPerPrompt,
-    contextWindow: settings.contextWindow,
-    maxTokens: settings.maxTokens,
-    reasoning: settings.reasoning,
-    thinkingLevel: settings.thinkingLevel,
-  };
+  if (!apiKey.trim()) throw new UnavailableModelForAuthError(MISSING_MODEL_RUN_ERROR);
+  return { apiKey, redact, connectionId };
 }
 
 async function resolveModelKeyMaterial(
@@ -233,8 +153,6 @@ async function resolveModelKeyMaterial(
     secretId: string;
     provider: string;
     defaultModel?: string | null;
-    thinkingLevel?: string | null;
-    supportsImages?: boolean;
   } | null,
   provider: string,
   modelId: string,
@@ -252,24 +170,6 @@ async function resolveModelKeyMaterial(
   } = {},
 ): Promise<{
   apiKey?: string;
-  accountId?: string;
-  gatewayId?: string;
-  projectId?: string;
-  region?: string;
-  zeroDataRetention?: boolean;
-  baseUrl?: string;
-  apiProtocol?: AgentRunRequest["model"]["apiProtocol"];
-  headers?: Record<string, string>;
-  allowPrivateEndpoint?: boolean;
-  cacheCapabilities?: AgentRunRequest["model"]["cacheCapabilities"];
-  contextWindow?: number;
-  reasoning?: boolean;
-  /** The level for runs that pick none: the model's own, else its connection's for that model. */
-  thinkingLevel?: string | null;
-  maxTokens?: number;
-  acceptsImages?: boolean;
-  maxImagesPerPrompt?: number;
-  oauth?: AgentRunRequest["model"]["oauth"];
   /** The key is the user's own stored connection, not the deployment's. */
   ownCredential?: true;
   redact: string[];
@@ -279,46 +179,23 @@ async function resolveModelKeyMaterial(
       throw new UnavailableModelForAuthError("Model connection does not match provider");
     if (!modelProviderAllowed(modelProviderAllowlist(), credential.provider))
       throw new UnavailableModelForAuthError(MODEL_PROVIDER_NOT_ALLOWED_ERROR);
-    const row = await deps.prisma.secret.findFirst({
-      where: { id: credential.secretId, userId, spaceId: null },
-    });
-    if (!row) {
+    const secret = await loadStoredModelSecret(
+      deps.prisma,
+      deps.secretStore,
+      userId,
+      credential.secretId,
+    );
+    if (secret.status === "missing") {
       if (fixedPersonalConnection)
         throw new ModelConnectionGoneError("Connect that model provider again.");
       if (requireStoredSecret)
         throw new ModelConnectionGoneError("Backup model credential is no longer available");
-      if (credential.provider === OPENAI_COMPATIBLE_PROVIDER_ID) {
-        throw new UnavailableModelForAuthError(UNKNOWN_PROVIDER_MODEL);
-      }
       return { apiKey: operatorModelKey(deps, provider), redact: [] };
     }
-    const plaintext = await deps.secretStore.load(row.ciphertext, row.id);
-    registerSecrets?.(secretValuesToRedact(parseModelSecret(plaintext)));
-    const authError = validateModelAuthAvailability(provider, modelId, plaintext);
-    if (authError) throw new UnavailableModelForAuthError(authError);
-    const resolved = await storedModelKey(
-      deps.prisma,
-      deps.secretStore,
-      { userId, spaceId },
-      credential,
-      plaintext,
-    );
-    assertCompatibleModelEnabled(credential, resolved.secret, modelId);
-    const fields = storedModelRunFields(deps, resolved.secret, provider, modelId, credential);
-    return {
-      ...fields,
-      apiKey: resolved.apiKey,
-      thinkingLevel: savedThinkingLevel(
-        fields.thinkingLevel,
-        { modelId: credential.defaultModel, thinkingLevel: credential.thinkingLevel },
-        modelId,
-      ),
-      oauth: resolved.oauth,
-      ownCredential: true,
-      redact: [...secretValuesToRedact(resolved.secret), resolved.apiKey].filter(
-        (value): value is string => Boolean(value),
-      ),
-    };
+    if (secret.status === "unreadable")
+      throw new Error("Stored model credential is corrupt. Connect the provider again.");
+    registerSecrets?.([secret.plaintext]);
+    return { apiKey: secret.plaintext, ownCredential: true, redact: [secret.plaintext] };
   }
   if (requireStoredSecret)
     throw new ModelConnectionGoneError("Backup model credential is no longer available");
@@ -332,8 +209,8 @@ async function resolveModelKeyMaterial(
 }
 
 /**
- * Translate resolved credentials and capabilities consistently for every run path. A run that
- * chose no thinking level runs at the model's own, else its connection's for that model.
+ * Translate resolved credentials consistently for every run path. The thinking level is only
+ * the chat, bot or role choice.
  */
 export function resolvedModelRunFields(
   resolved: Awaited<ReturnType<typeof resolveModelKey>>,
@@ -341,26 +218,8 @@ export function resolvedModelRunFields(
 ): Omit<AgentRunRequest["model"], "provider" | "id"> {
   return {
     connectionId: resolved.connectionId,
-    apiKey: resolved.oauth ? undefined : resolved.apiKey,
-    ...(resolved.accountId ? { accountId: resolved.accountId } : {}),
-    ...(resolved.gatewayId ? { gatewayId: resolved.gatewayId } : {}),
-    ...(resolved.projectId ? { projectId: resolved.projectId } : {}),
-    ...(resolved.region ? { region: resolved.region } : {}),
-    ...(resolved.zeroDataRetention ? { zeroDataRetention: true } : {}),
-    baseUrl: resolved.baseUrl,
-    apiProtocol: resolved.apiProtocol,
-    headers: resolved.headers,
-    allowPrivateEndpoint: resolved.allowPrivateEndpoint,
-    cacheCapabilities: resolved.cacheCapabilities,
-    contextWindow: resolved.contextWindow,
-    reasoning: resolved.reasoning,
-    maxTokens: resolved.maxTokens,
-    acceptsImages: resolved.acceptsImages,
-    maxImagesPerPrompt: resolved.maxImagesPerPrompt,
-    thinkingLevel: (thinkingLevel ??
-      resolved.thinkingLevel ??
-      null) as AgentRunRequest["model"]["thinkingLevel"],
-    oauth: resolved.oauth,
+    apiKey: resolved.apiKey,
+    thinkingLevel: (thinkingLevel ?? null) as AgentRunRequest["model"]["thinkingLevel"],
   };
 }
 

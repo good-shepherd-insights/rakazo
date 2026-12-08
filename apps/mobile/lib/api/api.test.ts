@@ -33,7 +33,6 @@ import {
 } from "./api.js";
 import { subscribeThread } from "./api-live.js";
 import { loadApiBase, selectSpace } from "./api-server.js";
-import type { MobileModelCredential } from "./mobile-types.js";
 import { saveServerHeaders } from "./server-headers";
 import { restoreSessionToken, saveSessionToken } from "./session.js";
 
@@ -434,39 +433,6 @@ describe("mobile API requests", () => {
     );
   });
 
-  it("sends model headers unchanged and reads names-only credential DTOs", async () => {
-    const credential: MobileModelCredential = {
-      id: "credential",
-      provider: "openai-compatible",
-      label: "Local",
-      hasKey: false,
-      isDefault: true,
-      headerNames: ["x-session"],
-    };
-    const fetchMock = vi.fn<typeof globalThis.fetch>(async () =>
-      jsonResponse({ json: credential }),
-    );
-    vi.stubGlobal("fetch", fetchMock);
-    const input = {
-      provider: "openai-compatible",
-      baseUrl: "http://localhost:8000/v1",
-      modelId: "custom",
-      headers: { "x-session": "fake-session-secret" },
-    };
-    expect(await rpc("models/connect", input)).toEqual(credential);
-    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({ json: input });
-    fetchMock.mockResolvedValueOnce(jsonResponse({ json: [credential] }));
-    const listed = await rpc("models/credentials");
-    expect(listed[0]?.headerNames).toEqual(["x-session"]);
-    expect(JSON.stringify(listed)).not.toContain("fake-session-secret");
-    await rpc("models/connect", { ...input, headers: undefined });
-    expect(JSON.parse(String(fetchMock.mock.calls[2]?.[1]?.body)).json).not.toHaveProperty(
-      "headers",
-    );
-    await rpc("models/connect", { ...input, headers: {} });
-    expect(JSON.parse(String(fetchMock.mock.calls[3]?.[1]?.body)).json.headers).toEqual({});
-  });
-
   it("keeps the Space when a non-401 failure mentions unauthorized", async () => {
     const store = new Map<string, string>();
     mockSecureStore(store);
@@ -478,8 +444,8 @@ describe("mobile API requests", () => {
 
     await expect(
       rpc("models/connect", {
-        provider: "openai-compatible",
-        baseUrl: "https://models.example.test",
+        provider: "openai",
+        apiKey: "sk-fake-key-123",
         modelId: "custom",
       }),
     ).rejects.toThrow("Model server returned 401 Unauthorized");

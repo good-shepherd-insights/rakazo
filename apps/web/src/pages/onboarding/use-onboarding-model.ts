@@ -1,44 +1,18 @@
 import { useLingui } from "@lingui/react/macro";
-import {
-  ModelHeaderRowsSchema,
-  modelHeadersInput,
-  modelRoutingInput,
-  OPENAI_COMPATIBLE_PROVIDER_ID,
-  openAiCompatibleConnectReady,
-  providerDisplayName,
-} from "@rakazo/contracts";
-import { connectionFormFields, pickCatalogModelId, popularModelProvidersFirst } from "@rakazo/core";
-import { localizeModelEntry } from "@rakazo/i18n/model-provider";
-import { useMemo, useState } from "react";
-import { useCopyText } from "../../lib/copy-text";
-import type { ModelCatalogEntry } from "../../lib/models/model-auth";
-import { useModelOAuthSignIn } from "../../lib/models/use-model-oauth-signin";
+import type { ModelCatalogEntry } from "@rakazo/contracts";
+import { providerDisplayName } from "@rakazo/contracts";
+import { pickCatalogModelId, popularModelProvidersFirst } from "@rakazo/core";
+import { useMemo } from "react";
 import { analyticsSurface } from "../../lib/platform/desktop";
 import { rpc } from "../../lib/query/rpc";
 import { useModelConnectionForm } from "../model-settings/use-model-connection-form";
 
-/** Select value for a hosted compatible service; the rest of the value is its base URL. */
-const ENDPOINT_PRESET_OPTION = "endpoint-preset:";
-/** A provider whose catalog entry offers both sign-in and a key appears once per way to connect. */
-type ProviderAuth = "sign-in" | "key";
-
-const MAIN_PROVIDER_OPTIONS: ReadonlyArray<{ provider: string; auth?: ProviderAuth }> = [
-  { provider: "openai-codex" },
-  { provider: "anthropic", auth: "sign-in" },
-  { provider: "openai" },
-  { provider: "anthropic", auth: "key" },
-  { provider: "openrouter" },
-  { provider: "google" },
-];
-
-function providerOptionValue(provider: string, auth?: ProviderAuth): string {
-  return auth ? `${provider}:${auth}` : provider;
-}
+const MAIN_PROVIDERS = ["openai", "anthropic", "openrouter", "google"];
 
 export type OnboardingModel = ReturnType<typeof useOnboardingModel>;
 
 /**
- * The model step's connection form, sign-in, and provider choices. The page holds it for its
+ * The model step's connection form and provider choices. The page holds it for its
  * whole life because the bot step and signing out share its error.
  */
 export function useOnboardingModel({
@@ -49,22 +23,10 @@ export function useOnboardingModel({
   onConnected: () => void;
 }) {
   const { t } = useLingui();
-  const [providerAuth, setProviderAuth] = useState<ProviderAuth | undefined>();
   const form = useModelConnectionForm({ catalog });
   const {
-    accountId,
     apiKey,
-    apiProtocol,
-    baseUrl,
     connectionErrorText,
-    compatibleKeyRequired,
-    endpointPreset,
-    routingReady,
-    gatewayId,
-    projectId,
-    region,
-    headerRows,
-    isOpenAiCompatible,
     modelId,
     modelsForProvider,
     openConnection,
@@ -72,23 +34,6 @@ export function useOnboardingModel({
     selected,
     setError,
   } = form;
-  const [codeCopied, copyText] = useCopyText();
-
-  const signIn = useModelOAuthSignIn({
-    onClearError: () => setError(null),
-    onError: setError,
-    onFinished: async () => {
-      onConnected();
-    },
-  });
-  const { oauthPending, cancelOAuthAttempt, startSubscriptionSignIn } = signIn;
-  const copyOAuthCode = (code: string) => {
-    const loginId = signIn.oauth?.loginId;
-    void copyText(code).then((copied) => {
-      if (copied) signIn.reportSignInStep("code_copied", loginId);
-    });
-  };
-
   const providers = useMemo(() => {
     const seen = new Map<string, ModelCatalogEntry>();
     for (const entry of catalog) {
@@ -101,58 +46,23 @@ export function useOnboardingModel({
     );
   }, [catalog]);
 
-  const subscriptionSignIn = selected?.signIn !== undefined && providerAuth !== "key";
-  const acceptsKey = selected?.auth !== "oauth" && providerAuth !== "sign-in";
-  const signInLabel = selected?.oauthLabel ?? t`Sign in`;
-  const openAiCompatibleReady = openAiCompatibleConnectReady({
-    apiKey,
-    baseUrl,
-    modelId:
-      headerRows !== null && !ModelHeaderRowsSchema.safeParse(headerRows).success ? "" : modelId,
-    keyRequired: compatibleKeyRequired,
-  });
-  const canSaveModel = Boolean(
-    selected &&
-      modelId.trim() &&
-      !oauthPending &&
-      routingReady &&
-      (isOpenAiCompatible ? openAiCompatibleReady : acceptsKey && apiKey.trim()),
-  );
-  // Subscriptions and the common API providers first; every other provider follows by name.
+  const canSaveModel = Boolean(selected && modelId.trim() && apiKey.trim());
+  // The common API providers first; every other provider follows by name.
   const providerOptions = useMemo(() => {
     const byId = new Map(providers.map((entry) => [entry.provider, entry]));
-    // Beside the subscriptions, the key-based options say API.
-    const optionLabel = (id: string, auth?: ProviderAuth) => {
-      if (id === "anthropic" && auth === "key") return t`Anthropic API`;
-      if (id === "openai") return t`OpenAI API`;
-      return providerDisplayName(localizeModelEntry(byId.get(id) ?? { provider: id }), auth);
-    };
-    const main = [
-      ...MAIN_PROVIDER_OPTIONS.filter((option) => byId.has(option.provider)).map((option) => ({
-        value: providerOptionValue(option.provider, option.auth),
-        label: optionLabel(option.provider, option.auth),
-      })),
-    ];
+    const main = MAIN_PROVIDERS.filter((id) => byId.has(id)).map((id) => ({
+      value: id,
+      label: providerDisplayName(byId.get(id) ?? { provider: id }),
+    }));
     const rest = popularModelProvidersFirst(
       providers
-        .filter(
-          (entry) => !MAIN_PROVIDER_OPTIONS.some((option) => option.provider === entry.provider),
-        )
-        .flatMap((entry) => {
-          const item = { value: entry.provider, label: entry.providerName ?? entry.provider };
-          return [
-            item,
-            ...(entry.endpointPresets ?? []).map((preset) => ({
-              value: `${ENDPOINT_PRESET_OPTION}${preset.baseUrl}`,
-              label: preset.name,
-            })),
-          ];
-        }),
+        .filter((entry) => !MAIN_PROVIDERS.includes(entry.provider))
+        .map((entry) => ({ value: entry.provider, label: entry.providerName ?? entry.provider })),
       (option) => option.value,
       (option) => option.label,
     );
     return { main, rest };
-  }, [providers, t]);
+  }, [providers]);
   // Base UI Select.Value only resolves labels when Root gets `items`.
   const providerItems = useMemo(
     () => [...providerOptions.main, ...providerOptions.rest],
@@ -166,95 +76,33 @@ export function useOnboardingModel({
     [modelsForProvider],
   );
 
-  const providerValue = endpointPreset
-    ? `${ENDPOINT_PRESET_OPTION}${endpointPreset.baseUrl}`
-    : provider
-      ? providerOptionValue(provider, providerAuth)
-      : null;
+  const providerValue = provider || null;
 
-  function chooseProvider(value: string) {
-    if (value.startsWith(ENDPOINT_PRESET_OPTION))
-      selectProvider(OPENAI_COMPATIBLE_PROVIDER_ID, value.slice(ENDPOINT_PRESET_OPTION.length));
-    else selectProvider(value);
-  }
-
-  function selectProvider(option: string, presetBaseUrl?: string) {
-    if (option === providerOptionValue(provider, providerAuth) && !presetBaseUrl && !endpointPreset)
-      return;
-    const [nextProvider = option, auth] = option.split(":") as [string, ProviderAuth?];
-    cancelOAuthAttempt("replaced");
-    setProviderAuth(auth);
-    const nextModelId =
-      nextProvider === OPENAI_COMPATIBLE_PROVIDER_ID
-        ? ""
-        : pickCatalogModelId(catalog, nextProvider);
-    openConnection(
-      nextProvider,
-      nextModelId,
-      connectionFormFields({
-        catalog,
-        provider: nextProvider,
-        modelId: nextModelId,
-        presetBaseUrl,
-      }),
-      presetBaseUrl,
-    );
+  function chooseProvider(nextProvider: string) {
+    if (nextProvider === provider) return;
+    const nextModelId = pickCatalogModelId(catalog, nextProvider);
+    openConnection(nextProvider, nextModelId);
   }
 
   async function saveModel() {
     if (!canSaveModel) return;
     setError(null);
     try {
-      if (isOpenAiCompatible) {
-        await rpc.models.connect({
-          provider,
-          baseUrl: baseUrl.trim(),
-          apiProtocol,
-          headers: modelHeadersInput(headerRows),
-          modelId: modelId.trim(),
-          apiKey: apiKey.trim() || undefined,
-          label: selected?.providerName ?? provider,
-          surface: analyticsSurface(),
-        });
-      } else if (apiKey) {
-        await rpc.models.connect({
-          provider,
-          apiKey,
-          ...modelRoutingInput(selected?.routingFields, {
-            accountId,
-            gatewayId,
-            projectId,
-            region,
-          }),
-          modelId,
-          label: selected?.providerName ?? provider,
-          surface: analyticsSurface(),
-        });
-      }
+      await rpc.models.connect({
+        provider,
+        apiKey,
+        modelId,
+        label: selected?.providerName ?? provider,
+        surface: analyticsSurface(),
+      });
       onConnected();
     } catch (err) {
       setError(connectionErrorText(err, t`Could not save model`));
     }
   }
 
-  function beginSelectedSubscriptionSignIn() {
-    if (!selected?.id) return;
-    void startSubscriptionSignIn({
-      provider: selected.provider,
-      modelId: selected.id,
-      label: selected.providerName ?? selected.provider,
-    });
-  }
-
   return {
     ...form,
-    ...signIn,
-    codeCopied,
-    copyOAuthCode,
-    subscriptionSignIn,
-    acceptsKey,
-    signInLabel,
-    endpointPreset,
     canSaveModel,
     providerOptions,
     providerItems,
@@ -262,6 +110,5 @@ export function useOnboardingModel({
     providerValue,
     chooseProvider,
     saveModel,
-    beginSelectedSubscriptionSignIn,
   };
 }

@@ -301,12 +301,11 @@ export async function withRecentTurnImages(
     skipMessageId?: string | null;
     maxTurns?: number;
     maxBytes?: number;
-    maxImages?: number;
   } = {},
 ): Promise<AgentRunRequest["history"]> {
   if (!deps.artifacts) return history;
   const maxTurns = options.maxTurns ?? RECENT_TURN_IMAGE_TURNS;
-  let remainingImages = options.maxImages ?? Number.POSITIVE_INFINITY;
+  let remainingImages = Number.POSITIVE_INFINITY;
   let remainingBytes = options.maxBytes ?? RECENT_TURN_IMAGE_BYTES;
   if (maxTurns <= 0 || remainingImages <= 0 || remainingBytes <= 0) return history;
   const blocksByMessageId = new Map(messages.map((message) => [message.id, message.blocks]));

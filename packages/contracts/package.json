@@ -62,11 +62,6 @@
       "development": "./src/models/model-backups.ts",
       "default": "./src/models/model-backups.ts"
     },
-    "./openai-compatible-ui": {
-      "types": "./src/models/openai-compatible-ui.ts",
-      "development": "./src/models/openai-compatible-ui.ts",
-      "default": "./src/models/openai-compatible-ui.ts"
-    },
     "./model-headers": "./src/models/model-headers.ts",
     "./model-connections": {
       "types": "./src/models/model-connections.ts",

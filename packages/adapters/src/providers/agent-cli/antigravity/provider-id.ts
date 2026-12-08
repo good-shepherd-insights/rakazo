@@ -4,6 +4,3 @@
  * else.
  */
 export const ANTIGRAVITY_CLI_PROVIDER_ID = "antigravity-cli";
-
-/** What the deployment's host credentials are, for the existing "Uses this server's own …" line. */
-export const ANTIGRAVITY_CLI_CREDENTIAL_SOURCE = "CLI";

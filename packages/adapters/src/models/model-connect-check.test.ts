@@ -213,13 +213,6 @@ describe("connect-time model check", () => {
     ).rejects.toThrow("can't run this model");
   });
 
-  it("skips a model the catalog cannot resolve", async () => {
-    const fetchImpl = vi.fn<typeof fetch>();
-    vi.stubGlobal("fetch", fetchImpl);
-    await verifyModelServesAgents({ provider: "anthropic", id: "fixture-image-model", apiKey });
-    expect(fetchImpl).not.toHaveBeenCalled();
-  });
-
   it("stops when the connect request is cancelled", async () => {
     const caller = new AbortController();
     caller.abort(new Error("cancelled"));

@@ -1,8 +1,7 @@
-import type { AgentRuntime } from "@rakazo/adapter-kit";
+import type { AgentRunModel, AgentRuntime } from "@rakazo/adapter-kit";
 import { createTraces } from "../telemetry/traces.js";
 import type { AgentRuntimeKind } from "./agent-runtime-kind.js";
 import type { AgentRuntimeOptions } from "./agent-runtime-options.js";
-import type { RuntimeModelEndpoint } from "./runtime-model.js";
 import { ScriptedAgentRuntime } from "./scripted-runtime.js";
 
 /** The process's trace export, which every runtime this factory builds shares. */
@@ -24,9 +23,9 @@ function mastraRuntime() {
   return import("../providers/agent-runtime/mastra/mastra-runtime.js");
 }
 
-/** The model a run's endpoint names, as the Mastra runtime calls it, for a call outside a run. */
-export async function runtimeModel(endpoint: RuntimeModelEndpoint) {
-  return (await mastraRuntime()).runModel(endpoint.router);
+/** A run's model as the Mastra runtime calls it, for a call outside a run. */
+export async function runtimeModel({ provider: providerId, id: modelId, apiKey }: AgentRunModel) {
+  return (await mastraRuntime()).runModel({ providerId, modelId, apiKey });
 }
 
 /** Builds the run runtime AGENT_RUNTIME names. Mastra loads only when it is chosen. */
@@ -36,9 +35,8 @@ export async function createAgentRuntime(
 ): Promise<AgentRuntime> {
   if (kind === "scripted") return new ScriptedAgentRuntime();
   const { MastraAgentRuntime } = await mastraRuntime();
-  const { modelEndpoint } = await import("../models/model-resolver.js");
   return new MastraAgentRuntime({
-    resolveModel: modelEndpoint,
+    model: options.model,
     pool: options.pool,
     sealer: options.sealer,
     traces,

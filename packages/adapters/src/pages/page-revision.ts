@@ -80,7 +80,6 @@ type Request = Prisma.PageRevisionRequestGetPayload<{ select: typeof requestSele
 function pageRevisionRecipient(pageId: string, model: AgentRunRequest["model"]) {
   const recipient = aiRecipient({
     provider: model.provider,
-    baseUrl: model.baseUrl,
     use: "model",
   });
   if (!recipient) return null;
@@ -311,10 +310,7 @@ async function generateDraft(
   const checked = checkPageSource(draftSource);
   if (
     !checked.ok ||
-    containsSecret(
-      [draftSource, checked.code],
-      [model.apiKey ?? "", ...Object.values(model.headers ?? {})].filter(Boolean),
-    )
+    containsSecret([draftSource, checked.code], [model.apiKey ?? ""].filter(Boolean))
   )
     return;
   return { draftSource, draftCode: checked.code };

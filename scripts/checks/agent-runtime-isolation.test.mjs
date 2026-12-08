@@ -229,17 +229,3 @@ test("finds a runtime's class built by hand outside its folder and the factory, 
   ]);
 });
 
-test("code-sdk's sign-in subpaths are a shared model package; its root is not", () => {
-  const mastra = runtimes.find((runtime) => runtime.id === "mastra");
-  const owner = (file, spec) => runtimeOwning(runtimes, file, spec)?.id;
-  const signIn = `${SRC}/models/sign-in/sign-in.ts`;
-  assert.equal(owner(signIn, "@mastra/code-sdk/auth/providers/xai"), undefined);
-  assert.equal(
-    owner(`${SRC}/providers/model/xai/m.ts`, "@mastra/code-sdk/providers/xai"),
-    undefined,
-  );
-  assert.equal(ownsPackage(mastra)({ pkg: "@mastra/code-sdk/auth/types" }), false);
-  assert.equal(owner(signIn, "@mastra/code-sdk"), "mastra");
-  assert.equal(ownsPackage(mastra)({ pkg: "@mastra/code-sdk" }), true);
-  assert.equal(owner(signIn, "@mastra/code-sdk/agent"), "mastra");
-});

@@ -11,6 +11,7 @@ export interface ComputerModeSelection {
   id: string;
   connectionId?: string;
   fixedPersonalConnection?: true;
+  /** `oauth` only in checkpoints saved while subscription sign-ins existed; they no longer resume. */
   auth: "oauth" | "api-key";
   thinkingLevel?: AgentRunModel["thinkingLevel"];
 }

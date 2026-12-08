@@ -38,7 +38,6 @@ import {
   InMemoryJobQueue,
   machineCleanupRecords,
   messagingEnvFromProcess,
-  openAiCompatAllowPublicHosts,
   PostgresRealtimeFanout,
   RUN_DRAIN_MS,
   RunJobPublisher,
@@ -112,8 +111,6 @@ async function main() {
   });
   const { prisma, realtime, secrets, analytics, events } = foundation;
   const env = runRuntimeEnvFromProcess(process.env);
-  // Read per request by model connections; refuse a bad value at boot like the API does.
-  openAiCompatAllowPublicHosts();
   const boardEvents = createBoardEvents(realtime);
   const runtime = await createAgentRuntime(env.agentRuntime, {
     pool,

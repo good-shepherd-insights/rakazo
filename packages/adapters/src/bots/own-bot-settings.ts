@@ -11,7 +11,7 @@ import {
   words,
 } from "../models/model-choice.js";
 import { prepareAllowedThinkingLevels, validateBotModelChange } from "../models/model-selection.js";
-import { OPENAI_COMPATIBLE_VOICE_PROVIDER_ID } from "../providers/voice/openai-compatible/openai-compatible-voice.js";
+import { getProviderConfig } from "../providers/agent-runtime/mastra/mastra-model-registry.js";
 import type { FleetPrepareDeps } from "../tools/fleet-tools.js";
 import { botModelLabel } from "../tools/fleet-tools.js";
 import { createVoiceProvider } from "../voice/voice-factory.js";
@@ -70,14 +70,15 @@ export async function readOwnBotSettings(
   const [choices, levels] = await Promise.all([
     connectedModelChoices(modelDeps, scope),
     effective.provider && effective.model
-      ? prepareAllowedThinkingLevels(modelDeps, scope, effective.provider, effective.model)
+      ? prepareAllowedThinkingLevels(effective.provider, effective.model)
       : undefined,
   ]);
   const providers = new Map<string, string[]>();
   for (const choice of choices) {
-    const ids = providers.get(choice.providerName) ?? [];
+    const providerName = getProviderConfig(choice.provider)?.name ?? choice.provider;
+    const ids = providers.get(providerName) ?? [];
     ids.push(`${choice.provider}/${choice.id}`);
-    providers.set(choice.providerName, ids);
+    providers.set(providerName, ids);
   }
   // One id per provider per round, so every provider, custom connections included, gets listed
   // before any gets a second; stop at the size budget and count the rest as `more`.
@@ -174,7 +175,6 @@ export async function listDefaultVoices(
   deps: {
     prisma: PrismaClient;
     secretStore: Pick<SecretStore, "load" | "put" | "delete" | "isRemote">;
-    mcpAllowPrivateEndpoint?: boolean;
   },
   scope: Pick<Actor, "userId" | "spaceId">,
   context: AdapterContext,
@@ -186,11 +186,7 @@ export async function listDefaultVoices(
       where: { id: credential.secretId, userId: scope.userId, spaceId: null },
     }));
   if (!credential || !secret) return null;
-  const provider = createVoiceProvider(credential.provider, {
-    allowPrivateEndpoint:
-      credential.provider === OPENAI_COMPATIBLE_VOICE_PROVIDER_ID &&
-      deps.mcpAllowPrivateEndpoint === true,
-  });
+  const provider = createVoiceProvider(credential.provider);
   const plaintext = await deps.secretStore.load(secret.ciphertext, secret.id);
   const apiKey = await resolveVoiceKey(
     deps,

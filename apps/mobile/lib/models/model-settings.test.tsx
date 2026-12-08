@@ -6,8 +6,6 @@ import type {
   ModelCredential,
   ModelRoleView,
 } from "@rakazo/contracts";
-
-import { MAX_MODEL_CONTEXT_WINDOW, MAX_MODEL_MAX_TOKENS } from "@rakazo/contracts";
 import { deferred } from "@rakazo/core/test-async";
 import { notifyManager } from "@tanstack/react-query";
 import type { ReactNode } from "react";
@@ -16,19 +14,10 @@ import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { Alert } from "react-native";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import ModelConnection from "../../app/(settings)/model-connection";
-import ModelSettingsScreen from "../../app/(settings)/model-settings";
 import Models from "../../app/(settings)/models";
 import { queryClient } from "../query/query";
-import type { ModelConnectionRequest } from "./model-connection-request";
-import {
-  MODEL_CONNECT_TIMEOUT_MS,
-  modelConnectionRequest,
-  openModelConnection,
-} from "./model-connection-request";
 import { modelPickerRequest } from "./model-picker-selection";
 
-const savedEndpoint = "https://models.example.test/v1";
 const { push, back, replace, params, rpcCalls, saved, pinnedTo, focus } = vi.hoisted(() => ({
   focus: { on: true },
   /** What a request pinned to a Space carries: its server, its session and the Space's header. */
@@ -40,24 +29,17 @@ const { push, back, replace, params, rpcCalls, saved, pinnedTo, focus } = vi.hoi
   push: vi.fn(),
   back: vi.fn(),
   replace: vi.fn(),
-  params: {} as { requestId?: string; spaceId?: string; credentialId?: string; modelId?: string },
+  params: {} as { requestId?: string; spaceId?: string },
   rpcCalls: [] as [
     string,
     unknown,
     { requestContext?: { headers: object }; timeoutMs?: number }?,
   ][],
   saved: {
-    baseUrl: "https://models.example.test/v1",
     hasKey: false,
     label: "Fixture",
     held: null as Promise<void> | null,
     failMe: false,
-    failConnect: false as boolean | string,
-    showServerMessages: false,
-    apiProtocol: undefined as string | undefined,
-    reasoning: false,
-    thinkingLevel: undefined as string | undefined,
-    modelSettings: undefined as Record<string, object> | undefined,
     bots: [] as {
       id: string;
       name: string;
@@ -75,7 +57,6 @@ const { push, back, replace, params, rpcCalls, saved, pinnedTo, focus } = vi.hoi
     // A failed save either keeps the bot's own model or finds it already cleared elsewhere.
     failBotUpdates: {} as Record<string, "kept" | "changed elsewhere">,
     needsModel: false,
-    enabledModelIds: undefined as string[] | undefined,
     /** Procedures that answer with a failure. */
     failing: [] as string[],
     organization: {
@@ -109,7 +90,7 @@ vi.mock("../api/api", () => ({
       return {
         userId: "user-fixture",
         spaceId: "space-fixture",
-        defaultProvider: "openai-compatible",
+        defaultProvider: "deepseek",
         defaultModel: "model-fixture",
         needsModel: saved.needsModel,
       };
@@ -154,36 +135,19 @@ vi.mock("../api/api", () => ({
       return {};
     }
     if (procedure === "models/connect") {
-      if (saved.failConnect)
-        throw new Error(
-          typeof saved.failConnect === "string" ? saved.failConnect : "connection refused",
-        );
-      const form = input as {
-        provider: string;
-        baseUrl?: string;
-        modelId?: string;
-        maxTokens?: number;
-      };
+      const form = input as { provider: string; modelId?: string };
       return {
         id: "credential-new",
         provider: form.provider,
         label: "Saved fixture",
         hasKey: true,
-        baseUrl: form.baseUrl,
         modelId: form.modelId,
-        maxTokens: form.maxTokens,
-        headerNames: ["x-session"],
       };
     }
     if (procedure === "models/forRole") return saved.roleCatalog;
     if (procedure === "models/list")
       return [
-        {
-          provider: "openai-compatible",
-          id: "model-fixture",
-          label: "Fixture",
-          endpointPresets: [{ name: "Ollama Cloud", baseUrl: "https://ollama.com/v1" }],
-        },
+        { provider: "deepseek", providerName: "DeepSeek", id: "model-fixture", label: "Fixture" },
         { provider: "anthropic", providerName: "Anthropic", id: "claude-fixture", label: "Claude" },
         // Deployment-funded models still leave room for a personal key.
         {
@@ -208,17 +172,10 @@ vi.mock("../api/api", () => ({
         ...saved.extraCredentials,
         {
           id: "credential-fixture",
-          provider: "openai-compatible",
+          provider: "deepseek",
           modelId: "model-fixture",
-          baseUrl: saved.baseUrl,
           hasKey: saved.hasKey,
-          headerNames: ["x-session"],
           label: saved.label,
-          ...(saved.apiProtocol ? { apiProtocol: saved.apiProtocol } : {}),
-          ...(saved.reasoning ? { reasoning: true } : {}),
-          ...(saved.thinkingLevel ? { thinkingLevel: saved.thinkingLevel } : {}),
-          ...(saved.modelSettings ? { modelSettings: saved.modelSettings } : {}),
-          ...(saved.enabledModelIds ? { enabledModelIds: saved.enabledModelIds } : {}),
         },
       ];
     return [];
@@ -282,8 +239,7 @@ vi.mock("../native/native", () => ({
   useThemedStyles: (createStyles: () => unknown) => createStyles(),
 }));
 vi.mock("../api/user-error", () => ({
-  errorText: (error: unknown, fallback = "Something went wrong. Try again.") =>
-    saved.showServerMessages && error instanceof Error ? error.message : fallback,
+  errorText: (_error: unknown, fallback = "Something went wrong. Try again.") => fallback,
 }));
 vi.mock("../messages/message-action-sheet", () => ({ presentMessageActionSheet: vi.fn() }));
 vi.mock("../../components/native/native-switch", () => ({
@@ -382,17 +338,6 @@ notifyManager.setScheduler((callback) => callback());
 let container: HTMLDivElement;
 let root: Root;
 
-async function renderConnection(request: Partial<ModelConnectionRequest> = {}) {
-  params.requestId = openModelConnection({
-    provider: "openai-compatible",
-    credentialId: "credential-fixture",
-    makeDefault: false,
-    target: { scope: "account" },
-    ...request,
-  });
-  await act(async () => root.render(createElement(ModelConnection)));
-}
-
 // The shared level labels read the active catalog.
 i18n.load("en", {});
 i18n.activate("en");
@@ -412,215 +357,11 @@ beforeEach(async () => {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
-  await renderConnection();
-  const advanced = [...container.querySelectorAll("button")].find(
-    (button) => button.textContent === "Advanced",
-  );
-  expect(advanced).toBeDefined();
-  await act(async () => advanced!.click());
 });
 afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
   vi.unstubAllGlobals();
-});
-
-function field(label: string): HTMLInputElement | null {
-  return container.querySelector(`input[aria-label="${label}"]`);
-}
-async function change(label: string, value: string) {
-  const input = field(label)!;
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-}
-
-function expectSavedHeader() {
-  expect(field("Header name")?.value).toBe("x-session");
-  expect(field("Header value")?.value).toBe("");
-  expect(field("Header value")?.placeholder).toBe("••••••••");
-  expect(field("Header value")?.type).toBe("password");
-}
-
-describe("mobile saved model headers", () => {
-  it.each([
-    " https://models.example.test/v1 ",
-    "https://models.example.test/v1/",
-    "https://models.example.test",
-  ])("keeps masked saved headers for the equivalent endpoint %s", async (endpoint) => {
-    expectSavedHeader();
-    await change("OpenAI-compatible server URL", endpoint);
-    expectSavedHeader();
-  });
-
-  it.each(["https://other.example.test/v1", "https://models.example.test/v2", "http://", ""])(
-    "does not show saved headers at a changed or incomplete endpoint %s",
-    async (endpoint) => {
-      await change("OpenAI-compatible server URL", endpoint);
-      expect(field("Header name")).toBeNull();
-      const add = [...container.querySelectorAll("button")].find(
-        (button) => button.textContent === "Add header",
-      )!;
-      await act(async () => add.click());
-      await change("Header name", "x-session");
-      expect(field("Header value")?.placeholder).toBe("Header value");
-      await change("OpenAI-compatible server URL", savedEndpoint);
-      expectSavedHeader();
-    },
-  );
-});
-
-async function remount(render: () => Promise<void>) {
-  await act(async () => root.unmount());
-  root = createRoot(container);
-  await render();
-}
-
-async function notConnectedChoices() {
-  await remount(async () => {
-    await act(async () => root.render(createElement(Models)));
-  });
-  const firstModel = [...container.querySelectorAll("button")].find(
-    (button) => button.textContent === "Choose a model",
-  );
-  expect(firstModel).toBeDefined();
-  await act(async () => firstModel!.click());
-  const route = push.mock.calls.at(-1)?.[0] as { params: { requestId: string } };
-  return modelPickerRequest(route.params.requestId)!.connectChoices ?? [];
-}
-
-it("offers deployment-funded providers and Ollama Cloud once among providers to connect", async () => {
-  expect((await notConnectedChoices()).map((choice) => choice.label)).toEqual([
-    "Anthropic",
-    "OpenRouter",
-    "Ollama Cloud",
-  ]);
-});
-
-it("does not offer Ollama Cloud again once it is the saved connection", async () => {
-  saved.baseUrl = "https://ollama.com/";
-  try {
-    expect((await notConnectedChoices()).map((choice) => choice.label)).toEqual([
-      "Anthropic",
-      "OpenRouter",
-    ]);
-  } finally {
-    saved.baseUrl = savedEndpoint;
-  }
-});
-
-it("opens the Ollama preset through the compatible form with a visible key field", async () => {
-  await remount(() => renderConnection({ baseUrl: "https://ollama.com/v1", credentialId: null }));
-  expect(field("OpenAI-compatible server URL")).toBeNull();
-  expect(field("API key")?.placeholder).toBe("");
-  expect(field("API key")?.type).toBe("password");
-  expect(
-    [...container.querySelectorAll("button")].filter((button) =>
-      ["Setup help", "API key"].includes(button.textContent ?? ""),
-    ),
-  ).toHaveLength(0);
-});
-
-it("keeps a pasted hosted URL editable and requires its key", async () => {
-  await remount(() => renderConnection({ credentialId: null }));
-  await change("OpenAI-compatible server URL", "https://ollama.com");
-  await change("Model id", "fixture-model");
-  const save = [...container.querySelectorAll("button")].find(
-    (button) => button.textContent === "Save",
-  );
-  expect(field("OpenAI-compatible server URL")?.value).toBe("https://ollama.com");
-  expect(field("API key")).not.toBeNull();
-  expect(save?.disabled).toBe(true);
-  await change("API key", "fake-fixture-key");
-  expect(save?.disabled).toBe(false);
-});
-
-it("hands a connected model back to the slot that asked for it", async () => {
-  const onConnected = vi.fn(async () => undefined);
-  await remount(() => renderConnection({ makeDefault: true, onConnected }));
-  const save = [...container.querySelectorAll("button")].find(
-    (button) => button.textContent === "Save",
-  )!;
-  await act(async () => save.click());
-  expect(rpcCalls.find(([procedure]) => procedure === "models/connect")?.[1]).toMatchObject({
-    provider: "openai-compatible",
-    modelId: "model-fixture",
-    makeDefault: true,
-    scope: "account",
-  });
-  expect(onConnected).toHaveBeenCalledWith({
-    provider: "openai-compatible",
-    modelId: "model-fixture",
-    credentialId: "credential-new",
-  });
-  expect(back).toHaveBeenCalledOnce();
-});
-
-describe("a Space's model override", () => {
-  const otherSpace = pinnedTo("space-other");
-
-  it("edits that Space's lists in that Space and leaves connections to the account", async () => {
-    params.spaceId = "space-other";
-    await notConnectedChoices();
-    expect(rpcCalls).toContainEqual([
-      "models/role",
-      { role: "main", expectedUserId: "user-fixture", scope: "space" },
-      { requestContext: otherSpace },
-    ]);
-    expect(container.textContent).not.toContain("Add provider");
-    const picker = modelPickerRequest(
-      (push.mock.calls.at(-1)![0] as { params: { requestId: string } }).params.requestId,
-    )!;
-    const connect = picker.continueTo?.(picker.connectChoices![0]!) as unknown as {
-      params: { requestId: string };
-    };
-    expect(modelConnectionRequest(connect.params.requestId)?.target).toEqual({
-      scope: "space",
-      spaceId: "space-other",
-    });
-  });
-
-  it("connects through that Space so a new main model lands in its override", async () => {
-    const onConnected = vi.fn(async () => undefined);
-    await remount(() =>
-      renderConnection({
-        makeDefault: true,
-        target: { scope: "space", spaceId: "space-other" },
-        onConnected,
-      }),
-    );
-    const save = [...container.querySelectorAll("button")].find(
-      (button) => button.textContent === "Save",
-    )!;
-    await act(async () => save.click());
-    const connect = rpcCalls.find(([procedure]) => procedure === "models/connect");
-    expect(connect?.[1]).toMatchObject({ makeDefault: true, scope: "space" });
-    expect(connect?.[2]).toEqual({
-      requestContext: otherSpace,
-      timeoutMs: MODEL_CONNECT_TIMEOUT_MS,
-    });
-  });
-
-  it("moves that Space's bots onto the main model in that Space", async () => {
-    params.spaceId = "space-other";
-    saved.bots = [
-      { id: "bot-own", name: "Archie", modelProvider: "anthropic", modelId: "claude-fixture" },
-    ];
-    try {
-      await remount(async () => {
-        await act(async () => root.render(createElement(Models)));
-      });
-      rpcCalls.length = 0;
-      await switchToSpaceDefault("Switch 1 bot to the space default?");
-      const sent = (procedure: string) => rpcCalls.find(([name]) => name === procedure)?.[2];
-      expect(sent("bots/update")).toEqual({ requestContext: otherSpace });
-      expect(sent("bots/list")).toMatchObject({ requestContext: otherSpace });
-      expect(container.textContent).toContain("1 bot now uses the space default.");
-    } finally {
-      saved.bots = [];
-    }
-  });
 });
 
 async function switchToSpaceDefault(confirmTitle: string) {
@@ -701,350 +442,11 @@ it("moves bots off their own model onto the main model, keeping failed ones list
   }
 });
 
-const PROTOCOL_LABELS = ["Chat Completions", "Responses", "Anthropic Messages"] as const;
-
-function protocolChoice(label: string) {
-  return [...container.querySelectorAll("button")].find((button) => button.textContent === label)!;
+async function remount(render: () => Promise<void>) {
+  await act(async () => root.unmount());
+  root = createRoot(container);
+  await render();
 }
-
-function currentProtocol(): string | undefined {
-  return PROTOCOL_LABELS.find(
-    (label) => protocolChoice(label).getAttribute("aria-pressed") === "true",
-  );
-}
-
-async function saveConnection() {
-  const save = [...container.querySelectorAll("button")].find(
-    (button) => button.textContent === "Save",
-  )!;
-  await act(async () => save.click());
-}
-
-it("drops the saved model at another endpoint and restores it at the saved one", async () => {
-  await remount(() => renderConnection());
-  await change("OpenAI-compatible server URL", "https://other.example.test/v1");
-  await saveConnection();
-  expect(
-    rpcCalls.some(
-      ([procedure, input]) =>
-        procedure === "models/connect" &&
-        (input as { modelId?: string }).modelId === "model-fixture",
-    ),
-  ).toBe(false);
-  await change("OpenAI-compatible server URL", `${savedEndpoint}/`);
-  await saveConnection();
-  expect(rpcCalls.find(([procedure]) => procedure === "models/connect")?.[1]).toMatchObject({
-    modelId: "model-fixture",
-  });
-});
-
-it("offers the wire protocol on the compatible form and sends the saved choice", async () => {
-  saved.apiProtocol = "anthropic-messages";
-  try {
-    await remount(() => renderConnection());
-    const advanced = [...container.querySelectorAll("button")].find(
-      (button) => button.textContent === "Advanced",
-    );
-    await act(async () => advanced!.click());
-    expect(currentProtocol()).toBe("Anthropic Messages");
-    await act(async () => protocolChoice("Responses").click());
-    await saveConnection();
-    expect(rpcCalls.find(([procedure]) => procedure === "models/connect")?.[1]).toMatchObject({
-      provider: "openai-compatible",
-      apiProtocol: "responses",
-    });
-  } finally {
-    saved.apiProtocol = undefined;
-  }
-});
-
-it("keeps the chosen protocol when the endpoint changes", async () => {
-  saved.apiProtocol = "anthropic-messages";
-  try {
-    await remount(() => renderConnection());
-    const advanced = [...container.querySelectorAll("button")].find(
-      (button) => button.textContent === "Advanced",
-    );
-    await act(async () => advanced!.click());
-    await change("OpenAI-compatible server URL", "https://other.example.test/v1");
-    expect(currentProtocol()).toBe("Anthropic Messages");
-  } finally {
-    saved.apiProtocol = undefined;
-  }
-});
-
-it("offers no protocol choice on a catalog provider's connection", async () => {
-  await remount(() => renderConnection({ provider: "anthropic", credentialId: null }));
-  expect(PROTOCOL_LABELS.some((label) => container.textContent?.includes(label))).toBe(false);
-});
-
-it("lists the connection's models, each opening its settings", async () => {
-  push.mockClear();
-  const row = [...container.querySelectorAll("button")].find((button) =>
-    button.textContent?.startsWith("model-fixture"),
-  );
-  expect(row).toBeDefined();
-  await act(async () => row!.click());
-  expect(push).toHaveBeenCalledWith({
-    pathname: "/model-settings",
-    params: { credentialId: "credential-fixture", modelId: "model-fixture" },
-  });
-});
-
-it("saves a model's own limits and capabilities from its Manage model screen", async () => {
-  params.credentialId = "credential-fixture";
-  params.modelId = "model-fixture";
-  try {
-    await remount(async () => {
-      await act(async () => root.render(createElement(ModelSettingsScreen)));
-    });
-    expect(field("Maximum output tokens")?.maxLength).toBe(String(MAX_MODEL_MAX_TOKENS).length);
-    expect(field("Context limit")?.maxLength).toBe(String(MAX_MODEL_CONTEXT_WINDOW).length);
-    expect(field("Context limit")?.placeholder).toBe("262144");
-    expect(field("Maximum images per request")).toBeNull();
-    await act(async () => field("Supports images")!.click());
-    expect(field("Maximum images per request")).not.toBeNull();
-    await change("Maximum output tokens", "8192");
-    await saveConnection();
-    expect(rpcCalls.find(([procedure]) => procedure === "models/saveModelSettings")?.[1]).toEqual({
-      credentialId: "credential-fixture",
-      modelId: "model-fixture",
-      settings: { maxTokens: 8192, images: true, reasoning: false },
-    });
-  } finally {
-    delete params.credentialId;
-    delete params.modelId;
-  }
-});
-
-it("leaves a removed model's settings and preserves the selected Space", async () => {
-  params.credentialId = "credential-fixture";
-  params.modelId = "removed-model";
-  params.spaceId = "space-override";
-  replace.mockClear();
-  try {
-    await remount(async () => {
-      await act(async () => root.render(createElement(ModelSettingsScreen)));
-    });
-    expect(replace).toHaveBeenCalledWith({
-      pathname: "/models",
-      params: { spaceId: "space-override" },
-    });
-    expect(field("Maximum output tokens")).toBeNull();
-    expect(rpcCalls.some(([procedure]) => procedure === "models/saveModelSettings")).toBe(false);
-  } finally {
-    delete params.credentialId;
-    delete params.modelId;
-    delete params.spaceId;
-  }
-});
-
-it("reads and saves a Space override's model settings in that Space", async () => {
-  params.credentialId = "credential-fixture";
-  params.modelId = "model-fixture";
-  params.spaceId = "space-override";
-  rpcCalls.length = 0;
-  try {
-    await remount(async () => {
-      await act(async () => root.render(createElement(ModelSettingsScreen)));
-    });
-    await change("Maximum output tokens", "8192");
-    await saveConnection();
-    for (const procedure of ["models/credentials", "models/list", "models/saveModelSettings"])
-      expect(
-        rpcCalls.find(([called]) => called === procedure)?.[2]?.requestContext?.headers,
-      ).toEqual({ "x-rakazo-space-id": "space-override" });
-  } finally {
-    delete params.credentialId;
-    delete params.modelId;
-    delete params.spaceId;
-  }
-});
-
-it("resets a customized model to its defaults", async () => {
-  params.credentialId = "credential-fixture";
-  params.modelId = "model-fixture";
-  saved.modelSettings = { "model-fixture": { maxTokens: 8192 } };
-  try {
-    await remount(async () => {
-      await act(async () => root.render(createElement(ModelSettingsScreen)));
-    });
-    expect(field("Maximum output tokens")?.value).toBe("8192");
-    const reset = [...container.querySelectorAll("button")].find(
-      (button) => button.textContent === "Reset to defaults",
-    );
-    expect(reset).toBeDefined();
-    await act(async () => reset!.click());
-    expect(
-      rpcCalls.findLast(([procedure]) => procedure === "models/saveModelSettings")?.[1],
-    ).toEqual({ credentialId: "credential-fixture", modelId: "model-fixture", settings: {} });
-  } finally {
-    saved.modelSettings = undefined;
-    delete params.credentialId;
-    delete params.modelId;
-  }
-});
-
-describe("a model's own settings", () => {
-  const saves = () => rpcCalls.filter(([procedure]) => procedure === "models/saveModelSettings");
-  const reads = () => rpcCalls.filter(([procedure]) => procedure === "models/credentials").length;
-  const button = (label: string) =>
-    [...container.querySelectorAll("button")].find((node) => node.textContent === label);
-  const show = () => act(async () => root.render(createElement(ModelSettingsScreen)));
-  function hold() {
-    const release = deferred();
-    saved.held = release.promise;
-    return async () => {
-      saved.held = null;
-      await act(async () => release.resolve());
-    };
-  }
-
-  beforeEach(async () => {
-    params.credentialId = "credential-fixture";
-    params.modelId = "model-fixture";
-    await remount(show);
-  });
-  afterEach(() => {
-    delete params.credentialId;
-    delete params.modelId;
-    saved.held = null;
-    saved.failing = [];
-    saved.enabledModelIds = undefined;
-    focus.on = true;
-  });
-
-  it("saves once for two taps in one tick, and holds Save until the settings are read again", async () => {
-    await change("Maximum output tokens", "8192");
-    const readsBefore = reads();
-    const release = hold();
-    await act(async () => {
-      button("Save")!.click();
-      button("Save")!.click();
-    });
-    expect(saves()).toHaveLength(1);
-    expect(button("Saving…")?.disabled).toBe(true);
-    saved.modelSettings = { "model-fixture": { maxTokens: 8192 } };
-    try {
-      await release();
-      expect(saves()).toHaveLength(1);
-      expect(reads()).toBe(readsBefore + 1);
-      expect(container.textContent).toContain("Saved.");
-      expect(field("Maximum output tokens")?.value).toBe("8192");
-      // Nothing is left to save once the form shows what was read back.
-      expect(button("Save")).toBeUndefined();
-    } finally {
-      saved.modelSettings = undefined;
-    }
-  });
-
-  it("says the settings could not be read after a save, not that the save failed", async () => {
-    await change("Maximum output tokens", "8192");
-    saved.failing = ["models/credentials"];
-    await saveConnection();
-    expect(saves()).toHaveLength(1);
-    expect(container.textContent).toContain("Could not load model settings");
-    expect(container.textContent).not.toContain("Could not save model settings");
-    expect(container.textContent).not.toContain("Saved.");
-    // The edit stays, and Save is offered again.
-    expect(field("Maximum output tokens")?.value).toBe("8192");
-    expect(button("Save")?.disabled).toBe(false);
-  });
-
-  it("says so when the save fails, keeps the edit, and lets Save be tapped again", async () => {
-    await change("Maximum output tokens", "8192");
-    const readsBefore = reads();
-    saved.failing = ["models/saveModelSettings"];
-    await saveConnection();
-    expect(container.textContent).toContain("Could not save model settings");
-    expect(reads()).toBe(readsBefore);
-    expect(field("Maximum output tokens")?.value).toBe("8192");
-    saved.failing = [];
-    await saveConnection();
-    expect(saves()).toHaveLength(2);
-    expect(container.textContent).toContain("Saved.");
-  });
-
-  it("starts another model from what is read for it, not from the last model's edits", async () => {
-    saved.enabledModelIds = ["model-fixture", "model-other"];
-    await remount(show);
-    await change("Maximum output tokens", "8192");
-    const release = hold();
-    params.modelId = "model-other";
-    await show();
-    // Nothing to edit or save until this model's own read is back.
-    expect(field("Maximum output tokens")).toBeNull();
-    expect(button("Save")).toBeUndefined();
-    await release();
-    expect(field("Maximum output tokens")?.value).toBe("");
-    expect(button("Save")).toBeUndefined();
-  });
-
-  it("does not carry one model's Saved notice over to the next model", async () => {
-    saved.enabledModelIds = ["model-fixture", "model-other"];
-    await remount(show);
-    await change("Maximum output tokens", "8192");
-    await saveConnection();
-    expect(container.textContent).toContain("Saved.");
-    params.modelId = "model-other";
-    await show();
-    expect(field("Maximum output tokens")).not.toBeNull();
-    expect(container.textContent).not.toContain("Saved.");
-  });
-
-  it("reads the settings again on a later visit instead of showing the earlier copy", async () => {
-    const release = hold();
-    await remount(show);
-    expect(field("Maximum output tokens")).toBeNull();
-    saved.modelSettings = { "model-fixture": { maxTokens: 8192 } };
-    try {
-      await release();
-      expect(field("Maximum output tokens")?.value).toBe("8192");
-    } finally {
-      saved.modelSettings = undefined;
-    }
-  });
-
-  it("reads the settings again on return to the screen, and starts again from what is saved", async () => {
-    await change("Maximum output tokens", "8192");
-    const readsBefore = reads();
-    focus.on = false;
-    await show();
-    expect(reads()).toBe(readsBefore);
-    expect(field("Maximum output tokens")?.value).toBe("8192");
-    focus.on = true;
-    await show();
-    expect(reads()).toBe(readsBefore + 1);
-    expect(field("Maximum output tokens")?.value).toBe("");
-  });
-});
-
-it("keeps the optional API key collapsible for generic compatible servers", async () => {
-  const row = (name: string) =>
-    [...container.querySelectorAll("button")].find((button) => button.textContent === name)!;
-  expect(field("API key")).toBeNull();
-  await act(async () => row("API key").click());
-  expect(field("API key")).not.toBeNull();
-  await act(async () => row("API key").click());
-  expect(field("API key")).toBeNull();
-});
-
-it("keeps Save enabled with a saved Ollama key and keeps the endpoint fixed", async () => {
-  saved.baseUrl = "https://ollama.com/v1";
-  saved.hasKey = true;
-  try {
-    await remount(() => renderConnection());
-    expect(field("OpenAI-compatible server URL")).toBeNull();
-    const save = [...container.querySelectorAll("button")].find(
-      (button) => button.textContent === "Save",
-    );
-    expect(save).toBeDefined();
-    expect(save!.disabled).toBe(false);
-  } finally {
-    saved.baseUrl = savedEndpoint;
-    saved.hasKey = false;
-  }
-});
 
 it("paints a revisit from cache without a spinner and refreshes behind it", async () => {
   await remount(async () => {
@@ -1150,79 +552,6 @@ it("offers a retry when the first load fails, then shows the model lists", async
   } finally {
     saved.failMe = false;
   }
-});
-
-describe("connection success with a failed refresh", () => {
-  afterEach(() => {
-    saved.failMe = false;
-    saved.failConnect = false;
-    saved.showServerMessages = false;
-  });
-
-  it("keeps a new saved connection and clears its key when refreshing fails", async () => {
-    await remount(() => renderConnection({ credentialId: null, baseUrl: "https://ollama.com/v1" }));
-    await change("API key", "synthetic-test-key");
-    await change("Model id", "model-fixture");
-    saved.failMe = true;
-    await saveConnection();
-    expect(container.textContent).not.toContain("Could not connect this provider");
-    expect(container.textContent).toContain("Could not load model settings");
-    expect(field("API key")?.value).toBe("");
-    expect(field("API key")?.placeholder).toBe("Paste a replacement key");
-    const save = [...container.querySelectorAll("button")].find(
-      (button) => button.textContent === "Save",
-    )!;
-    expect(save.disabled).toBe(false);
-    await saveConnection();
-    const connects = rpcCalls.filter(([procedure]) => procedure === "models/connect");
-    expect(connects).toHaveLength(2);
-    expect(connects[1]?.[1]).toMatchObject({ credentialId: "credential-new" });
-    expect((connects[1]?.[1] as { apiKey?: string } | undefined)?.apiKey).toBeUndefined();
-  });
-
-  it("keeps a saved connection when the picker's follow-up read fails", async () => {
-    const onConnected = vi.fn(async () => {
-      throw new Error("credentials refresh failed");
-    });
-    await remount(() =>
-      renderConnection({ credentialId: null, baseUrl: "https://ollama.com/v1", onConnected }),
-    );
-    await change("API key", "synthetic-test-key");
-    await change("Model id", "model-fixture");
-    await saveConnection();
-    expect(onConnected).toHaveBeenCalledWith({
-      provider: "openai-compatible",
-      modelId: "model-fixture",
-      credentialId: "credential-new",
-    });
-    expect(container.textContent).toContain("Could not load model settings");
-    expect(container.textContent).not.toContain("Could not connect this provider");
-    expect(field("API key")?.value).toBe("");
-    expect(field("API key")?.placeholder).toBe("Paste a replacement key");
-    expect(back).not.toHaveBeenCalled();
-  });
-
-  it("keeps the typed key and unsaved state when the connection itself fails", async () => {
-    await remount(() => renderConnection({ credentialId: null, baseUrl: "https://ollama.com/v1" }));
-    await change("API key", "synthetic-test-key");
-    await change("Model id", "model-fixture");
-    saved.failConnect = true;
-    await saveConnection();
-    expect(container.textContent).toContain("Could not connect this provider");
-    expect(field("API key")?.value).toBe("synthetic-test-key");
-    expect(field("API key")?.placeholder).not.toBe("Paste a replacement key");
-  });
-
-  it("hides the typed key when a failed connection's message repeats it", async () => {
-    await remount(() => renderConnection({ credentialId: null, baseUrl: "https://ollama.com/v1" }));
-    await change("API key", "synthetic-test-key");
-    await change("Model id", "model-fixture");
-    saved.failConnect = "The provider did not accept synthetic-test-key for this model.";
-    saved.showServerMessages = true;
-    await saveConnection();
-    expect(container.textContent).toContain("The provider did not accept ••• for this model.");
-    expect(container.textContent).not.toContain("synthetic-test-key");
-  });
 });
 
 it("runs the main model on an organization model until another model is picked", async () => {

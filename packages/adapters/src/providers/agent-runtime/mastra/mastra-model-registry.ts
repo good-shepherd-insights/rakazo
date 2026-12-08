@@ -1,9 +1,11 @@
 import {
   GatewayRegistry,
   getModelReasoningOptions,
+  getProviderConfig,
   modelSupportsAttachments,
   PROVIDER_REGISTRY,
 } from "@mastra/core/llm";
+import { getAvailableThinkingLevelsForModel } from "@mastra/core/llm/reasoning";
 
 /**
  * The one window onto Mastra's provider registry for code outside the runtime: what model
@@ -14,4 +16,11 @@ import {
  */
 export type { ModelReasoningOption, ProviderConfig } from "@mastra/core/llm";
 // primitive: GatewayRegistry
-export { GatewayRegistry, getModelReasoningOptions, modelSupportsAttachments, PROVIDER_REGISTRY };
+export {
+  GatewayRegistry,
+  getAvailableThinkingLevelsForModel,
+  getModelReasoningOptions,
+  getProviderConfig,
+  modelSupportsAttachments,
+  PROVIDER_REGISTRY,
+};

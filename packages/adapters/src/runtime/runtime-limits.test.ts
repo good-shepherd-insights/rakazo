@@ -1,9 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  MODEL_CONNECT_TIMEOUT_MS,
-  modelConnectTimeoutMs,
-  modelStreamIdleTimeoutMs,
-} from "./runtime-limits.js";
+import { modelStreamIdleTimeoutMs } from "./runtime-limits.js";
 import {
   clipToolResultContent,
   clipToolResultText,
@@ -11,7 +7,6 @@ import {
 } from "./tools/tool-results.js";
 
 describe.each([
-  ["MODEL_CONNECT_TIMEOUT_MS", modelConnectTimeoutMs, MODEL_CONNECT_TIMEOUT_MS, 1_000, 300_000],
   ["MODEL_STREAM_IDLE_TIMEOUT_MS", modelStreamIdleTimeoutMs, 180_000, 0, 2_147_483_647],
 ] as const)("%s", (name, read, fallback, minimum, maximum) => {
   afterEach(() => vi.unstubAllEnvs());
@@ -47,11 +42,6 @@ describe("extended model inference timeouts", () => {
   it("allows disabling stream inactivity detection", () => {
     vi.stubEnv("MODEL_STREAM_IDLE_TIMEOUT_MS", "0");
     expect(modelStreamIdleTimeoutMs()).toBe(0);
-  });
-
-  it("does not extend connection timeout validation", () => {
-    vi.stubEnv("MODEL_CONNECT_TIMEOUT_MS", "13800000");
-    expect(modelConnectTimeoutMs()).toBe(MODEL_CONNECT_TIMEOUT_MS);
   });
 });
 

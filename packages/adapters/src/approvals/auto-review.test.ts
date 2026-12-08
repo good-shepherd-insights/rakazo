@@ -31,20 +31,9 @@ describe("resolveAutoReviewChecker", () => {
       resolveAutoReviewChecker({
         RAKAZO_AUTO_REVIEW_PROVIDER: "openrouter",
         RAKAZO_AUTO_REVIEW_MODEL: "cheap/fast",
-        RAKAZO_LOCAL_MODELS: "local-a",
         DEFAULT_MODEL: "other",
       }),
     ).toEqual({ provider: "openrouter", model: "cheap/fast" });
-  });
-
-  it("prefers local models when configured", () => {
-    expect(
-      resolveAutoReviewChecker({
-        RAKAZO_LOCAL_MODELS: " llama-local , other ",
-        DEFAULT_MODEL_PROVIDER: "openrouter",
-        DEFAULT_MODEL: "deepseek/deepseek-v4-flash-0731",
-      }),
-    ).toEqual({ provider: "local", model: "llama-local" });
   });
 
   it("falls back to deployment defaults", () => {
@@ -121,11 +110,6 @@ describe("isAutoReviewCheckerConfigured", () => {
           DEFAULT_MODEL: "x",
           OPENROUTER_API_KEY: "or-key",
         },
-      }),
-    ).toBe(true);
-    expect(
-      isAutoReviewCheckerConfigured({
-        env: { RAKAZO_LOCAL_MODELS: "local-1" },
       }),
     ).toBe(true);
     expect(
@@ -693,7 +677,7 @@ describe("runAutoReviewJudge timeout", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const runtime = {
       run: () => {
-        throw new Error(`fake-checker-key fake-header-secret us ${"x".repeat(300)}`);
+        throw new Error(`fake-checker-key us ${"x".repeat(300)}`);
       },
     };
     await expect(
@@ -701,7 +685,6 @@ describe("runAutoReviewJudge timeout", () => {
         runtime: runtime as never,
         checker: { provider: "openrouter", model: "x" },
         apiKey: "fake-checker-key",
-        headers: { "x-session": "fake-header-secret", "x-region": "us" },
         prompt: "test",
         runId: "run",
         spaceId: "ws",
@@ -711,39 +694,7 @@ describe("runAutoReviewJudge timeout", () => {
       }),
     ).resolves.toMatchObject({ decision: "error", reason: "Checker failed." });
     expect(warn).toHaveBeenCalledExactlyOnceWith(
-      `[auto-review] checker openrouter/x failed: Error: [redacted] [redacted] us ${"x".repeat(167)}…`,
-    );
-  });
-
-  it("redacts header-only credentials from asynchronous checker failures", async () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const runtime = {
-      run: () => ({
-        async *[Symbol.asyncIterator]() {
-          yield { type: "text", text: "" };
-          throw new Error("status failed: 12345678 fake-session-secret us");
-        },
-      }),
-    };
-    await expect(
-      runAutoReviewJudge({
-        runtime: runtime as never,
-        checker: { provider: "openai-compatible", model: "fixture" },
-        headers: {
-          "x-boundary": "12345678",
-          "x-session": "fake-session-secret",
-          "x-region": "us",
-        },
-        prompt: "test",
-        runId: "run",
-        spaceId: "ws",
-        userId: "user",
-        botId: "bot",
-        threadId: "thread",
-      }),
-    ).resolves.toMatchObject({ decision: "error", reason: "Checker failed." });
-    expect(warn).toHaveBeenCalledExactlyOnceWith(
-      "[auto-review] checker openai-compatible/fixture failed: Error: status failed: [redacted] [redacted] us",
+      `[auto-review] checker openrouter/x failed: Error: [redacted] us ${"x".repeat(178)}…`,
     );
   });
 

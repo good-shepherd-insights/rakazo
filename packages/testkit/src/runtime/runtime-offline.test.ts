@@ -143,19 +143,16 @@ describe("a real agent runtime against an offline model HTTP endpoint", () => {
     cleanups.push(() => server.close());
     const events = await collect(
       (await agentRuntimeUnderTest()).run(
-        runRequest(
-          { ...server.model, contextWindow: 8192, maxTokens: 1024 },
-          {
-            // A run without memory reads the history the app sends.
-            conversation: undefined,
-            history: Array.from({ length: 100 }, (_, index) => ({
-              id: `old-${index}`,
-              role: "user" as const,
-              content: `Old message ${index} ${"filler ".repeat(80)}`,
-            })),
-            executeTool: async () => ({ original: "0 ".repeat(45_000) }),
-          },
-        ),
+        runRequest(server.model, {
+          // A run without memory reads the history the app sends.
+          conversation: undefined,
+          history: Array.from({ length: 100 }, (_, index) => ({
+            id: `old-${index}`,
+            role: "user" as const,
+            content: `Old message ${index} ${"filler ".repeat(3_200)}`,
+          })),
+          executeTool: async () => ({ original: "0 ".repeat(45_000) }),
+        }),
       ),
     ).catch((error) => {
       server.assertComplete();
@@ -200,16 +197,13 @@ describe("a real agent runtime against an offline model HTTP endpoint", () => {
     for (const contextStrategy of [undefined, "retrieval"] as const)
       await collect(
         (await agentRuntimeUnderTest()).run(
-          runRequest(
-            { ...server.model, contextWindow: 8192, maxTokens: 1024 },
-            {
-              conversation: undefined,
-              history,
-              tools,
-              executeTool: async () => ({}),
-              contextStrategy,
-            },
-          ),
+          runRequest(server.model, {
+            conversation: undefined,
+            history,
+            tools,
+            executeTool: async () => ({}),
+            contextStrategy,
+          }),
         ),
       );
     server.assertComplete();
@@ -256,7 +250,7 @@ describe("a real agent runtime against an offline model HTTP endpoint", () => {
     });
     cleanups.push(() => server.close());
     const runtime = await agentRuntimeUnderTest();
-    const model = { ...server.model, contextWindow: 8192, maxTokens: 1024 };
+    const model = server.model;
     await collect(
       runtime.run(
         runRequest(model, {
@@ -408,11 +402,6 @@ describe("a real agent runtime against an offline model HTTP endpoint", () => {
     expect(events.at(-1)).toEqual({ type: "done", text: "The file could not be saved." });
   });
 
-  /** The reply limit a request asked for, as either chat-completions field carries it. */
-  const replyLimit = (request: ModelEmulatorRequest | undefined) => {
-    const body = (request ?? {}) as { max_tokens?: number; max_completion_tokens?: number };
-    return body.max_tokens ?? body.max_completion_tokens;
-  };
   const _cutWrite = (id: string) =>
     ({
       type: "tool",
@@ -448,34 +437,33 @@ describe("a real agent runtime against an offline model HTTP endpoint", () => {
     cleanups.push(() => server.close());
     const events = await collect(
       (await agentRuntimeUnderTest()).run(
-        runRequest(
-          { ...server.model, acceptsImages: true },
-          {
-            executeTool: async () => ({
-              content: [{ type: "image", data: ONE_PIXEL_PNG, mimeType: "image/png" }],
-            }),
-          },
-        ),
+        runRequest(server.model, {
+          executeTool: async () => ({
+            content: [{ type: "image", data: ONE_PIXEL_PNG, mimeType: "image/png" }],
+          }),
+        }),
       ),
     );
     server.assertComplete();
     expect(events.at(-1)).toEqual({ type: "done", text: "Seen." });
   });
 
-  it("answers a page revision's or meeting answer's one-shot request: no tools, no history, its own reply limit", async () => {
+  it("answers a page revision's or meeting answer's one-shot request: no tools, no history", async () => {
     const server = await startModelEmulator({
       steps: [{ expect() {}, response: { type: "text", text: '{"answer":"Friday"}' } }],
     });
     cleanups.push(() => server.close());
     const id = `meeting-answer:${randomUUID()}`;
-    const request = runRequest(
-      { ...server.model, maxTokens: 640 },
-      { runId: id, threadId: id, conversation: undefined, tools: [], allowSilentEmpty: true },
-    );
+    const request = runRequest(server.model, {
+      runId: id,
+      threadId: id,
+      conversation: undefined,
+      tools: [],
+      allowSilentEmpty: true,
+    });
     const events = await collect((await agentRuntimeUnderTest()).run(request));
     server.assertComplete();
     expect(toolNames(server.requests[0]!)).toEqual([]);
-    expect(replyLimit(server.requests[0])).toBe(640);
     expect(events.at(-1)).toEqual({ type: "done", text: '{"answer":"Friday"}' });
   });
 
@@ -1040,7 +1028,7 @@ describe("a real agent runtime against an offline model HTTP endpoint", () => {
       steps: [{ expect() {}, response: { type: "error", status: 400, message } }],
     });
     cleanups.push(() => server.close());
-    const model = { ...server.model, provider: "openai-compatible", contextWindow: 128_000 };
+    const model = { ...server.model, provider: "openai-compatible" };
     await expect(
       collect((await agentRuntimeUnderTest()).run(runRequest(model, { tools: [] }))),
     ).rejects.toThrow("maximum context length");

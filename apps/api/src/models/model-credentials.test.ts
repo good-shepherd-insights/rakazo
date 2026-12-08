@@ -6,24 +6,22 @@ import { createModelConnector, prepareModelCredential } from "./model-credential
 
 describe("connection checks", () => {
   it.each([
-    { name: "new key", routing: {}, input: { apiKey: "replacement-fixture-key" }, checked: true },
+    { name: "new key", input: { apiKey: "replacement-fixture-key" }, checked: true },
     {
       name: "corrupt saved material",
-      routing: {},
       input: { apiKey: "replacement-fixture-key" },
       checked: true,
       stored: '{"kind":"api_key","key":17}',
     },
     {
       name: "empty saved key",
-      routing: {},
       input: { apiKey: "replacement-fixture-key" },
       checked: true,
       stored: '{"kind":"api_key","key":""}',
     },
-    { name: "legacy limits", routing: {}, input: { maxTokens: 4096 }, checked: false },
+    { name: "saved key kept", input: {}, checked: false },
   ])("checks only connection changes: $name", async (scenario) => {
-    const { routing, input, checked } = scenario;
+    const { input, checked } = scenario;
     const check = vi.fn(async () => undefined);
     const saved = {
       id: "credential-fixture",
@@ -38,11 +36,7 @@ describe("connection checks", () => {
         secret: { findFirst: vi.fn(async () => ({ ciphertext: "fixture-ciphertext" })) },
       },
       secrets: {
-        load: vi.fn(async () =>
-          "stored" in scenario
-            ? scenario.stored
-            : JSON.stringify({ kind: "api_key", key: "fixture-model-key", ...routing }),
-        ),
+        load: vi.fn(async () => ("stored" in scenario ? scenario.stored : "fixture-model-key")),
       },
       modelConnectionCheck: check,
     } as unknown as RouterDeps;
@@ -63,7 +57,6 @@ describe("connection checks", () => {
         expect.objectContaining({
           provider: saved.provider,
           id: "gemini-4-hydrogen",
-          ...routing,
           ...input,
         }),
         expect.any(Object),
@@ -86,14 +79,7 @@ describe("failed connection messages", () => {
         secret: { findFirst: vi.fn(async () => ({ ciphertext: "fixture-ciphertext" })) },
       },
       secrets: {
-        load: vi.fn(async () =>
-          JSON.stringify({
-            kind: "api_key",
-            key: "fixture-saved-key",
-            projectId: "example-project",
-            region: "global",
-          }),
-        ),
+        load: vi.fn(async () => "fixture-saved-key"),
       },
       modelConnectionCheck: check,
     } as unknown as RouterDeps;
@@ -116,15 +102,6 @@ describe("failed connection messages", () => {
       throw new Error("The provider did not accept replacement-fixture-key for this project.");
     });
     await expect(verify({ apiKey: "replacement-fixture-key" })).rejects.toThrow(
-      "The provider did not accept ••• for this project.",
-    );
-  });
-
-  it("hides a saved key the request reuses, which the client never held", async () => {
-    const verify = connector(async () => {
-      throw new Error("The provider did not accept fixture-saved-key for this project.");
-    });
-    await expect(verify({ region: "us-central1" })).rejects.toThrow(
       "The provider did not accept ••• for this project.",
     );
   });

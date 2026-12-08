@@ -1,11 +1,9 @@
 import type {
   ChatAlert,
   ComputerSize,
-  CacheCapabilities as ConnectionCacheCapabilities,
   ConnectionCatalogItem,
   HistoryToolStep,
   LifecycleEmailKind,
-  ModelApiProtocol,
   PurchaseCardField,
   SandboxKind,
   ToolQuestion,
@@ -71,19 +69,6 @@ export interface AdapterDescriptor<TCapabilities> {
   contractVersion: string;
   adapterVersion: string;
   capabilities: TCapabilities;
-}
-
-/**
- * In-process OAuth material for a single agent run. Not part of any RPC or
- * persisted contract. Extra provider fields such as `accountId` are copied
- * through at runtime.
- */
-export interface AgentModelOAuthCredential {
-  type: "oauth";
-  access: string;
-  refresh: string;
-  expires: number;
-  accountId?: string;
 }
 
 export interface PortableFile {
@@ -631,11 +616,7 @@ export interface AgentSteeringMessage {
   imageFileFallback?: boolean;
 }
 
-/** Adapter-supplied cache policy metadata; absent fields mean unknown. */
-export type CacheCapabilities = ConnectionCacheCapabilities;
-
 export interface AgentRunModel {
-  cacheCapabilities?: CacheCapabilities;
   provider: string;
   id: string;
   /** Opaque id of the stored connection serving it, so a model can fall back to another account. */
@@ -643,40 +624,8 @@ export interface AgentRunModel {
   /** The bot explicitly chose this personal connection, disabling account backups. */
   fixedPersonalConnection?: boolean;
   apiKey?: string;
-  /** Cloudflare account id stored with a gateway BYOK credential. */
-  accountId?: string;
-  /** Cloudflare AI Gateway id stored with a gateway BYOK credential. */
-  gatewayId?: string;
-  projectId?: string;
-  region?: string;
-  /** Route only to endpoints that keep no prompts or replies, where the provider offers it. */
-  zeroDataRetention?: boolean;
-  baseUrl?: string;
-  apiProtocol?: ModelApiProtocol;
-  headers?: Record<string, string>;
-  /** The connection owner may reach a private or loopback `baseUrl`; absent means deny. */
-  allowPrivateEndpoint?: boolean;
-  /** Whether this custom connection accepts standard reasoning_effort. */
-  reasoning?: boolean;
-  /** Whether this custom connection accepts image input. */
-  acceptsImages?: boolean;
-  /** Maximum number of image inputs the model connection accepts in one request. */
-  maxImagesPerPrompt?: number;
-  /** Maximum completion tokens sent to the model endpoint. */
-  maxTokens?: number;
-  /** Generic connection context window, overriding catalog limits when configured. */
-  contextWindow?: number;
   /** Preferred thinking effort for reasoning models; clamped to the model’s supported set. */
-  thinkingLevel?: "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max" | null;
-  /** In-process OAuth credential from the encrypted store for this run. */
-  oauth?: {
-    credential: AgentModelOAuthCredential;
-    /**
-     * code-sdk's `CredentialStore` over the stored sign-in, which renews it when due; code-sdk's
-     * signed requests read the token from it. Typed where code-sdk is a dependency.
-     */
-    store: unknown;
-  };
+  thinkingLevel?: "off" | "low" | "medium" | "high" | "xhigh" | "max" | null;
 }
 
 export type AgentContextStrategy = "current" | "retrieval" | "snapshots" | "cache-aware";

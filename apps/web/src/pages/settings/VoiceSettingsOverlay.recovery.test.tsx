@@ -161,25 +161,6 @@ describe("a save that succeeded stays a success when the read after it fails", (
     };
   }
 
-  it("reports a reconnect as connected", async () => {
-    const { container, close } = await open();
-    try {
-      const reconnect = [...container.querySelectorAll("button")].find(
-        (button) => button.textContent === "Reconnect",
-      );
-      if (!reconnect) throw new Error("Missing reconnect button");
-      await act(async () => {
-        reconnect.click();
-      });
-      await vi.waitFor(() => expect(voice.credentials).toHaveBeenCalledTimes(2));
-      // The test catalog leaves the provider name out of "Connected {name}".
-      await vi.waitFor(() => expect(toast.success).toHaveBeenCalledWith("Connected Self-hosted"));
-      expect(errorShown(container)).not.toBe("Could not connect this voice provider");
-    } finally {
-      await close();
-    }
-  });
-
   it("does not report a saved voice as unsaved", async () => {
     const { container, close } = await open();
     try {
@@ -197,83 +178,4 @@ describe("a save that succeeded stays a success when the read after it fails", (
       await close();
     }
   });
-});
-
-it("applies the voice a reconnect saved when the read after it fails", async () => {
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  const saved = {
-    ...fish,
-    provider: "openai-compatible",
-    voiceId: "voice_old",
-    endpoint: "https://speech-a.example/v1",
-    ttsModel: "",
-    sttModel: "",
-  };
-  // The new address makes the server pick another voice.
-  const connected = { ...saved, endpoint: "https://speech-b.example/v1", voiceId: "voice_new" };
-  voice.catalog.mockReset().mockResolvedValue([
-    {
-      id: "openai-compatible",
-      name: "Self-hosted",
-      description: "",
-      transcribe: true,
-      freeformVoice: true,
-    },
-  ]);
-  voice.credentials.mockReset().mockResolvedValueOnce([saved]).mockRejectedValue({});
-  voice.status.mockReset().mockResolvedValue({ ready: true, provider: "openai-compatible" });
-  voice.voices.mockReset().mockResolvedValue([]);
-  let releaseConnect: () => void = () => undefined;
-  voice.connect
-    .mockReset()
-    .mockImplementationOnce(
-      () => new Promise((resolve) => (releaseConnect = () => resolve(connected))),
-    )
-    .mockResolvedValue(connected);
-  const container = document.createElement("div");
-  document.body.append(container);
-  const root = createRoot(container);
-  const type = async (input: HTMLInputElement, value: string) => {
-    await act(async () => {
-      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-      setter?.call(input, value);
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-  };
-  const reconnect = async () => {
-    const button = [...container.querySelectorAll("button")].find(
-      (candidate) => candidate.textContent === "Reconnect",
-    );
-    if (!button) throw new Error("Missing reconnect button");
-    await act(async () => {
-      button.click();
-    });
-  };
-  try {
-    await act(async () => {
-      root.render(
-        withQueries(<VoiceSettingsOverlay embedded scope="account" onClose={() => undefined} />),
-      );
-    });
-    await vi.waitFor(() => expect(labelledInput(container, "Voice").value).toBe("voice_old"));
-    await type(labelledInput(container, "Server URL"), connected.endpoint);
-    await reconnect();
-    // An edit made while the request runs stays.
-    await type(labelledInput(container, "Server URL"), "https://speech-c.example/v1");
-    await act(async () => {
-      releaseConnect();
-    });
-    await vi.waitFor(() => expect(voice.credentials).toHaveBeenCalledTimes(2));
-    expect(labelledInput(container, "Voice").value).toBe("voice_new");
-    expect(labelledInput(container, "Server URL").value).toBe("https://speech-c.example/v1");
-
-    await reconnect();
-    expect(voice.connect).toHaveBeenLastCalledWith(
-      expect.objectContaining({ voiceId: "voice_new", baseUrl: "https://speech-c.example/v1" }),
-    );
-  } finally {
-    await act(async () => root.unmount());
-    container.remove();
-    vi.unstubAllGlobals();
-  }
 });

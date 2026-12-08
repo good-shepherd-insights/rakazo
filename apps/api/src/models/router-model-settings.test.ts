@@ -1,18 +1,12 @@
 import { RPCHandler } from "@orpc/server/fetch";
-import { SecretStoreUnavailableError } from "@rakazo/adapter-kit";
-import { listModelCatalog } from "@rakazo/adapters";
 import type { Actor } from "@rakazo/contracts";
-import {
-  DEFAULT_MODEL_CONTEXT_WINDOW,
-  MAX_MODEL_SETTINGS_PER_CONNECTION,
-  REPLY_QUOTE_MAX_LENGTH,
-} from "@rakazo/contracts";
+import { REPLY_QUOTE_MAX_LENGTH } from "@rakazo/contracts";
 import type { PrismaClient } from "@rakazo/db";
 import { describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import type { RouterHandler } from "../router-test-support.js";
 import { appHandler, createRouter, handle } from "../router-test-support.js";
-import { createModelConnector, prepareModelReconnectSettings } from "./model-credentials.js";
+import { createModelConnector } from "./model-credentials.js";
 
 describe("model setup gate", () => {
   function modelGateDeps(options: {
@@ -282,7 +276,7 @@ describe("model setup gate", () => {
   });
 });
 
-describe("model settings", () => {
+describe("model connection saves", () => {
   const actor = {
     spaceId: "space-1",
     userId: "user-1",
@@ -290,7 +284,7 @@ describe("model settings", () => {
     isDeploymentOwner: true,
   } satisfies Actor;
 
-  it.each(["settings", "connection"])(
+  it.each(["key", "connection"])(
     "rejects a connection save when its source %s changes before commit",
     async (change) => {
       let secretId = "secret-original";
@@ -309,15 +303,9 @@ describe("model settings", () => {
           $transaction: vi.fn(async (fn: (client: typeof tx) => unknown) => fn(tx)),
         },
         secrets: {
-          load: vi.fn(async () =>
-            JSON.stringify({
-              kind: "api_key",
-              key: "fake-original-key",
-              models: { "model-fixture": { maxTokens: 2000 } },
-            }),
-          ),
+          load: vi.fn(async () => "fake-original-key"),
           put: vi.fn(async () => {
-            if (change === "settings") ciphertext = "sealed-new-settings";
+            if (change === "key") ciphertext = "sealed-new-key";
             else secretId = "secret-new-connection";
             return { id: "secret-prepared", ciphertext: "sealed-stale-replacement" };
           }),
@@ -335,243 +323,6 @@ describe("model settings", () => {
       expect(create).not.toHaveBeenCalled();
     },
   );
-
-  function settingsDeps(stored: string, defaultModel = "served", provider = "zai") {
-    let plaintext = stored;
-    const tx = {
-      $executeRaw: vi.fn(async () => 0),
-      secret: {
-        findFirst: vi.fn(async () => ({ ciphertext: "sealed" })),
-        update: vi.fn(async () => ({})),
-      },
-    };
-    const deps = {
-      prisma: {
-        $transaction: vi.fn(async (fn: (client: typeof tx) => unknown) => fn(tx)),
-        userModelCredential: {
-          findFirst: vi.fn(async ({ where }: { where: { id: string } }) =>
-            where.id === "connection-1"
-              ? {
-                  id: "connection-1",
-                  secretId: "secret-1",
-                  provider,
-                  userPreferences: [{ modelId: defaultModel }],
-                }
-              : null,
-          ),
-        },
-      },
-      secrets: {
-        load: vi.fn(async () => plaintext),
-        put: vi.fn(async (next: string) => {
-          plaintext = next;
-          return { id: "secret-1", ciphertext: "sealed-again" };
-        }),
-      },
-      env: {
-        defaultProvider: "fake",
-        defaultModel: "fake-model",
-        webOrigin: "http://127.0.0.1:5173",
-        screenProxySecret: "fake-test-secret",
-        sandboxProvider: "fake",
-        agentRuntime: "mastra",
-      },
-    } as unknown as RouterDeps;
-    const handler = appHandler(deps);
-    const call = (body: unknown) =>
-      handle(
-        handler,
-        new Request("http://127.0.0.1/rpc/models/saveModelSettings", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ json: body }),
-        }),
-        { prefix: "/rpc", context: { actor } },
-      );
-    return { deps, tx, call, stored: () => JSON.parse(plaintext) as Record<string, unknown> };
-  }
-
-  it("reports a secret store outage as unavailable and keeps settings it could not read", async () => {
-    const { deps, call } = settingsDeps("sk-synthetic-key");
-    deps.secrets.load = vi.fn(async () => {
-      throw new SecretStoreUnavailableError();
-    });
-    expect(
-      (
-        await call({
-          credentialId: "connection-1",
-          modelId: "glm-5.3-flashx",
-          settings: { images: true },
-        })
-      ).status,
-    ).toBe(503);
-    Object.assign(deps.prisma, {
-      secret: { findFirst: vi.fn(async () => ({ ciphertext: "sealed" })) },
-    });
-    await expect(
-      prepareModelReconnectSettings(deps, actor, { secretId: "secret-1" }),
-    ).rejects.toBeInstanceOf(SecretStoreUnavailableError);
-    deps.secrets.load = vi.fn(async () => "not json {");
-    await expect(
-      prepareModelReconnectSettings(deps, actor, { secretId: "secret-1" }),
-    ).resolves.toEqual({
-      settings: {},
-      expectedSecret: { id: "secret-1", ciphertext: "sealed" },
-    });
-  });
-
-  it("saves one model's settings on the connection without touching its key", async () => {
-    const { tx, call, stored } = settingsDeps("sk-synthetic-key");
-    const response = await call({
-      credentialId: "connection-1",
-      modelId: "glm-5.3-flashx",
-      settings: { images: true, maxTokens: 8000 },
-    });
-    expect(response.status).toBe(200);
-    expect(stored()).toEqual({
-      kind: "api_key",
-      key: "sk-synthetic-key",
-      models: { "glm-5.3-flashx": { images: true, maxTokens: 8000 } },
-    });
-    expect(tx.secret.update).toHaveBeenCalledWith({
-      where: { id: "secret-1" },
-      data: { ciphertext: "sealed-again" },
-    });
-  });
-
-  it("allows setting a manual contextWindow on an OpenRouter preset", async () => {
-    const { call, stored } = settingsDeps("sk-synthetic-key", "served", "openrouter");
-    const response = await call({
-      credentialId: "connection-1",
-      modelId: "@preset/deepseek-v4-1-flash-fp8",
-      settings: { contextWindow: 128_000 },
-    });
-    expect(response.status).toBe(200);
-    expect(stored()).toEqual({
-      kind: "api_key",
-      key: "sk-synthetic-key",
-      models: { "@preset/deepseek-v4-1-flash-fp8": { contextWindow: 128_000 } },
-    });
-  });
-
-  it("rejects output-only overrides that fill the model's default context", async () => {
-    const known = listModelCatalog().find((entry) => entry.provider === "zai-coding-plan")!;
-    for (const input of [
-      {
-        provider: "zai-coding-plan",
-        modelId: known.id,
-        window: DEFAULT_MODEL_CONTEXT_WINDOW,
-        secret: "sk-synthetic-key",
-      },
-      {
-        provider: "openai-compatible",
-        modelId: "served",
-        window: 262144,
-        secret: JSON.stringify({
-          kind: "openai_compatible",
-          apiKey: "fake-key",
-          baseUrl: "https://example.com/v1",
-        }),
-      },
-    ]) {
-      const { call, deps } = settingsDeps(input.secret, input.modelId, input.provider);
-      const response = await call({
-        credentialId: "connection-1",
-        modelId: input.modelId,
-        settings: { maxTokens: input.window },
-      });
-      expect(response.status).toBe(400);
-      expect(deps.secrets.put).not.toHaveBeenCalled();
-    }
-  });
-
-  // A catalog model has no output cap of its own (the provider's default applies), so only a
-  // compatible model's default cap bounds a context-only override.
-  it("rejects a context-only override below the model's default output cap", async () => {
-    const { call, deps } = settingsDeps(
-      JSON.stringify({
-        kind: "openai_compatible",
-        apiKey: "fake-key",
-        baseUrl: "https://example.com/v1",
-      }),
-      "served",
-      "openai-compatible",
-    );
-    const response = await call({
-      credentialId: "connection-1",
-      modelId: "served",
-      settings: { contextWindow: 1 },
-    });
-    expect(response.status).toBe(400);
-    expect(deps.secrets.put).not.toHaveBeenCalled();
-  });
-
-  it("caps how many models on one connection keep their own settings", async () => {
-    const models = Object.fromEntries(
-      Array.from({ length: MAX_MODEL_SETTINGS_PER_CONNECTION }, (_, index) => [
-        `model-${index}`,
-        { images: true },
-      ]),
-    );
-    const { call } = settingsDeps(
-      JSON.stringify({ kind: "api_key", key: "sk-synthetic-key", models }),
-    );
-    expect(
-      (
-        await call({
-          credentialId: "connection-1",
-          modelId: "model-new",
-          settings: { images: true },
-        })
-      ).status,
-    ).toBe(400);
-    expect(
-      (
-        await call({
-          credentialId: "connection-1",
-          modelId: "model-0",
-          settings: { maxTokens: 10 },
-        })
-      ).status,
-    ).toBe(200);
-    expect(
-      (await call({ credentialId: "connection-1", modelId: "model-new", settings: {} })).status,
-    ).toBe(200);
-  });
-
-  it("refuses another member's connection, a model the server does not serve, and no room for input", async () => {
-    const compatible = JSON.stringify({
-      kind: "openai_compatible",
-      baseUrl: "https://models.example.test/v1",
-      enabledModelIds: ["served"],
-    });
-    const { call } = settingsDeps(compatible);
-    expect(
-      (await call({ credentialId: "connection-2", modelId: "served", settings: {} })).status,
-    ).toBe(404);
-    expect(
-      (
-        await call({
-          credentialId: "connection-1",
-          modelId: "unlisted",
-          settings: { images: true },
-        })
-      ).status,
-    ).toBe(400);
-    // Clearing a model that left the connection still works.
-    expect(
-      (await call({ credentialId: "connection-1", modelId: "unlisted", settings: {} })).status,
-    ).toBe(200);
-    expect(
-      (
-        await call({
-          credentialId: "connection-1",
-          modelId: "served",
-          settings: { contextWindow: 1000, maxTokens: 1000 },
-        })
-      ).status,
-    ).toBe(400);
-  });
 });
 
 describe("model set default auth", () => {
@@ -583,12 +334,6 @@ describe("model set default auth", () => {
   } satisfies Actor;
   const spark = "gpt-5.3-codex-spark";
   const luna = "gpt-6-luna";
-  const oauth = JSON.stringify({
-    type: "oauth",
-    access: "access-token",
-    refresh: "refresh-token",
-    expires: Date.now() + 60_000,
-  });
   const apiKey = "sk-test-api-key-12345678";
 
   async function call(handler: RouterHandler, path: string, body: unknown) {
@@ -603,104 +348,6 @@ describe("model set default auth", () => {
     );
     return response;
   }
-
-  it("sets Spark from the API-key preference when a newer ChatGPT credential exists", async () => {
-    const older = new Date("2026-01-01T00:00:00.000Z");
-    const newer = new Date("2026-02-01T00:00:00.000Z");
-    const apiCredential = {
-      id: "cred-api",
-      userId: actor.userId,
-      provider: "openai-codex",
-      label: "API key",
-      secretId: "secret-api",
-      createdAt: older,
-      updatedAt: older,
-    };
-    const oauthCredential = {
-      id: "cred-oauth",
-      userId: actor.userId,
-      provider: "openai-codex",
-      label: "ChatGPT",
-      secretId: "secret-oauth",
-      createdAt: newer,
-      updatedAt: newer,
-    };
-    const secretFindFirst = vi.fn(async (args: { where: { id?: string } }) => {
-      if (args.where.id === "secret-api") return { id: "secret-api", ciphertext: "cipher-api" };
-      if (args.where.id === "secret-oauth") {
-        return { id: "secret-oauth", ciphertext: "cipher-oauth" };
-      }
-      return null;
-    });
-    const upsert = vi.fn(async () => ({ id: "pref-spark" }));
-    const tx = {
-      userModelCredential: {
-        findMany: vi.fn().mockResolvedValue([oauthCredential, apiCredential]),
-      },
-      userModelPreference: {
-        findMany: vi.fn().mockResolvedValue([
-          {
-            id: "pref-spark",
-            modelId: spark,
-            updatedAt: older,
-            credential: apiCredential,
-          },
-          {
-            id: "pref-luna",
-            modelId: luna,
-            updatedAt: newer,
-            credential: oauthCredential,
-          },
-        ]),
-        updateMany: vi.fn(async () => ({ count: 1 })),
-        upsert,
-      },
-      secret: { findFirst: secretFindFirst },
-    };
-    const load = vi.fn((ciphertext: string) => (ciphertext === "cipher-oauth" ? oauth : apiKey));
-    const handler = new RPCHandler(
-      createRouter({
-        prisma: {
-          ...tx,
-          $transaction: vi.fn(async (fn: (client: typeof tx) => unknown) => fn(tx)),
-        },
-        secrets: { load },
-        env: {
-          defaultProvider: "fake",
-          defaultModel: "fake-model",
-          webOrigin: "http://127.0.0.1:5173",
-          screenProxySecret: "fake-test-secret",
-          sandboxProvider: "fake",
-        },
-      } as unknown as RouterDeps),
-    );
-
-    const response = await call(handler, "models/setDefault", {
-      provider: "openai-codex",
-      modelId: spark,
-    });
-
-    expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual({ json: { ok: true } });
-    expect(secretFindFirst).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({ id: "secret-api", userId: actor.userId, spaceId: null }),
-      }),
-    );
-    expect(load).toHaveBeenCalledWith("cipher-api", "secret-api");
-    expect(load).not.toHaveBeenCalledWith("cipher-oauth", "secret-oauth");
-    expect(upsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: {
-          userId_credentialId: {
-            userId: actor.userId,
-            credentialId: "cred-api",
-          },
-        },
-        update: { modelId: spark, thinkingLevel: null },
-      }),
-    );
-  });
 
   it("keeps the effort the main list has for the model on the chosen connection", async () => {
     const at = new Date("2026-01-01T00:00:00.000Z");
@@ -779,98 +426,6 @@ describe("model set default auth", () => {
       where: { userId: actor.userId, spaceId: actor.spaceId, role: "main" },
     });
     expect(main[0]).toMatchObject({ credentialId: personal.id, thinkingLevel: "high" });
-  });
-
-  it("keeps a Spark API-key preference and gives another Codex default to the sign-in", async () => {
-    const older = new Date("2026-01-01T00:00:00.000Z");
-    const newer = new Date("2026-02-01T00:00:00.000Z");
-    const apiCredential = {
-      id: "cred-api",
-      userId: actor.userId,
-      provider: "openai-codex",
-      label: "API key",
-      secretId: "secret-api",
-      createdAt: older,
-      updatedAt: older,
-    };
-    const oauthCredential = {
-      id: "cred-oauth",
-      userId: actor.userId,
-      provider: "openai-codex",
-      label: "ChatGPT",
-      secretId: "secret-oauth",
-      createdAt: newer,
-      updatedAt: newer,
-    };
-    const secretFindFirst = vi.fn(async (args: { where: { id?: string } }) => {
-      if (args.where.id === "secret-api") return { id: "secret-api", ciphertext: "cipher-api" };
-      if (args.where.id === "secret-oauth") {
-        return { id: "secret-oauth", ciphertext: "cipher-oauth" };
-      }
-      return null;
-    });
-    const upsert = vi.fn(async () => ({ id: "pref-luna" }));
-    const updateMany = vi.fn(async () => ({ count: 1 }));
-    const tx = {
-      userModelCredential: {
-        findMany: vi.fn().mockResolvedValue([oauthCredential, apiCredential]),
-      },
-      userModelPreference: {
-        findMany: vi.fn().mockResolvedValue([
-          {
-            id: "pref-spark",
-            modelId: spark,
-            updatedAt: older,
-            credential: apiCredential,
-          },
-        ]),
-        updateMany,
-        upsert,
-      },
-      secret: { findFirst: secretFindFirst },
-    };
-    const load = vi.fn((ciphertext: string) => (ciphertext === "cipher-oauth" ? oauth : apiKey));
-    const handler = new RPCHandler(
-      createRouter({
-        prisma: {
-          ...tx,
-          $transaction: vi.fn(async (fn: (client: typeof tx) => unknown) => fn(tx)),
-        },
-        secrets: { load },
-        env: {
-          defaultProvider: "fake",
-          defaultModel: "fake-model",
-          webOrigin: "http://127.0.0.1:5173",
-          screenProxySecret: "fake-test-secret",
-          sandboxProvider: "fake",
-        },
-      } as unknown as RouterDeps),
-    );
-
-    const response = await call(handler, "models/setDefault", {
-      provider: "openai-codex",
-      modelId: luna,
-    });
-
-    expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual({ json: { ok: true } });
-    expect(load).toHaveBeenCalledWith("cipher-oauth", "secret-oauth");
-    expect(upsert).toHaveBeenCalledTimes(1);
-    // A ChatGPT sign-in cannot call Spark by default, so the API key keeps it and the sign-in
-    // takes the new default.
-    expect(upsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: {
-          userId_credentialId: {
-            userId: actor.userId,
-            credentialId: "cred-oauth",
-          },
-        },
-        create: expect.objectContaining({ modelId: luna }),
-        update: { modelId: luna, thinkingLevel: null },
-      }),
-    );
-    expect(updateMany).not.toHaveBeenCalled();
   });
 
   it("keeps the working space credential when the other Codex secret cannot be read", async () => {
@@ -971,12 +526,6 @@ describe("bot model auth on save", () => {
   } satisfies Actor;
   const spark = "gpt-5.3-codex-spark";
   const luna = "gpt-6-luna";
-  const oauth = JSON.stringify({
-    type: "oauth",
-    access: "access-token",
-    refresh: "refresh-token",
-    expires: Date.now() + 60_000,
-  });
   const apiKey = "sk-test-api-key-12345678";
 
   async function call(handler: RouterHandler, path: string, body: unknown) {
@@ -1085,7 +634,7 @@ describe("bot model auth on save", () => {
     const deps = {
       prisma,
       secrets: {
-        load: (ciphertext: string) => (ciphertext === "cipher-oauth" ? oauth : apiKey),
+        load: () => apiKey,
       },
       events: { notify: vi.fn().mockResolvedValue(undefined) },
       env: {
@@ -1137,67 +686,6 @@ describe("bot model auth on save", () => {
         data: expect.objectContaining({ name: "Ada renamed", modelId: spark }),
       }),
     );
-  });
-
-  it("rejects setting Codex Spark on the space's ChatGPT credential", async () => {
-    const oauthCredential = credentialRow("cred-oauth", "secret-oauth");
-    const { preferenceFindFirst, handler } = saveDeps({
-      modelId: luna,
-      preferences: (args) => {
-        if (args.where.modelId) return null;
-        if (args.where.credential?.provider === "openai-codex") {
-          return { credential: oauthCredential, modelId: luna };
-        }
-        return null;
-      },
-    });
-
-    const response = await call(handler, "bots/update", {
-      botId: "bot-1",
-      modelProvider: "openai-codex",
-      modelId: spark,
-    });
-
-    expect(response.status).toBe(400);
-    await expect(response.json()).resolves.toEqual({
-      json: expect.objectContaining({
-        code: "BAD_REQUEST",
-        message: expect.stringMatching(/not available with your current sign-in/i),
-      }),
-    });
-    expect(preferenceFindFirst).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          modelId: spark,
-          credential: { provider: "openai-codex" },
-        }),
-      }),
-    );
-  });
-
-  it("accepts Spark when the preference that owns that model is an API key", async () => {
-    const apiCredential = credentialRow("cred-api", "secret-api");
-    const oauthCredential = credentialRow("cred-oauth", "secret-oauth");
-    const { handler } = saveDeps({
-      modelId: luna,
-      preferences: (args) => {
-        if (args.where.modelId === spark) {
-          return { credential: apiCredential, modelId: spark };
-        }
-        if (args.where.credential?.provider === "openai-codex") {
-          return { credential: oauthCredential, modelId: luna };
-        }
-        return null;
-      },
-    });
-
-    const response = await call(handler, "bots/update", {
-      botId: "bot-1",
-      modelProvider: "openai-codex",
-      modelId: spark,
-    });
-
-    expect(response.status).toBe(200);
   });
 
   it("refuses running the bot's model on a connection the member does not have", async () => {

@@ -8,14 +8,7 @@ import {
   Id,
   McpServerConfigInput,
   MessageBlock,
-  MODEL_ROUTING_ID_MESSAGE,
   ModelConnectInputSchema,
-  ModelOAuthBeginSchema,
-  modelRoutingForm,
-  modelRoutingReady,
-  parseModelContextWindow,
-  parseModelMaxImagesPerPrompt,
-  parseModelMaxTokens,
   ReorderBotsInput,
   RunActivityRowSchema,
   RunSchema,
@@ -69,76 +62,10 @@ describe("contracts", () => {
     }
   });
 
-  it("bounds the count and length of compatible model selections", () => {
-    const input = {
-      provider: "openai-compatible",
-      baseUrl: "http://localhost:8000/v1",
-      modelId: "default",
-    };
-    expect(
-      ModelConnectInputSchema.safeParse({ ...input, enabledModelIds: ["x".repeat(512)] }).success,
-    ).toBe(true);
-    expect(
-      ModelConnectInputSchema.safeParse({ ...input, enabledModelIds: ["x".repeat(513)] }).success,
-    ).toBe(false);
-    expect(
-      ModelConnectInputSchema.safeParse({
-        ...input,
-        enabledModelIds: Array.from({ length: 501 }, (_, i) => `model-${i}`),
-      }).success,
-    ).toBe(false);
-  });
-
-  it("round-trips every wire protocol a compatible connection may select", () => {
-    const input = {
-      provider: "openai-compatible",
-      baseUrl: "http://localhost:8000/v1",
-      modelId: "default",
-    };
-    for (const apiProtocol of ["chat-completions", "responses", "anthropic-messages"] as const) {
-      expect(ModelConnectInputSchema.parse({ ...input, apiProtocol })).toMatchObject({
-        apiProtocol,
-      });
-    }
-    expect(ModelConnectInputSchema.safeParse({ ...input, apiProtocol: "grpc" }).success).toBe(
-      false,
-    );
-  });
-
   it("accepts structured live activity progress", () => {
     expect(MessageBlock.parse({ kind: "progress", text: "Using browser", activity: true })).toEqual(
       { kind: "progress", text: "Using browser", activity: true },
     );
-  });
-
-  it("parses bounded model image limits", () => {
-    expect(parseModelMaxImagesPerPrompt("1")).toBe(1);
-    expect(parseModelMaxImagesPerPrompt("1000")).toBe(1000);
-    expect(parseModelMaxImagesPerPrompt("0")).toBeUndefined();
-    expect(parseModelMaxImagesPerPrompt("1001")).toBeUndefined();
-    expect(parseModelMaxImagesPerPrompt("1.5")).toBeUndefined();
-    expect(parseModelMaxImagesPerPrompt("1", false)).toBeUndefined();
-  });
-
-  it("parses bounded model output-token limits", () => {
-    expect(parseModelMaxTokens("1")).toBe(1);
-    expect(parseModelMaxTokens("131072")).toBe(131072);
-    // Current models emit far more than 128K tokens in one reply (384K and up).
-    expect(parseModelMaxTokens("393216")).toBe(393216);
-    expect(parseModelMaxTokens("2147483647")).toBe(2147483647);
-    expect(parseModelMaxTokens("0")).toBeUndefined();
-    expect(parseModelMaxTokens("2147483648")).toBeUndefined();
-    expect(parseModelMaxTokens("1.5")).toBeUndefined();
-  });
-
-  it("parses bounded model context-window limits", () => {
-    expect(parseModelContextWindow("1")).toBe(1);
-    expect(parseModelContextWindow("1048576")).toBe(1048576);
-    expect(parseModelContextWindow("1050000")).toBe(1050000);
-    expect(parseModelContextWindow("2147483647")).toBe(2147483647);
-    expect(parseModelContextWindow("0")).toBeUndefined();
-    expect(parseModelContextWindow("2147483648")).toBeUndefined();
-    expect(parseModelContextWindow("1.5")).toBeUndefined();
   });
 
   it("treats null, undefined, and their string forms as an unset model id", () => {
@@ -152,116 +79,12 @@ describe("contracts", () => {
     expect(usableModelId("claude-opus-4-6")).toBe("claude-opus-4-6");
   });
 
-  it("rejects maxTokens larger than contextWindow on model connect", () => {
-    const invalid = ModelConnectInputSchema.safeParse({
-      provider: "openai-compatible",
-      baseUrl: "http://localhost:8000/v1",
-      modelId: "arbitrary-model",
-      maxTokens: 131072,
-      contextWindow: 1,
-    });
-    expect(invalid.success).toBe(false);
-    if (!invalid.success) {
-      expect(invalid.error.issues.some((issue) => issue.path[0] === "maxTokens")).toBe(true);
-    }
-
-    const valid = ModelConnectInputSchema.safeParse({
-      provider: "openai-compatible",
-      baseUrl: "http://localhost:8000/v1",
-      modelId: "arbitrary-model",
-      maxTokens: 8192,
-      contextWindow: 32768,
-    });
-    expect(valid.success).toBe(true);
-  });
-
-  it("rejects a routing id that is not a single path segment, for any provider", () => {
-    const provider = "example-gateway";
-    expect(
-      ModelConnectInputSchema.safeParse({
-        provider,
-        apiKey: "fixture-key",
-        accountId: "acct1234",
-        gatewayId: "gateway-1",
-      }).success,
-    ).toBe(true);
-    // An update may send one id, and a blank one is left for the provider to judge.
-    expect(
-      ModelConnectInputSchema.safeParse({ provider, maxTokens: 1024, gatewayId: "gateway-2" })
-        .success,
-    ).toBe(true);
-    expect(
-      ModelConnectInputSchema.safeParse({ provider, maxTokens: 1024, gatewayId: "" }).success,
-    ).toBe(true);
-    for (const field of ["accountId", "gatewayId"] as const) {
-      for (const id of ["../account", "account/other", "a".repeat(65)]) {
-        const result = ModelConnectInputSchema.safeParse({
-          provider,
-          maxTokens: 1024,
-          [field]: id,
-        });
-        expect(result.success).toBe(false);
-        if (!result.success) {
-          expect(result.error.issues).toContainEqual(
-            expect.objectContaining({ path: [field], message: MODEL_ROUTING_ID_MESSAGE }),
-          );
-        }
-      }
-    }
-  });
-
-  it("is routing-ready only when every field the provider asks for is valid", () => {
-    expect(modelRoutingReady(undefined, {})).toBe(true);
-    expect(modelRoutingForm(undefined, {})).toEqual({
-      needsRouting: false,
-      needsGateway: false,
-      needsProject: false,
-      routingReady: true,
-    });
-    expect(modelRoutingForm(["accountId", "gatewayId"], { accountId: "acct" })).toEqual({
-      needsRouting: true,
-      needsGateway: true,
-      needsProject: false,
-      routingReady: false,
-    });
-    expect(modelRoutingReady(["accountId"], { accountId: " acct " })).toBe(true);
-    expect(modelRoutingReady(["accountId", "gatewayId"], { accountId: "acct" })).toBe(false);
-    expect(modelRoutingReady(["accountId"], { accountId: "acct/x" })).toBe(false);
-  });
-
-  it("lets a built-in connection update maxTokens without a new API key", () => {
-    expect(
-      ModelConnectInputSchema.safeParse({ provider: "anthropic", maxTokens: 8192 }).success,
-    ).toBe(true);
-    expect(
-      ModelConnectInputSchema.safeParse({ provider: "anthropic", maxTokens: null }).success,
-    ).toBe(true);
+  it("requires an API key of at least eight characters for a new connection", () => {
     expect(ModelConnectInputSchema.safeParse({ provider: "anthropic" }).success).toBe(false);
     expect(
       ModelConnectInputSchema.safeParse({ provider: "anthropic", apiKey: "short" }).success,
     ).toBe(false);
   });
-
-  it.each(["accountId", "gatewayId", "projectId", "region"])(
-    "accepts a routing-only %s update only for a targeted connection",
-    (field) => {
-      const input = { provider: "example-provider", [field]: "example-route" };
-      expect(
-        ModelConnectInputSchema.safeParse({ ...input, credentialId: "credential-fixture" }).success,
-      ).toBe(true);
-      expect(ModelConnectInputSchema.safeParse(input).success).toBe(false);
-      expect(ModelConnectInputSchema.safeParse({ ...input, credentialId: null }).success).toBe(
-        false,
-      );
-      expect(
-        ModelConnectInputSchema.safeParse({
-          ...input,
-          credentialId: "credential-fixture",
-          [field]: "../invalid",
-        }).success,
-      ).toBe(false);
-    },
-  );
 
   it("accepts optional persisted duration only on valid steps blocks", () => {
     expect(
@@ -408,28 +231,6 @@ describe("contracts", () => {
     expect(UpdateGroupInput.safeParse({ groupId: "group-1", botIds }).success).toBe(accepted);
   });
 
-  it("keeps model OAuth start results mode-specific", () => {
-    const shared = {
-      loginId: "login-1",
-      provider: "anthropic",
-      verificationUri: "https://example.com/authorize",
-      expiresInSeconds: 900,
-    };
-    expect(ModelOAuthBeginSchema.safeParse({ ...shared, mode: "auth-url" }).success).toBe(true);
-    expect(ModelOAuthBeginSchema.safeParse({ ...shared, mode: "device-code" }).success).toBe(false);
-    expect(
-      ModelOAuthBeginSchema.safeParse({ ...shared, mode: "device-code", userCode: "ABCD-1234" })
-        .success,
-    ).toBe(true);
-    expect(
-      ModelOAuthBeginSchema.safeParse({
-        ...shared,
-        mode: "auth-url",
-        verificationUri: "javascript:alert(1)",
-      }).success,
-    ).toBe(false);
-  });
-
   it("requires a distinct, non-empty bot order", () => {
     expect(ReorderBotsInput.safeParse({ botIds: ["bot-2", "bot-1"] }).success).toBe(true);
     expect(ReorderBotsInput.safeParse({ botIds: [] }).success).toBe(false);
@@ -574,19 +375,6 @@ describe("contracts", () => {
         data: rows.slice(0, 2_501),
       }).success,
     ).toBe(false);
-  });
-});
-
-describe("compatible connection headers", () => {
-  const input = {
-    provider: "openai-compatible",
-    baseUrl: "https://example.invalid/v1",
-    modelId: "test",
-  };
-  it("retains trimmed header names", () => {
-    expect(
-      ModelConnectInputSchema.parse({ ...input, headers: { " x-session ": "secret" } }),
-    ).toHaveProperty("headers", { "x-session": "secret" });
   });
 });
 

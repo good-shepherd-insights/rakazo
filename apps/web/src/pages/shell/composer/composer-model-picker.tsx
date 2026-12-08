@@ -1,7 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import type { Bot, ThinkingLevel } from "@rakazo/contracts";
 import { botModelKey, botModelPick, botModelState } from "@rakazo/core";
-import { localizeModelEntry } from "@rakazo/i18n/model-provider";
 import { thinkingLevelLabel } from "@rakazo/i18n/thinking-level";
 import { Command, CommandGroup, CommandItem, CommandList, Kbd, toast } from "@rakazo/ui-web";
 import { useQuery } from "@tanstack/react-query";
@@ -97,7 +96,7 @@ export function ComposerModelPicker({
     nothingConnected,
   } = botModelState({
     credentials,
-    catalog: catalog.map(localizeModelEntry),
+    catalog,
     me,
     modelKey: pendingModel ?? savedKey,
   });
@@ -166,7 +165,7 @@ export function ComposerModelPicker({
       staysOpen={(key) =>
         botModelState({
           credentials,
-          catalog: catalog.map(localizeModelEntry),
+          catalog,
           me,
           modelKey: key,
         }).thinkingLevels.length > 0

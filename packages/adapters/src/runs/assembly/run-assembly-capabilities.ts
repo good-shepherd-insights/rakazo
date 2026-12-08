@@ -235,7 +235,7 @@ export async function prepareRunComputer(
   const { bot } = parts.records;
   const { context, runAbortController } = parts.connected;
   const { currentTurnMessage, history, historyMessages, turnBlocks } = parts.turnContext;
-  const { resolved, runModelId, runModelProvider } = parts.model;
+  const { runModelId, runModelProvider } = parts.model;
   if (!bot.computer) throw new Error("Bot has no computer");
   const storedComputer = bot.computer;
   const computerMode = parseComputerMode(storedComputer.scope);
@@ -376,11 +376,7 @@ export async function prepareRunComputer(
     deps.sandbox.describe().capabilities.graphical;
   // Gate on the pair written to the run row above; re-deriving it would drop the
   // deployment fallback and gate a vision-capable default as text-only.
-  const modelSeesImages = modelAcceptsImageInput(
-    runModelProvider,
-    runModelId,
-    resolved.acceptsImages,
-  );
+  const modelSeesImages = modelAcceptsImageInput(runModelProvider, runModelId);
   return {
     storedComputer,
     computerMode,

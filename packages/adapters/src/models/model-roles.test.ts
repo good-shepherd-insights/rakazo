@@ -287,61 +287,6 @@ describe("model roles", () => {
       primarySource: "deployment",
     });
   });
-
-  it("serves a compatible main model from the connection that enables it", async () => {
-    // Connection A is the provider's default; the main model is enabled only on B.
-    const connectionA = { ...credential("openai-compatible", "model-a"), id: "a", secretId: "a" };
-    const connectionB = { ...credential("openai-compatible", null), id: "b", secretId: "b" };
-    const secrets: Record<string, string> = {
-      a: JSON.stringify({
-        kind: "openai_compatible",
-        baseUrl: "https://a.example/v1",
-        enabledModelIds: ["model-a"],
-      }),
-      b: JSON.stringify({
-        kind: "openai_compatible",
-        baseUrl: "https://b.example/v1",
-        enabledModelIds: ["model-b"],
-      }),
-    };
-    const preferences = [
-      {
-        id: "preference-a",
-        credential: connectionA,
-        modelId: "model-a",
-        thinkingLevel: null,
-        updatedAt: new Date(0),
-      },
-    ];
-    const prisma = {
-      ...roleClient([
-        {
-          role: "main",
-          position: 0,
-          provider: "openai-compatible",
-          modelId: "model-b",
-          thinkingLevel: null,
-        },
-      ]),
-      spaceMember: { findUnique: vi.fn(async () => null) },
-      userModelPreference: { findMany: vi.fn(async () => preferences) },
-      userModelCredential: { findMany: vi.fn(async () => [connectionA, connectionB]) },
-      secret: {
-        findFirst: vi.fn(async ({ where }: { where: { id: string } }) => ({
-          id: where.id,
-          ciphertext: secrets[where.id],
-        })),
-      },
-    } as unknown as PrismaClient;
-
-    const resolved = await resolveMemberMainModel(
-      { prisma, secretStore: { load: async (plaintext: string) => plaintext } },
-      scope,
-    );
-
-    expect(resolved).toMatchObject({ provider: "openai-compatible", modelId: "model-b" });
-    expect(resolved?.credential?.id).toBe("b");
-  });
 });
 
 afterEach(() => vi.unstubAllEnvs());

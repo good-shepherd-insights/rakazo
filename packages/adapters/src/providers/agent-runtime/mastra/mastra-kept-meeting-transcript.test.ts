@@ -9,26 +9,6 @@ type Part =
   Awaited<ReturnType<MockLanguageModelV4["doStream"]>>["stream"] extends ReadableStream<infer P>
     ? P
     : never;
-type Endpoint = Awaited<
-  ReturnType<ConstructorParameters<typeof MastraAgentRuntime>[0]["resolveModel"]>
->;
-
-const endpoint = {
-  provider: "test",
-  modelId: "m",
-  router: undefined,
-  providerOptions: {},
-  model: {
-    id: "m",
-    name: "m",
-    provider: "test",
-    baseUrl: "http://127.0.0.1:1",
-    reasoning: false,
-    input: ["text"],
-    contextWindow: 128_000,
-    maxTokens: 4096,
-  },
-} as Endpoint;
 const usage = {
   inputTokens: { total: 10, noCache: 10, cacheRead: 0, cacheWrite: 0 },
   outputTokens: { total: 5, text: 5, reasoning: 0 },
@@ -59,7 +39,7 @@ function runtimeReplying(...steps: Part[][]) {
     doStream: steps.map((parts) => ({ stream: convertArrayToReadableStream<Part>(parts) })),
   });
   return new MastraAgentRuntime({
-    resolveModel: async () => ({ ...endpoint, router: model }),
+    model: () => model,
   });
 }
 

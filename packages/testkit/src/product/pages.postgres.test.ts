@@ -5,7 +5,7 @@ import path from "node:path";
 import type { AdapterContext, AgentRunRequest, AgentRuntimeEvent } from "@rakazo/adapter-kit";
 import {
   EncryptedSecretStore,
-  listModelCatalog,
+  MastraGatewayRegistry,
   pageRevisionJob,
   ScriptedAgentRuntime,
 } from "@rakazo/adapters";
@@ -77,7 +77,9 @@ describePages("pages", () => {
       dataDir,
       sandboxProvider: "fake",
       agentRuntime: "scripted",
-      modelConnectionFetch: createModelConnectionFixtureFetch(listModelCatalog()),
+      modelConnectionFetch: createModelConnectionFixtureFetch(
+        MastraGatewayRegistry.getInstance().getProviderConfig("openrouter")?.models ?? [],
+      ),
       runtime: new PageTestRuntime(),
     });
     app = handles.app;

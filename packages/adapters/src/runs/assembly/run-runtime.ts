@@ -50,7 +50,6 @@ import { MessagingDelivery } from "../../messaging/messaging-delivery.js";
 import { TeamChat } from "../../messaging/team-chat/team-chat.js";
 import { ModelTeamChatEngagementJudge } from "../../messaging/team-chat/team-chat-judge.js";
 import { resolveDeploymentModel } from "../../models/deployment-model.js";
-import { localModelsApiKey } from "../../models/local-provider-id.js";
 import { ExpoPushProvider } from "../../notifications/expo-push.js";
 import { createPageRevisions } from "../../pages/page-revision.js";
 import { reconcilePurchases } from "../../payments/purchase-poll.js";
@@ -361,7 +360,6 @@ export async function createRunRuntime(
     listConnectedPlugins: (userId) => connectors.integrationSettings.listConnectedPlugins(userId),
     secrets: [
       env.deploymentModelKey ?? "",
-      localModelsApiKey() ?? "",
       env.composioApiKey ?? "",
       env.cursorApiKey ?? "",
       process.env.TYPESAFE_API_KEY ?? "",

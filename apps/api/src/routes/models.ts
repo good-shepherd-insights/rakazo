@@ -1,26 +1,17 @@
 import { ORPCError } from "@orpc/server";
-import {
-  isSignInRetryRequest,
-  isTransientModelError,
-  SecretStoreUnavailableError,
-} from "@rakazo/adapter-kit";
-import type { SignInMeasure, SignInPersist } from "@rakazo/adapters";
+import { SecretStoreUnavailableError } from "@rakazo/adapter-kit";
 import {
   assertModelProviderAllowed,
-  listModelCatalog,
   listModelCredentials,
-  ModelSignInError,
   mediaModelsView,
+  prepareAllowedThinkingLevels,
   prepareStoredModelAuth,
-  providerSignIn,
   selectDefaultCredentialId,
-  serializeModelSecret,
   setMediaModel,
-  subscriptionSignInChoice,
   UNAVAILABLE_MODEL_FOR_AUTH_MESSAGE,
 } from "@rakazo/adapters";
-import type { Actor, ModelCredential, SettingsScope, ThinkingLevel } from "@rakazo/contracts";
-import { backupChoiceKey, OPENAI_COMPATIBLE_PROVIDER_ID, usableModelId } from "@rakazo/contracts";
+import type { ThinkingLevel } from "@rakazo/contracts";
+import { backupChoiceKey, usableModelId } from "@rakazo/contracts";
 import { ClientError, clampCatalogThinkingLevel } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import {
@@ -39,32 +30,13 @@ import {
   withTransactionRetry,
   writeModelRole,
 } from "@rakazo/db";
-import { bestEffort, getLogger } from "@rakazo/logging";
-import { markExpectedFailure } from "@rakazo/logging/hono";
-import {
-  assertCompatibleDefaultChange,
-  disconnectedModelChoices,
-  modelDisconnectPreview,
-} from "../bots/model-pins.js";
+import { bestEffort } from "@rakazo/logging";
+import { disconnectedModelChoices, modelDisconnectPreview } from "../bots/model-pins.js";
 import {
   getDeploymentModelSettings,
   updateDeploymentModelSettings,
 } from "../models/deployment-model-settings.js";
-import {
-  recordSignInStep,
-  signInDurationMs,
-  signInFlow,
-  signInRecorder,
-  startModelConnect,
-} from "../models/model-connect-analytics.js";
-import {
-  modelConnectionTarget,
-  persistModelCredential,
-  prepareAllowedThinkingLevels,
-  prepareModelReconnectSettings,
-  saveConnectionModelSettings,
-  throwIfAborted,
-} from "../models/model-credentials.js";
+import { startModelConnect } from "../models/model-connect-analytics.js";
 import type { RouterContext } from "./context.js";
 import { organizationModelConnectionRoutes } from "./organization-model-connections.js";
 
@@ -75,88 +47,21 @@ function secretStoreOutage(error: unknown): unknown {
     : error;
 }
 
-/** What the member chose when a subscription sign-in began, saved with its credential. */
-type SignInChoice = {
-  provider: string;
-  credentialId: string | null;
-  label?: string;
-  modelId?: string;
-  thinkingLevel?: ThinkingLevel | null;
-  makeDefault?: boolean;
-  scope?: SettingsScope;
-  measure?: SignInMeasure;
-  startedAt: Date;
-};
-
 export function modelsRoutes(ctx: RouterContext) {
   const {
     deps,
     connectModelCredential,
     chatCatalog,
-    withServingConnections,
     deploymentDefault,
     withImageInput,
     modelRoleCatalog,
     validateRoleChoices,
     authed,
   } = ctx;
-  const saveSignIn =
-    (actor: Actor, choice: SignInChoice): SignInPersist<ModelCredential> =>
-    async (signIn) => {
-      const login = { ...choice, ...signIn };
-      try {
-        const record = signInRecorder(deps.analytics, actor.userId, login.measure);
-        const target = await modelConnectionTarget(deps, actor, login.provider, login.credentialId);
-        const retained = await prepareModelReconnectSettings(deps, actor, target);
-        const choice = target
-          ? { modelId: login.modelId, thinkingLevel: login.thinkingLevel }
-          : subscriptionSignInChoice(login.provider, login.modelId, login.thinkingLevel);
-        const saved = await persistModelCredential(deps, actor, {
-          provider: login.provider,
-          credentialId: target?.id ?? null,
-          plaintext: serializeModelSecret({
-            kind: "oauth",
-            credential: login.credential,
-            ...retained.settings,
-          }),
-          expectedSecret: retained.expectedSecret,
-          // A second account is told apart by the email it signed in with.
-          label:
-            (await providerSignIn(login.provider)?.signIn?.getAccountLabel?.(login.credential)) ??
-            login.label ??
-            listModelCatalog().find((entry) => entry.provider === login.provider)?.providerName,
-          modelId: choice.modelId,
-          thinkingLevel: choice.thinkingLevel,
-          makeDefault: login.makeDefault,
-          scope: login.scope,
-          signal: login.signal,
-        });
-        record(login.provider, {
-          name: "model_connected",
-          flow: signInFlow(login.mode),
-          durationMs: signInDurationMs(login.startedAt),
-        });
-        // The app that began the sign-in may have left; its screens read the connection again.
-        await bestEffort(
-          "signal a saved model sign-in",
-          deps.events?.publishSpaceChange?.(
-            accountPreferencesChangesScope(actor.userId),
-            "preferences",
-          ),
-        );
-        return saved;
-      } catch (error) {
-        // The member is told why a save was refused; anything else is reported generically.
-        if (error instanceof ORPCError) throw new ModelSignInError(error.message);
-        throw error;
-      }
-    };
   return {
     models: {
       organizationConnections: organizationModelConnectionRoutes(ctx),
-      list: authed.models.list.handler(async ({ context }) =>
-        withServingConnections(context.actor, await chatCatalog(context.actor)),
-      ),
+      list: authed.models.list.handler(async () => chatCatalog()),
       credentials: authed.models.credentials.handler(async ({ context }) => {
         try {
           return await listModelCredentials(
@@ -168,9 +73,7 @@ export function modelsRoutes(ctx: RouterContext) {
           throw secretStoreOutage(error);
         }
       }),
-      forRole: authed.models.forRole.handler(async ({ context, input }) =>
-        modelRoleCatalog(context.actor, input.role),
-      ),
+      forRole: authed.models.forRole.handler(async ({ input }) => modelRoleCatalog(input.role)),
       role: authed.models.role.handler(async ({ context, input }) => {
         if (input.expectedUserId && input.expectedUserId !== context.actor.userId)
           throw new ORPCError("FORBIDDEN");
@@ -316,91 +219,6 @@ export function modelsRoutes(ctx: RouterContext) {
           throw error;
         }
       }),
-      beginOAuth: authed.models.beginOAuth.handler(async ({ context, input }) => {
-        assertModelProviderAllowed(input.provider);
-        // An older app's sign-in renews the provider's newest connection, bound now so a
-        // disconnect of that connection retires it and it never lands on another one.
-        const target = await modelConnectionTarget(
-          deps,
-          context.actor,
-          input.provider,
-          input.credentialId,
-        );
-        const { record, measure } = await startModelConnect(
-          deps,
-          context.actor,
-          "oauth",
-          input.provider,
-          { surface: input.surface, appVersion: input.appVersion },
-        );
-        const startedAt = new Date();
-        const choice = { ...input, credentialId: target?.id ?? null, measure, startedAt };
-        return deps.oauthLogins
-          .begin({
-            userId: context.actor.userId,
-            spaceId: context.actor.spaceId,
-            provider: input.provider,
-            measure,
-            persist: saveSignIn(context.actor, choice),
-          })
-          .then((started) => {
-            recordSignInStep(
-              deps.analytics,
-              {
-                userId: context.actor.userId,
-                provider: input.provider,
-                mode: started.mode,
-                startedAt,
-                measure,
-              },
-              "code_issued",
-            );
-            return started;
-          })
-          .catch((error: unknown) => {
-            record(input.provider, { name: "model_connect_failed", error });
-            // The provider's sign-in service is down or overloaded; the user tries again later.
-            if (isTransientModelError(error) || isSignInRetryRequest(error)) {
-              getLogger().warn("rpc models/beginOAuth provider unavailable", {
-                reason: error instanceof Error ? error.message : String(error),
-              });
-              markExpectedFailure();
-              throw new ClientError("SERVICE_UNAVAILABLE", "Service Unavailable", undefined, {
-                cause: error,
-              });
-            }
-            throw error;
-          });
-      }),
-      submitOAuthCode: authed.models.submitOAuthCode.handler(async ({ context, input }) => {
-        return deps.oauthLogins
-          .submit(input.loginId, context.actor, input.code)
-          .catch((error: unknown) => {
-            if (error instanceof ModelSignInError)
-              throw new ClientError("BAD_REQUEST", error.message);
-            throw error;
-          });
-      }),
-      completeOAuth: authed.models.completeOAuth.handler(async ({ context, input }) => {
-        const result = await deps.oauthLogins.status(input.loginId, context.actor);
-        // The sign-in already reported how it ended, as model_connect_ended.
-        if (result.status === "error") return { status: "error" as const, error: result.error };
-        return result.status === "connected" ? { status: "ready" as const } : result;
-      }),
-      finishOAuth: authed.models.finishOAuth.handler(async ({ context, input }) => {
-        throwIfAborted(context.signal);
-        const result = await deps.oauthLogins.status(input.loginId, context.actor, true);
-        if (result.status === "pending") {
-          throw new ORPCError("CONFLICT", { message: "Sign-in has not finished yet." });
-        }
-        if (result.status === "error") throw new ORPCError("NOT_FOUND", { message: result.error });
-        // The save already counted the connection.
-        return result.value;
-      }),
-      cancelOAuth: authed.models.cancelOAuth.handler(async ({ context, input }) => {
-        deps.oauthLogins.cancel(input.loginId, context.actor);
-        return { ok: true as const };
-      }),
       setDefault: authed.models.setDefault.handler(async ({ context, input }) => {
         assertModelProviderAllowed(input.provider);
         const modelId = usableModelId(input.modelId);
@@ -438,7 +256,6 @@ export function modelsRoutes(ctx: RouterContext) {
             }),
           ]);
           return {
-            preferences,
             candidates: defaultModelCredentialCandidates({
               provider: input.provider,
               modelId: input.modelId,
@@ -460,8 +277,6 @@ export function modelsRoutes(ctx: RouterContext) {
                       deps.secrets,
                       context.actor.userId,
                       candidate.secretId,
-                      input.provider,
-                      input.modelId,
                     ),
                   ] as const,
               ),
@@ -471,42 +286,18 @@ export function modelsRoutes(ctx: RouterContext) {
             input.thinkingLevel === undefined
               ? (await savedChoices(deps.prisma)).some((choice) => Boolean(choice.thinkingLevel))
               : Boolean(input.thinkingLevel);
-          const compatible = input.provider === OPENAI_COMPATIBLE_PROVIDER_ID;
-          // Compatible defaults always load the secret so the transaction rechecks it.
-          const thinking =
-            needsThinking || compatible
-              ? await prepareAllowedThinkingLevels(
-                  deps,
-                  context.actor,
-                  input.provider,
-                  input.modelId,
-                )
-              : { allowed: undefined, secret: undefined };
-          if (compatible) {
-            await assertCompatibleDefaultChange(deps, context.actor, modelId, thinking);
-          }
+          const thinking = needsThinking
+            ? prepareAllowedThinkingLevels(input.provider, input.modelId)
+            : { allowed: undefined };
           return deps.prisma.$transaction(
             async (tx) => {
-              const { preferences, candidates } = await loadModelState(tx);
+              const { candidates } = await loadModelState(tx);
               if (candidates.length === 0) {
                 throw new ORPCError("NOT_FOUND", {
                   message: `No model credential is connected for ${input.provider}.`,
                 });
               }
-              if (thinking.secret) {
-                const current = await tx.secret.findFirst({
-                  where: { id: thinking.secret.id, userId: context.actor.userId, spaceId: null },
-                  select: { ciphertext: true },
-                });
-                if (current?.ciphertext !== thinking.secret.ciphertext) {
-                  throw new ORPCError("CONFLICT", { message: "Model credentials changed; retry." });
-                }
-              }
-              const savedModelId = new Map(
-                preferences.map((preference) => [preference.credential.id, preference.modelId]),
-              );
               const readyIds: string[] = [];
-              let authFailure: string | undefined;
               let sawReadable = false;
               for (const candidate of candidates) {
                 const prepared = preparedAuth.get(candidate.secretId);
@@ -520,27 +311,17 @@ export function modelsRoutes(ctx: RouterContext) {
                 const auth = prepared.auth;
                 if (auth.status === "unreadable") continue;
                 sawReadable = true;
-                if (auth.status === "rejected") {
-                  authFailure ??= auth.message;
-                  continue;
-                }
-                // The enabled-list check and execution must use the same connection.
-                if (compatible && thinking.secret && candidate.secretId !== thinking.secret.id)
-                  continue;
                 readyIds.push(candidate.id);
               }
               const chosenId = selectDefaultCredentialId({
-                provider: input.provider,
-                modelId: input.modelId,
                 orderedIds: candidates.map((candidate) => candidate.id),
                 readyIds,
-                savedModelId: (credentialId) => savedModelId.get(credentialId),
               });
               const fallbackId = !sawReadable ? candidates[0]?.id : undefined;
               const credentialId = chosenId ?? fallbackId;
               if (!credentialId) {
                 throw new ORPCError("BAD_REQUEST", {
-                  message: authFailure ?? UNAVAILABLE_MODEL_FOR_AUTH_MESSAGE,
+                  message: UNAVAILABLE_MODEL_FOR_AUTH_MESSAGE,
                 });
               }
               const saved = input.thinkingLevel === undefined ? await savedChoices(tx) : [];
@@ -569,16 +350,6 @@ export function modelsRoutes(ctx: RouterContext) {
             { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
           );
         }).catch((error: unknown) => {
-          throw secretStoreOutage(error);
-        });
-        await deps.events?.publishSpaceChange?.(
-          accountPreferencesChangesScope(context.actor.userId),
-          "preferences",
-        );
-        return { ok: true as const };
-      }),
-      saveModelSettings: authed.models.saveModelSettings.handler(async ({ context, input }) => {
-        await saveConnectionModelSettings(deps, context.actor, input).catch((error: unknown) => {
           throw secretStoreOutage(error);
         });
         await deps.events?.publishSpaceChange?.(

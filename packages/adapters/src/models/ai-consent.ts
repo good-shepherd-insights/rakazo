@@ -1,14 +1,12 @@
 import { createHash } from "node:crypto";
 import type { AiDataUse, AiRecipient } from "@rakazo/contracts";
+import { getProviderConfig } from "../providers/agent-runtime/mastra/mastra-model-registry.js";
 import { voiceCatalogEntry } from "../voice/voice-factory.js";
-import { listedProviderName } from "./catalog/catalog-listing.js";
-import { localBaseUrl } from "./local-provider.js";
 
 const PRIVACY_URLS: Record<string, string> = {
   cursor: "https://cursor.com/privacy",
   openrouter: "https://openrouter.ai/privacy",
   openai: "https://openai.com/policies/privacy-policy/",
-  "openai-codex": "https://openai.com/policies/privacy-policy/",
   anthropic: "https://www.anthropic.com/legal/privacy",
   google: "https://policies.google.com/privacy",
   vercel: "https://vercel.com/legal/privacy-policy",
@@ -29,7 +27,7 @@ export function aiRecipient(input: {
   baseUrl?: string;
 }): Omit<AiRecipient, "allowed"> | null {
   if (input.provider === "scripted") return null;
-  const endpoint = input.baseUrl ?? (input.provider === "local" ? localBaseUrl() : undefined);
+  const endpoint = input.baseUrl;
   const origin = endpoint ? new URL(endpoint).origin : undefined;
   const name = recipientName(input.provider, input.use);
   // One approval per service: switching models never asks again, while a different custom
@@ -57,5 +55,5 @@ function recipientName(provider: string, use: AiDataUse) {
   }
   if (provider === "cursor") return "Cursor";
   if (provider === "t3code") return "T3 Code";
-  return listedProviderName(provider) ?? provider;
+  return getProviderConfig(provider)?.name ?? provider;
 }

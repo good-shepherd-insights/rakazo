@@ -9,7 +9,7 @@ vi.mock("@rakazo/db", async (original) => ({
   recordUsage: vi.fn(async () => undefined),
 }));
 
-/** An OpenAI-compatible endpoint that streams `text` back to every chat request. */
+/** A chat-completions endpoint that streams `text` back to every chat request. */
 function streamingModel(text: string) {
   const chunk = (delta: unknown, finishReason: string | null = null) =>
     `data: ${JSON.stringify({
@@ -36,10 +36,9 @@ describe("spoken reply summaries", () => {
     const modelFetch = streamingModel("Short spoken summary.");
     vi.stubGlobal("fetch", modelFetch);
     const model: AgentRunRequest["model"] = {
-      provider: "openai-compatible",
+      provider: "openrouter",
       id: "fixture-model",
-      baseUrl: "http://127.0.0.1:9/v1",
-      allowPrivateEndpoint: true,
+      apiKey: "sk-or-test",
     };
     const summarize = createSpeechSummarizer({
       prisma: {} as never,

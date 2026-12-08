@@ -1,11 +1,8 @@
 import { RPCHandler } from "@orpc/server/fetch";
-import type { SignInConnected, SignInPersist } from "@rakazo/adapters";
-import * as adapters from "@rakazo/adapters";
-import { ModelSignInError } from "@rakazo/adapters";
+import { defaultCatalogModelId } from "@rakazo/adapters";
 import type { Actor } from "@rakazo/contracts";
 import { MODEL_KEY_FORMAT_ERROR } from "@rakazo/contracts";
-import { accountPreferencesChangesScope } from "@rakazo/db";
-import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import type { RouterHandler } from "../router-test-support.js";
 import {
@@ -29,7 +26,6 @@ describe("model credential persistence", () => {
     deploymentModelConfigured?: boolean;
   }) {
     const upsert = vi.fn(async (_args: unknown) => ({ id: "preference" }));
-    const status = vi.fn();
     const publishSpaceChange = vi.fn(async () => undefined);
     // Connect loads any previous credential on the root client before the write transaction.
     const userModelCredential = {
@@ -66,9 +62,6 @@ describe("model credential persistence", () => {
       secrets: {
         put: vi.fn().mockResolvedValue({ id: "secret-1", ciphertext: "cipher" }),
       },
-      oauthLogins: {
-        status,
-      },
       events: { publishSpaceChange },
       env: {
         defaultProvider: "openrouter",
@@ -80,38 +73,7 @@ describe("model credential persistence", () => {
         deploymentModelConfigured: options?.deploymentModelConfigured ?? false,
       },
     } as unknown as RouterDeps;
-    return { upsert, status, publishSpaceChange, deps, handler: appHandler(deps) };
-  }
-
-  /** A sign-in whose provider exchange returned `login`: begin hands over the save, and
-   *  the finished status returns what it saved. */
-  async function finishSignIn(
-    { deps, status, handler }: ReturnType<typeof persistDeps>,
-    login: { provider: string; credential: SignInConnected["credential"] } & Record<
-      string,
-      unknown
-    >,
-  ) {
-    const { credential, ...choice } = login;
-    let persist: SignInPersist<unknown> | undefined;
-    Object.assign(deps.oauthLogins, {
-      begin: vi.fn(async (input: { persist: SignInPersist<unknown> }) => {
-        persist = input.persist;
-        return {
-          loginId: "login-1",
-          provider: login.provider,
-          mode: "device-code" as const,
-          userCode: "CODE",
-          verificationUri: "https://auth.example.com/device",
-          expiresInSeconds: 60,
-        };
-      }),
-    });
-    await call(handler, "models/beginOAuth", choice);
-    const signal = new AbortController().signal;
-    const value = await persist?.({ credential, mode: "device-code", signal });
-    status.mockReturnValue({ status: "connected", value, provider: login.provider });
-    return call(handler, "models/finishOAuth", { loginId: "login-1" });
+    return { upsert, publishSpaceChange, deps, handler: appHandler(deps) };
   }
 
   async function call(
@@ -131,121 +93,6 @@ describe("model credential persistence", () => {
     );
     return response;
   }
-
-  const privateConnect = {
-    provider: "openai-compatible",
-    baseUrl: "http://127.0.0.1:11434/v1",
-    modelId: "local-model",
-  };
-
-  it("refuses to save a private model endpoint for a user who is not the deployment owner", async () => {
-    const { deps, handler } = persistDeps();
-    const response = await call(handler, "models/connect", privateConnect, {
-      ...actor,
-      isDeploymentOwner: false,
-    });
-    expect(response.status).toBe(400);
-    await expect(response.json()).resolves.toMatchObject({
-      json: { message: adapters.PRIVATE_MODEL_ENDPOINT_MESSAGE },
-    });
-    expect(deps.secrets.put).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    { isDeploymentOwner: true, mcpAllowPrivateEndpoint: true },
-    { isDeploymentOwner: false, mcpAllowPrivateEndpoint: true },
-  ])("lets a private model endpoint through for %j", async (who) => {
-    const { deps, handler } = persistDeps();
-    Object.assign(deps.env, { mcpAllowPrivateEndpoint: who.mcpAllowPrivateEndpoint });
-    const build = vi.spyOn(adapters, "buildModelConnectPlaintext").mockImplementation(() => {
-      throw new Error("stop after validation");
-    });
-    try {
-      await call(handler, "models/connect", privateConnect, {
-        ...actor,
-        isDeploymentOwner: who.isDeploymentOwner,
-      });
-      expect(build).toHaveBeenCalledWith(
-        expect.objectContaining({ baseUrl: privateConnect.baseUrl }),
-        undefined,
-        expect.objectContaining({ allowPrivateEndpoint: true }),
-      );
-    } finally {
-      build.mockRestore();
-    }
-  });
-
-  it("hands the zero data retention choice to the connection builder", async () => {
-    const { handler } = persistDeps();
-    const build = vi.spyOn(adapters, "buildModelConnectPlaintext").mockImplementation(() => {
-      throw new Error("stop after validation");
-    });
-    try {
-      for (const zeroDataRetention of [true, false]) {
-        await call(handler, "models/connect", {
-          provider: "openrouter",
-          apiKey: "fake-long-enough-key",
-          modelId: "example/model",
-          zeroDataRetention,
-        });
-        expect(build).toHaveBeenLastCalledWith(
-          expect.objectContaining({ zeroDataRetention }),
-          undefined,
-          expect.anything(),
-        );
-      }
-    } finally {
-      build.mockRestore();
-    }
-  });
-
-  it("does not persist a stringified null model id from subscription sign-in", async () => {
-    const setup = persistDeps();
-    const { upsert } = setup;
-    const response = await finishSignIn(setup, {
-      provider: "anthropic",
-      modelId: "null",
-      label: "Anthropic",
-      credential: {
-        type: "oauth",
-        access: "access-token",
-        refresh: "refresh-token",
-        expires: Date.now() + 60_000,
-      },
-    });
-    expect(response.status).toBe(200);
-    const persisted = upsert.mock.calls[0]?.[0] as {
-      create: { modelId: string | null };
-      update: { modelId: string | null };
-    };
-    expect(persisted.create.modelId).not.toBe("null");
-    expect(persisted.create.modelId).toBeTruthy();
-    expect(persisted.update.modelId).toBe(persisted.create.modelId);
-    await expect(response.json()).resolves.toEqual({
-      json: expect.objectContaining({
-        provider: "anthropic",
-        modelId: persisted.create.modelId,
-      }),
-    });
-  });
-
-  it("tells the member's apps when a subscription sign-in saves", async () => {
-    const setup = persistDeps();
-    await finishSignIn(setup, {
-      provider: "anthropic",
-      label: "Anthropic",
-      credential: {
-        type: "oauth",
-        access: "access-token",
-        refresh: "refresh-token",
-        expires: Date.now() + 60_000,
-      },
-    });
-    expect(setup.publishSpaceChange).toHaveBeenCalledWith(
-      accountPreferencesChangesScope(actor.userId),
-      "preferences",
-    );
-  });
 
   it("updates a saved legacy Azure credential when replacing its key", async () => {
     const { deps, handler } = persistDeps();
@@ -511,25 +358,6 @@ describe("model credential persistence", () => {
     }
   });
 
-  it("rejects an API key for ChatGPT-subscription Codex before persisting", async () => {
-    const { upsert, deps, handler } = persistDeps();
-
-    const response = await call(handler, "models/connect", {
-      provider: "openai-codex",
-      apiKey: "sk-test-key-123",
-    });
-
-    expect(response.status).toBe(400);
-    await expect(response.json()).resolves.toEqual({
-      json: expect.objectContaining({
-        code: "BAD_REQUEST",
-        message: expect.stringContaining("ChatGPT subscription sign-in is required"),
-      }),
-    });
-    expect(deps.secrets.put).not.toHaveBeenCalled();
-    expect(upsert).not.toHaveBeenCalled();
-  });
-
   it("still accepts an API key for other providers", async () => {
     const { deps, handler } = persistDeps();
 
@@ -541,7 +369,7 @@ describe("model credential persistence", () => {
     expect(response.status).toBe(200);
     expect(deps.secrets.put).toHaveBeenCalledWith(
       "sk-test-key-123",
-      expect.objectContaining({ userId: actor.userId }),
+      expect.objectContaining({ spaceId: actor.spaceId }),
     );
   });
 
@@ -561,11 +389,11 @@ describe("model credential persistence", () => {
     await expect(response.json()).resolves.toMatchObject({
       json: { code: "BAD_REQUEST", message: "Your model provider denied access to this model." },
     });
-    // No model chosen: the provider's recommended default is the one checked.
+    // No model chosen: the provider's first model in Mastra's registry is the one checked.
     expect(check).toHaveBeenCalledWith(
       expect.objectContaining({
         provider: "groq",
-        id: "openai/gpt-oss-120b",
+        id: defaultCatalogModelId("groq"),
         apiKey: "fixture-groq-key",
       }),
       expect.any(Object),
@@ -680,126 +508,6 @@ describe("model credential persistence", () => {
       credentialId: "cred-removed",
     });
     expect(missing.status).toBe(404);
-  });
-
-  it("binds an older app's sign-in to the provider's newest connection when it begins", async () => {
-    const { deps, handler } = persistDeps();
-    const begin = vi.fn(async (_input: { persist: SignInPersist<unknown> }) => ({
-      loginId: "login-1",
-      provider: "openai-codex",
-      mode: "auth-url" as const,
-      verificationUri: "https://auth.example.com/authorize",
-      expiresInSeconds: 60,
-    }));
-    Object.assign(deps.oauthLogins, { begin });
-    const credentials = deps.prisma.userModelCredential as unknown as Record<
-      string,
-      ReturnType<typeof vi.fn>
-    >;
-    credentials.findFirst!.mockResolvedValue({
-      id: "cred-newest",
-      userId: actor.userId,
-      provider: "openai-codex",
-      label: "ChatGPT",
-      secretId: "secret-newest",
-    });
-
-    expect((await call(handler, "models/beginOAuth", { provider: "openai-codex" })).status).toBe(
-      200,
-    );
-    const signedIn = {
-      credential: { type: "oauth" as const, access: "a", refresh: "r", expires: Date.now() + 1 },
-      mode: "auth-url" as const,
-      signal: new AbortController().signal,
-    };
-    const lookups = () => credentials.findFirst!.mock.calls.map(([query]) => query?.where?.id);
-    credentials.findFirst!.mockClear();
-    // Only which connection the save looks up matters here; the rest of the save is not faked.
-    await Promise.allSettled([begin.mock.lastCall?.[0].persist(signedIn)]);
-    expect(lookups()).toContain("cred-newest");
-
-    // A new account stays a new account.
-    await call(handler, "models/beginOAuth", { provider: "openai-codex", credentialId: null });
-    credentials.findFirst!.mockClear();
-    await Promise.allSettled([begin.mock.lastCall?.[0].persist(signedIn)]);
-    expect(lookups()).not.toContain("cred-newest");
-  });
-
-  it("answers a provider sign-in outage as a retryable 503", async () => {
-    const { deps, handler } = persistDeps();
-    Object.assign(deps.oauthLogins, {
-      begin: vi
-        .fn()
-        .mockRejectedValue(
-          new Error('Device code request failed with status 503: {"error":{"code":503}}'),
-        ),
-    });
-    const response = await call(handler, "models/beginOAuth", { provider: "openai-codex" });
-    expect(response.status).toBe(503);
-  });
-
-  it("tells the user to restart a pasted-code sign-in that is gone", async () => {
-    const { deps, handler } = persistDeps();
-    const message = "Sign-in session not found. Start sign-in again.";
-    Object.assign(deps.oauthLogins, {
-      submit: vi.fn().mockRejectedValue(new ModelSignInError(message)),
-    });
-    const response = await call(handler, "models/submitOAuthCode", {
-      loginId: "login-1",
-      code: "pasted-code",
-    });
-    expect(response.status).toBe(400);
-    expect(await response.json()).toMatchObject({ json: { message } });
-  });
-
-  it("names a second subscription account by the email it signed in with", async () => {
-    const setup = persistDeps();
-    const { deps } = setup;
-    const response = await finishSignIn(setup, {
-      provider: "openai-codex",
-      credentialId: null,
-      credential: {
-        ...{ type: "oauth", access: "access-token", refresh: "refresh-token" },
-        ...{ expires: Date.now() + 1, email: "work@example.com" },
-      },
-    });
-
-    expect(response.status).toBe(200);
-    expect(deps.prisma.userModelCredential.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({ provider: "openai-codex", label: "work@example.com" }),
-      }),
-    );
-  });
-
-  it.each([
-    ["github-copilot", "GitHub Copilot"],
-    ["openai-codex", "OpenAI Codex"],
-    ["anthropic", "Anthropic"],
-  ])("labels a %s subscription sign-in with its own provider name", async (provider, label) => {
-    // Copilot's account label asks GitHub for the login; this account has none to give.
-    vi.stubGlobal("fetch", async () => new Response("", { status: 401 }));
-    onTestFinished(() => {
-      vi.unstubAllGlobals();
-    });
-    const setup = persistDeps();
-    const { deps } = setup;
-    const response = await finishSignIn(setup, {
-      provider,
-      credential: {
-        type: "oauth",
-        access: "access-token",
-        refresh: "refresh-token",
-        expires: Date.now() + 60_000,
-      },
-    });
-
-    expect(response.status).toBe(200);
-    expect(deps.prisma.userModelCredential.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({ provider, label }),
-      }),
-    );
   });
 });
 

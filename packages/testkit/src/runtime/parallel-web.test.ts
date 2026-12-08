@@ -1,10 +1,10 @@
 import type { AgentRunRequest, AgentRuntime } from "@rakazo/adapter-kit";
-import { createAgentRuntime, createRunExecutor, createWebProvider } from "@rakazo/adapters";
+import { createRunExecutor, createWebProvider } from "@rakazo/adapters";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type * as ComputerLifecycle from "../../../adapters/src/computers/computer-lifecycle.js";
-import { modelEndpoint } from "../../../adapters/src/models/model-resolver.js";
 import { parallelMcpFixture } from "../../../adapters/src/providers/web/parallel/parallel-web.test-support.js";
 import { startModelEmulator } from "../model-emulator.js";
+import { agentRuntimeUnderTest } from "./agent-runtime-under-test.js";
 
 vi.mock("../../../adapters/src/computers/computer-lifecycle.js", async (original) => ({
   ...(await original<typeof ComputerLifecycle>()),
@@ -146,7 +146,7 @@ describe("Parallel through the ordinary bot caller", () => {
       if (provider !== "anthropic" && key?.trim()) {
         const model = await fixture.resolveModel();
         expect(model).toBeDefined();
-        expect((await modelEndpoint(model!)).apiKey).toBe(key);
+        expect(model!.apiKey).toBe(key);
       } else {
         await expect(fixture.resolveModel()).rejects.toThrow(
           "Connect a model in Settings before running bots.",
@@ -220,15 +220,11 @@ describe("Parallel through the ordinary bot caller", () => {
         ],
       });
       try {
-        const mastra = await createAgentRuntime("mastra");
+        const mastra = await agentRuntimeUnderTest();
         const runtime: AgentRuntime = {
           describe: () => mastra.describe(),
           abort: (id) => mastra.abort(id),
-          run: (request, context) =>
-            mastra.run(
-              { ...request, model: { ...model.model, contextWindow: 200_000, maxTokens: 2048 } },
-              context,
-            ),
+          run: (request, context) => mastra.run({ ...request, model: model.model }, context),
         };
         const data = {
           results: [

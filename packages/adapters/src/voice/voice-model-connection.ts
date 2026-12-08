@@ -7,14 +7,13 @@ import {
   modelProviderAllowed,
   modelProviderAllowlist,
 } from "../models/model-provider-allowlist.js";
-import { UnavailableModelForAuthError } from "../models/model-selection.js";
-import { storedModelKey } from "../models/sign-in/sign-in-refresh.js";
+import { loadStoredModelSecret } from "../models/model-selection.js";
 import { voiceCatalogEntry } from "./voice-factory.js";
 
 /**
  * A voice connection's secret when it authenticates with one of the account's model connections
  * to the same provider instead of a key of its own. It holds no token: each request reads the
- * model connection, so a refresh or reconnect there carries over. Without `credentialId`, as
+ * model connection, so a reconnect there carries over. Without `credentialId`, as
  * saved before a connection could be chosen, it uses the provider's preferred connection.
  */
 export function modelConnectionVoiceSecret(credentialId?: string): string {
@@ -59,8 +58,8 @@ export type VoiceKeyDeps = {
 };
 
 /**
- * The bearer a voice adapter sends: the stored key, or a current one from the account's model
- * connection to the provider, refreshed and retired under the same lock a model run uses.
+ * The bearer a voice adapter sends: the stored key, or the key of the account's model connection
+ * to the provider.
  */
 export async function resolveVoiceKey(
   deps: VoiceKeyDeps,
@@ -85,27 +84,15 @@ export async function resolveVoiceKey(
     ? await findModelCredentialById(deps.prisma, owner, link.credentialId, provider)
     : await findModelCredential(deps.prisma, owner, provider);
   if (!credential) throw missing();
-  const row = await deps.prisma.secret.findFirst({
-    where: { id: credential.secretId, userId: scope.userId, spaceId: null },
-  });
-  if (!row) throw missing();
-  const stored = await deps.secretStore.load(row.ciphertext, row.id);
-  const { secret, apiKey } = await storedModelKey(
+  const secret = await loadStoredModelSecret(
     deps.prisma,
     deps.secretStore,
-    scope,
-    credential,
-    stored,
-  ).catch((error: unknown) => {
-    throw error instanceof UnavailableModelForAuthError ? missing() : error;
-  });
-  if (!apiKey) throw missing();
-  // Audio requests carry no retention routing, so a protected connection is never borrowed.
-  if (secret.kind === "api_key" && secret.zeroDataRetention) {
-    throw new VoiceAccountError(
-      undefined,
-      "This model connection keeps zero data retention, which voice can't enforce. Add a separate key.",
-    );
-  }
-  return apiKey;
+    scope.userId,
+    credential.secretId,
+  );
+  if (secret.status === "missing") throw missing();
+  if (secret.status === "unreadable")
+    throw new Error("Stored model credential is corrupt. Connect the provider again.");
+  if (!secret.plaintext) throw missing();
+  return secret.plaintext;
 }

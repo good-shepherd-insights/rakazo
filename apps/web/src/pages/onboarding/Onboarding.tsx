@@ -1,11 +1,11 @@
 import { useLingui } from "@lingui/react/macro";
+import type { ModelCatalogEntry } from "@rakazo/contracts";
 import { useEffect, useId, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { AccountMenu } from "../../components/account/AccountMenu";
 import { SignupSurvey } from "../../components/account/SignupSurvey";
 import { PageLoading } from "../../components/PageLoading";
 import { useSignOut } from "../../lib/auth/sign-out";
-import type { ModelCatalogEntry } from "../../lib/models/model-auth";
 import { rpc } from "../../lib/query/rpc";
 import { errorText } from "../../lib/query/user-error";
 import { FirstBotRetry } from "./first-bot";

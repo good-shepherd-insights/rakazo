@@ -6,7 +6,11 @@ import { parseArgs } from "node:util";
 import type { AgentContextStrategy, AgentRunRequest } from "@rakazo/adapter-kit";
 import { agentRuntimeKind } from "@rakazo/adapters/agent-runtime-kind";
 import { defaultModelId } from "@rakazo/adapters/default-model-env";
-import { ModelConnectInputSchema, ReplyModeSchema } from "@rakazo/contracts";
+import {
+  DEFAULT_MODEL_CONTEXT_WINDOW,
+  ModelConnectInputSchema,
+  ReplyModeSchema,
+} from "@rakazo/contracts";
 import { loadRootEnv } from "@rakazo/core/node/load-root-env";
 import { z } from "zod";
 import type { EvalCase } from "../evals/cases.js";
@@ -128,7 +132,6 @@ async function main() {
       strategy: { type: "string", multiple: true },
       pricing: { type: "string" },
       "cache-probe": { type: "boolean", default: false },
-      "cache-capabilities": { type: "string" },
       "spend-cap-usd": { type: "string", default: "5" },
       live: { type: "boolean", default: false },
       "stop-on-failure": { type: "boolean", default: false },
@@ -139,9 +142,6 @@ async function main() {
       provider: { type: "string" },
       model: { type: "string" },
       "api-key-env": { type: "string" },
-      "base-url": { type: "string" },
-      "context-window": { type: "string" },
-      "max-output-tokens": { type: "string" },
       trials: { type: "string", default: "1" },
       case: { type: "string", multiple: true },
       "cases-file": { type: "string" },
@@ -334,10 +334,7 @@ async function main() {
     startedAt: new Date().toISOString(),
     model: values.model ?? defaultModelId() ?? null,
     provider: values.provider ?? null,
-    modelLimits: {
-      contextWindow: values["context-window"] ? Number(values["context-window"]) : null,
-      maxOutputTokens: values["max-output-tokens"] ? Number(values["max-output-tokens"]) : null,
-    },
+    modelLimits: { contextWindow: DEFAULT_MODEL_CONTEXT_WINDOW, maxOutputTokens: null },
     controls,
     replyMode: replyMode.data,
     strategy: strategies.length === 1 ? strategies[0] : "comparison",
@@ -438,12 +435,6 @@ async function main() {
         provider: values.provider,
         modelId: values.model ?? defaultModelId(),
         apiKey: values["api-key-env"] ? process.env[values["api-key-env"]] : undefined,
-        baseUrl: values["base-url"],
-        cacheCapabilities: values["cache-capabilities"]
-          ? readConnection(values["cache-capabilities"])
-          : undefined,
-        contextWindow: values["context-window"] ? Number(values["context-window"]) : undefined,
-        maxTokens: values["max-output-tokens"] ? Number(values["max-output-tokens"]) : undefined,
         label: "Eval model",
       };
   const { personalCliRuntime } = await import("@rakazo/adapters/personal-cli-runtime");
@@ -470,13 +461,9 @@ async function main() {
   const subject = readModel(rawConnection);
   if (!subject)
     return notRun(
-      "A valid model connection is required: --connection with models/connect JSON, or --provider --model --api-key-env (and --base-url for compatible servers). All trials remain not-run.",
+      "A valid model connection is required: --connection with models/connect JSON, or --provider --model --api-key-env. All trials remain not-run.",
     );
   const subjectOnPlan = subject.onPlan;
-  if (subjectOnPlan && (subject.connection.contextWindow || subject.connection.maxTokens))
-    return notRun(
-      "A model on your own plan runs with its own context and output limits; drop them. All trials remain not-run.",
-    );
   // Usage on the person's own plan has no per-token price: its cost stays unknown, never $0.
   let pricing: EvalPricing | undefined;
   try {
@@ -494,11 +481,7 @@ async function main() {
   const connection = subject.connection;
   report.model = connection.modelId!;
   report.provider = connection.provider;
-  Object.assign(report, { cacheCapabilities: connection.cacheCapabilities ?? null });
-  report.modelLimits = {
-    contextWindow: connection.contextWindow ?? null,
-    maxOutputTokens: connection.maxTokens ?? null,
-  };
+  Object.assign(report, { cacheCapabilities: null });
   let judge: EvalJudge | undefined;
   let heldBack = new Set<string>();
   const judged = new Set(selected.filter((c) => c.judge).map((c) => c.id));
@@ -548,9 +531,6 @@ async function main() {
     const judgeModel = {
       ...judgeConnection,
       id: judgeConnection.modelId!,
-      allowPrivateEndpoint: true,
-      maxImagesPerPrompt: judgeConnection.maxImagesPerPrompt ?? undefined,
-      maxTokens: judgeConnection.maxTokens ?? 2048,
     };
     report.judge = {
       model: judgeConnection.modelId!,
@@ -571,7 +551,7 @@ async function main() {
       judgeModel,
       collect,
     );
-    const judgeSecrets = [judgeConnection.apiKey ?? "", judgeConnection.baseUrl ?? ""];
+    const judgeSecrets = [judgeConnection.apiKey ?? ""];
     judge = async (input, signal) => {
       try {
         const verdict = await rawJudge(input, signal);
@@ -612,9 +592,6 @@ async function main() {
       {
         ...connection,
         id: connection.modelId!,
-        allowPrivateEndpoint: true,
-        maxImagesPerPrompt: connection.maxImagesPerPrompt ?? undefined,
-        maxTokens: connection.maxTokens ?? undefined,
       },
       pricing,
     );
@@ -747,7 +724,7 @@ async function main() {
             const observedRuntime = observeSyntheticHistory(
               subjectOnPlan ? subjectOnPlan(runtime) : runtime,
               historyDiagnostics,
-              [connection.apiKey ?? "", connection.baseUrl ?? ""],
+              [connection.apiKey ?? ""],
               toolLoopDiagnostics,
             );
             const toolCallObservations: ObservedToolCall[] = [];

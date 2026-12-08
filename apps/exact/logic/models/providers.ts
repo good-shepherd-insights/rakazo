@@ -1,22 +1,12 @@
 import type { ModelCatalogEntry, ModelCredential } from "@rakazo/contracts";
 import { modelConnectionNames, providerDisplayName } from "@rakazo/contracts/model-backups";
-import { OPENAI_COMPATIBLE_PROVIDER_ID } from "@rakazo/contracts/model-connections";
 import { canonicalProviderId } from "@rakazo/contracts/model-provider";
-import {
-  compatibleEndpointPresets,
-  savedCompatibleEndpointMatches,
-} from "@rakazo/contracts/openai-compatible-ui";
 import { popularModelProvidersFirst } from "@rakazo/core/model-providers";
 
-/** A provider a connection can be made to: a catalog provider, or a hosted compatible service. */
-export type Connectable = { key: string; provider: string; name: string; baseUrl?: string };
+/** A provider a connection can be made to. */
+export type Connectable = { key: string; provider: string; name: string };
 
-const PRESET = ".";
-
-/**
- * Every provider the catalog offers, popular first, plus the hosted presets of the compatible one.
- * `key` names each in a route: the provider id, or the compatible id and the preset's place.
- */
+/** Every provider the catalog offers, popular first; `key` names each in a route. */
 export function connectableProviders(catalog: readonly ModelCatalogEntry[]): Connectable[] {
   const grouped = new Map<string, Connectable>();
   for (const entry of catalog) {
@@ -27,33 +17,21 @@ export function connectableProviders(catalog: readonly ModelCatalogEntry[]): Con
       name: providerDisplayName(entry),
     });
   }
-  const all = [...grouped.values()];
-  compatibleEndpointPresets(catalog).forEach((preset, index) => {
-    all.push({
-      key: `${OPENAI_COMPATIBLE_PROVIDER_ID}${PRESET}${index}`,
-      provider: OPENAI_COMPATIBLE_PROVIDER_ID,
-      name: preset.name,
-      baseUrl: preset.baseUrl,
-    });
-  });
   return popularModelProvidersFirst(
-    all,
+    [...grouped.values()],
     (provider) => provider.provider,
     (provider) => provider.name,
   );
 }
 
-/** The providers with no connection yet, and the hosted services not saved yet. */
+/** The providers with no connection yet. */
 export function unconnectedProviders(
   providers: readonly Connectable[],
   credentials: readonly ModelCredential[],
 ): Connectable[] {
   return providers.filter((provider) =>
-    credentials.every((entry) =>
-      provider.baseUrl
-        ? entry.provider !== OPENAI_COMPATIBLE_PROVIDER_ID ||
-          !savedCompatibleEndpointMatches(entry.baseUrl ?? "", provider.baseUrl)
-        : canonicalProviderId(entry.provider) !== canonicalProviderId(provider.provider),
+    credentials.every(
+      (entry) => canonicalProviderId(entry.provider) !== canonicalProviderId(provider.provider),
     ),
   );
 }
@@ -80,12 +58,4 @@ export function connectionNames(
 /** A model id as one route segment: ids may hold slashes, so each is escaped with `~`. */
 export function modelRef(modelId: string): string {
   return encodeURIComponent(modelId).replace(/~/g, "%7E").replace(/%/g, "~");
-}
-
-export function modelFromRef(ref: string): string {
-  try {
-    return decodeURIComponent(ref.replace(/~/g, "%"));
-  } catch {
-    return "";
-  }
 }

@@ -536,14 +536,6 @@ describe("OIDC environment", () => {
       );
     }
   });
-  it("refuses a RAKAZO_OPENAI_COMPAT_ALLOW_PUBLIC value it can't read", () => {
-    for (const value of ["", "0", "false", "1", "TRUE"]) {
-      expect(() => loadEnv({ ...base, RAKAZO_OPENAI_COMPAT_ALLOW_PUBLIC: value })).not.toThrow();
-    }
-    expect(() => loadEnv({ ...base, RAKAZO_OPENAI_COMPAT_ALLOW_PUBLIC: "no" })).toThrow(
-      "RAKAZO_OPENAI_COMPAT_ALLOW_PUBLIC must be true or false",
-    );
-  });
   it("defaults to SSO with no policy bypass", () => {
     expect(loadEnv({ ...base, ...oidc }).oidc).toMatchObject({
       name: "SSO",

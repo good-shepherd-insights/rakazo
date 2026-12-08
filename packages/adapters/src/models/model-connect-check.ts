@@ -3,7 +3,6 @@ import { MODEL_REQUEST_LIMIT_ERROR, normalizeRunError } from "@rakazo/core";
 import { APICallError } from "ai";
 import { runtimeModel } from "../runtime/agent-runtime-factory.js";
 import { MODEL_CONNECT_CHECK_REQUEST } from "./model-connect-check.prompt.js";
-import { modelEndpoint, UnknownModelError } from "./model-resolver.js";
 
 /** Long enough for a cold provider to answer headers, short enough to keep Connect snappy. */
 export const MODEL_CONNECT_CHECK_TIMEOUT_MS = 15_000;
@@ -26,33 +25,21 @@ const BLOCKING_KINDS = new Set(["auth", "access", "model", "key", "credit", "spe
  * connect with the reason runs would show. Anything inconclusive passes.
  */
 export async function verifyModelServesAgents(
-  config: Pick<
-    AgentRunModel,
-    "provider" | "id" | "apiKey" | "accountId" | "gatewayId" | "projectId" | "region" | "maxTokens"
-  >,
+  config: Pick<AgentRunModel, "provider" | "id" | "apiKey">,
   options: { signal?: AbortSignal } = {},
 ): Promise<void> {
   options.signal?.throwIfAborted();
-  let endpoint: Awaited<ReturnType<typeof modelEndpoint>>;
-  try {
-    endpoint = await modelEndpoint(config);
-  } catch (error) {
-    // A model the catalog does not list is checked by its first run instead.
-    if (error instanceof UnknownModelError) return;
-    throw error;
-  }
-  if (!endpoint.apiKey) return;
+  if (!config.apiKey) return;
   const signal = AbortSignal.any([
     AbortSignal.timeout(MODEL_CONNECT_CHECK_TIMEOUT_MS),
     ...(options.signal ? [options.signal] : []),
   ]);
-  const ceiling = Math.min(MODEL_CONNECT_CHECK_MAX_TOKENS, endpoint.model.maxTokens ?? Infinity);
   try {
     // A stream is returned once the provider accepted the request; the check needs no more.
-    const model = await runtimeModel(endpoint);
+    const model = await runtimeModel(config);
     const { stream } = await model.doStream({
       ...MODEL_CONNECT_CHECK_REQUEST,
-      maxOutputTokens: ceiling,
+      maxOutputTokens: MODEL_CONNECT_CHECK_MAX_TOKENS,
       abortSignal: signal,
     });
     await stream.cancel();

@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { listModelCatalog } from "./catalog/catalog-listing.js";
 import {
   adminDeploymentModel,
   deploymentModelProviders,
@@ -13,7 +12,6 @@ const HOST_CREDENTIAL_ENV = [
   "AWS_PROFILE",
   "AWS_ACCESS_KEY_ID",
   "AWS_SECRET_ACCESS_KEY",
-  "AWS_BEARER_TOKEN_BEDROCK",
   "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI",
   "AWS_CONTAINER_CREDENTIALS_FULL_URI",
   "AWS_WEB_IDENTITY_TOKEN_FILE",
@@ -34,12 +32,14 @@ describe("resolveDeploymentModel", () => {
   });
 
   it("pairs the deployment model key with the provider it belongs to", () => {
-    const both = {
+    const keys = {
       OPENROUTER_API_KEY: "or-key",
       ANTHROPIC_API_KEY: "sk-ant-key",
       DEEPSEEK_API_KEY: "sk-deepseek-key",
     };
-    expect(resolveDeploymentModel(both)).toEqual({
+    expect(
+      resolveDeploymentModel({ ...keys, DEFAULT_MODEL: "anthropic/claude-haiku-5.5" }),
+    ).toEqual({
       provider: "openrouter",
       model: "anthropic/claude-haiku-5.5",
       key: "or-key",
@@ -47,23 +47,9 @@ describe("resolveDeploymentModel", () => {
       hostCredentials: false,
     });
     // Switching the provider switches the key with it.
-    expect(resolveDeploymentModel({ ...both, DEFAULT_MODEL_PROVIDER: "anthropic" })).toEqual({
-      provider: "anthropic",
-      model: "claude-sonnet-5",
-      key: "sk-ant-key",
-      configured: true,
-      hostCredentials: false,
-    });
-    expect(resolveDeploymentModel({ ...both, DEFAULT_MODEL_PROVIDER: "deepseek" })).toEqual({
-      provider: "deepseek",
-      model: "deepseek-flash",
-      key: "sk-deepseek-key",
-      configured: true,
-      hostCredentials: false,
-    });
     expect(
       resolveDeploymentModel({
-        ...both,
+        ...keys,
         DEFAULT_MODEL_PROVIDER: "deepseek",
         DEFAULT_MODEL: "deepseek-v4-pro",
       }),
@@ -76,11 +62,19 @@ describe("resolveDeploymentModel", () => {
     });
     // A provider with no key configured yields no key — never another vendor's.
     expect(
-      resolveDeploymentModel({ OPENROUTER_API_KEY: "or-key", DEFAULT_MODEL_PROVIDER: "anthropic" }),
-    ).toEqual({
-      provider: "anthropic",
-      model: "claude-sonnet-5",
-      key: undefined,
+      resolveDeploymentModel({
+        OPENROUTER_API_KEY: "or-key",
+        DEFAULT_MODEL_PROVIDER: "anthropic",
+        DEFAULT_MODEL: "claude-sonnet-5",
+      }),
+    ).toMatchObject({ provider: "anthropic", key: undefined, configured: false });
+  });
+
+  it("has no built-in default model: a key alone does not configure the deployment model", () => {
+    expect(resolveDeploymentModel({ OPENROUTER_API_KEY: "or-key" })).toEqual({
+      provider: "openrouter",
+      model: "",
+      key: "or-key",
       configured: false,
       hostCredentials: false,
     });
@@ -106,24 +100,6 @@ describe("resolveDeploymentModel", () => {
         DEFAULT_MODEL_CREDENTIALS: "host",
       }).configured,
     ).toBe(false);
-  });
-
-  it("allows an explicitly declared keyless local model as the deployment default", () => {
-    expect(
-      resolveDeploymentModel({
-        DEFAULT_MODEL_PROVIDER: " local ",
-        DEFAULT_MODEL: " example-model ",
-        DEFAULT_MODEL_CREDENTIALS: " host ",
-        RAKAZO_LOCAL_MODELS: "other-model, , example-model ,",
-        OPENROUTER_API_KEY: "or-key",
-      }),
-    ).toEqual({
-      provider: "local",
-      model: "example-model",
-      key: undefined,
-      configured: true,
-      hostCredentials: true,
-    });
   });
 
   it.each([
@@ -179,13 +155,9 @@ describe("an admin's default for everyone", () => {
   });
 
   it("offers only providers that connect with a key alone", () => {
-    expect(listModelCatalog()).toContainEqual(
-      expect.objectContaining({ provider: "local", id: "example-local-model" }),
-    );
     const providers = deploymentModelProviders();
     const ids = providers.map((provider) => provider.id);
     expect(ids).toContain("anthropic");
-    expect(ids).not.toContain("local");
     expect(ids).not.toContain("openai-compatible");
     expect(ids).not.toContain("openai-codex");
     expect(ids).not.toContain("cloudflare-ai-gateway");

@@ -1,5 +1,4 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { serializeModelSecret } from "../../models/model-secret.js";
 import type { ExecutorDeps } from "../executor/executor-deps.js";
 import { resolveRunModel } from "./run-model.js";
 
@@ -28,7 +27,7 @@ function fixture() {
     return row?.userId === where.userId && !unavailableSecrets.has(where.id)
       ? {
           id: row.secretId,
-          ciphertext: serializeModelSecret({ kind: "api_key", key: `fixture-key-${where.id}` }),
+          ciphertext: `fixture-key-${where.id}`,
         }
       : null;
   });

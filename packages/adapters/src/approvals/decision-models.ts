@@ -18,16 +18,7 @@ export function decisionModel(provider: string, id: string) {
   );
 }
 export function decisionModelCatalog(): ModelCatalogEntry[] {
-  return models.flatMap((model) =>
-    model.catalog
-      ? [
-          {
-            ...model.catalog,
-            ...(model.dataRetentionControl ? { dataRetentionControl: true as const } : {}),
-          },
-        ]
-      : [],
-  );
+  return models.flatMap((model) => (model.catalog ? [model.catalog] : []));
 }
 
 /** Each scale's confidence for a chosen answer of probability p; a new scale must add its own. */

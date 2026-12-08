@@ -3,6 +3,7 @@ import { __hookHandlerCount } from "@mastra/core/hooks";
 import type { MastraStorage } from "@mastra/core/storage";
 import { Memory } from "@mastra/memory";
 import type { AgentRunRequest, AgentRuntimeEvent } from "@rakazo/adapter-kit";
+import { DEFAULT_MODEL_CONTEXT_WINDOW } from "@rakazo/contracts";
 import { deferred, flush } from "@rakazo/core/test-async";
 import { APICallError } from "ai";
 import { convertArrayToReadableStream, MockLanguageModelV4 } from "ai/test";
@@ -10,27 +11,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { approvalPausedToolResult } from "../../../approvals/approval-effect.js";
 import { TRANSCRIPT_RESULT_OMITTED } from "../../../meetings/meeting-chat.prompt.js";
 import { READ_MEETING_TRANSCRIPT } from "../../../meetings/meeting-chat.tool-definition.js";
-import type { RuntimeModelEndpoint } from "../../../runtime/runtime-model.js";
 import { conversationTools } from "../../../tools/builtin-conversation.tool-definition.js";
 import { keptStore, UNSEALED } from "./mastra-kept.js";
 import { agentStorage, MastraAgentRuntime, ofBot } from "./mastra-runtime.js";
 
-const endpoint: RuntimeModelEndpoint = {
-  provider: "test",
-  modelId: "m",
-  router: undefined,
-  providerOptions: {},
-  model: {
-    id: "m",
-    name: "m",
-    provider: "test",
-    baseUrl: "http://127.0.0.1:1",
-    reasoning: false,
-    input: ["text", "image"],
-    contextWindow: 128_000,
-    maxTokens: 4096,
-  },
-};
+/** The test model's window and reply limit, as a connection would save them. */
 
 const usage = {
   inputTokens: { total: 10, noCache: 10, cacheRead: 0, cacheWrite: 0 },
@@ -67,18 +52,9 @@ const tool = (name: string) => ({
   inputSchema: { type: "object", properties: {} },
 });
 
-/** A runtime whose endpoints build `model`, unless the endpoint `resolveModel` gives builds its own. */
-function runtimeFor(
-  model: MockLanguageModelV4,
-  { resolveModel = async () => endpoint, ...options }: Partial<RuntimeOptions> = {},
-) {
-  return new MastraAgentRuntime({
-    resolveModel: async (config, signal) => {
-      const resolved = await resolveModel(config, signal);
-      return { ...resolved, router: resolved.router ?? model };
-    },
-    ...options,
-  });
+/** A runtime that calls `model` for every run. */
+function runtimeFor(model: MockLanguageModelV4, options: Partial<RuntimeOptions> = {}) {
+  return new MastraAgentRuntime({ model: () => model, ...options });
 }
 
 function runtimeReplying(...steps: Part[][]) {
@@ -156,14 +132,12 @@ describe("MastraAgentRuntime", () => {
     ]);
   });
 
-  it("sends every call the endpoint's provider options, within its reply limit", async () => {
-    const { model } = runtimeReplying(textReply("hello"));
-    const providerOptions = { openai: { reasoningEffort: "high", store: false } };
-    const runtime = runtimeFor(model, {
-      resolveModel: async () => ({ ...endpoint, providerOptions }),
+  it("sends every call its privacy options", async () => {
+    const { model, runtime } = runtimeReplying(textReply("hello"));
+    await collect(runtime.run(request({ model: { provider: "openrouter", id: "m" } })));
+    expect(model.doStreamCalls[0]).toMatchObject({
+      providerOptions: { openai: { store: false } },
     });
-    await collect(runtime.run(request()));
-    expect(model.doStreamCalls[0]).toMatchObject({ maxOutputTokens: 4096, providerOptions });
   });
 
   it("reports nothing for a step without usage", async () => {
@@ -416,7 +390,7 @@ describe("MastraAgentRuntime", () => {
     const stopped = 7;
     const models = new Map<string, MockLanguageModelV4>();
     const runtime = new MastraAgentRuntime({
-      resolveModel: async ({ id: index }) => {
+      model: ({ id: index }) => {
         const model = new MockLanguageModelV4({
           doStream: [
             { stream: convertArrayToReadableStream<Part>(toolCalls(["slow", { index }])) },
@@ -424,7 +398,7 @@ describe("MastraAgentRuntime", () => {
           ],
         });
         models.set(index, model);
-        return { ...endpoint, modelId: index, router: model };
+        return model;
       },
     });
     const stoppedToolRunning = deferred<void>();
@@ -1054,7 +1028,7 @@ describe("what a bot's memory hears", () => {
 
   it("fails the turn, calling no model, when the snapshots alone fill its window", async () => {
     const { runtime, model } = runtimeReplying(textReply("ok"));
-    const promptContext = "detail ".repeat(endpoint.model.contextWindow);
+    const promptContext = "detail ".repeat(DEFAULT_MODEL_CONTEXT_WINDOW);
     const run = collect(runtime.run(chat({ promptContext })));
     await expect(run).rejects.toThrow(/token budget|token limit/);
     expect(model.doStreamCalls).toHaveLength(0);

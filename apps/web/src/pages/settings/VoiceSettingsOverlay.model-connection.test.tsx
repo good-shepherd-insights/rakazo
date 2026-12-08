@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { deferred, flush } from "@rakazo/core/test-async";
+import { flush } from "@rakazo/core/test-async";
 import type * as UiWeb from "@rakazo/ui-web";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentProps, ReactNode } from "react";
@@ -20,11 +20,6 @@ const voice = vi.hoisted(() => ({
 }));
 
 const models = vi.hoisted(() => ({
-  beginOAuth: vi.fn(),
-  completeOAuth: vi.fn(),
-  finishOAuth: vi.fn(),
-  cancelOAuth: vi.fn(),
-  submitOAuthCode: vi.fn(),
   // Read keys for the Models data a sign-in here makes stale.
   credentials: vi.fn(),
   list: vi.fn(),
@@ -196,110 +191,10 @@ describe("a provider the account's model connection can authenticate", () => {
     }
   });
 
-  it("signs in through Models and connects voice to the saved connection", async () => {
-    const { container, close } = await open({
-      ...xai,
-      modelSignIn: "Sign in with Subscription",
-    });
-    const completion = deferred<{ status: "ready" }>();
-    models.beginOAuth.mockReset().mockResolvedValue({
-      mode: "device-code",
-      loginId: "login-1",
-      verificationUri: "https://example.test/device",
-      userCode: "ABCD-1234",
-      expiresInSeconds: 300,
-    });
-    models.completeOAuth.mockReset().mockReturnValue(completion.promise);
-    models.finishOAuth.mockReset().mockResolvedValue({ id: "cred-model-new" });
-    models.cancelOAuth.mockReset().mockResolvedValue(undefined);
-    try {
-      await click(button(container, "Sign in with Subscription"));
-      expect(models.beginOAuth).toHaveBeenCalledExactlyOnceWith(
-        expect.objectContaining({ provider: "xai", credentialId: null, makeDefault: false }),
-        expect.anything(),
-      );
-      // The same panel Models shows waits for the sign-in.
-      expect(container.textContent).toContain("ABCD-1234");
-      expect(voice.connect).not.toHaveBeenCalled();
-      // After the sign-in, Models lists the new connection and voice is linked to it.
-      const signedIn = { ...linkedCredential, modelCredentialId: "cred-model-new" };
-      voice.connect.mockResolvedValue(signedIn);
-      voice.credentials.mockResolvedValue([signedIn]);
-      voice.catalog.mockResolvedValue([
-        { ...xai, modelConnections: [{ id: "cred-model-new", label: "xAI" }] },
-      ]);
-      await act(async () => completion.resolve({ status: "ready" }));
-      await vi.waitFor(() =>
-        expect(voice.connect).toHaveBeenCalledExactlyOnceWith(
-          expect.objectContaining({
-            provider: "xai",
-            apiKey: "",
-            modelCredentialId: "cred-model-new",
-          }),
-        ),
-      );
-      expect(models.finishOAuth).toHaveBeenCalledExactlyOnceWith(
-        { loginId: "login-1" },
-        expect.anything(),
-      );
-      await vi.waitFor(() => expect(toast.success).toHaveBeenCalledWith("Connected xAI"));
-      expect(button(container, "Sign in with Subscription")).toBeUndefined();
-      expect(button(container, "Disconnect")).toBeTruthy();
-    } finally {
-      await close();
-    }
-  });
-
-  it("offers the new connection, not another sign-in, when voice cannot use it", async () => {
-    const { container, close } = await open({
-      ...xai,
-      modelSignIn: "Sign in with Subscription",
-    });
-    models.beginOAuth.mockReset().mockResolvedValue({
-      mode: "device-code",
-      loginId: "login-1",
-      verificationUri: "https://example.test/device",
-      userCode: "ABCD-1234",
-      expiresInSeconds: 300,
-    });
-    models.completeOAuth.mockReset().mockResolvedValue({ status: "ready" });
-    models.finishOAuth.mockReset().mockResolvedValue({ id: "cred-model-new" });
-    models.cancelOAuth.mockReset().mockResolvedValue(undefined);
-    voice.connect.mockReset().mockRejectedValue(new Error("xAI is unavailable right now."));
-    // The sign-in saved a Models connection, which the next catalog read lists.
-    voice.catalog.mockResolvedValue([
-      { ...xai, modelConnections: [{ id: "cred-model-new", label: "me@example.test" }] },
-    ]);
-    try {
-      await click(button(container, "Sign in with Subscription"));
-      await vi.waitFor(() => expect(button(container, "Use me@example.test")).toBeTruthy());
-      expect(container.textContent).toContain("xAI is unavailable right now.");
-      expect(button(container, "Sign in with Subscription")).toBeUndefined();
-      expect(models.beginOAuth).toHaveBeenCalledOnce();
-    } finally {
-      await close();
-    }
-  });
-
-  it("shows a failed sign-in in the form", async () => {
-    const { container, close } = await open({
-      ...xai,
-      modelSignIn: "Sign in with Subscription",
-    });
-    models.beginOAuth.mockReset().mockRejectedValue(new Error("Sign-in is unavailable."));
-    try {
-      await click(button(container, "Sign in with Subscription"));
-      await vi.waitFor(() => expect(container.textContent).toContain("Sign-in is unavailable."));
-      expect(voice.connect).not.toHaveBeenCalled();
-    } finally {
-      await close();
-    }
-  });
-
   it("folds the key form behind Or paste an API key and still connects a typed key", async () => {
     const { container, close } = await open({
       ...xai,
-      modelSignIn: "Sign in with Subscription",
+      modelConnections: [{ id: "cred-model-1", label: "SuperGrok" }],
     });
     try {
       expect(() => labelledInput(container, "API key")).toThrow();
@@ -369,29 +264,6 @@ describe("a provider the account's model connection can authenticate", () => {
       expect(voice.connect).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({ provider: "xai", apiKey: "", modelCredentialId: "cred-model-2" }),
       );
-    } finally {
-      await close();
-    }
-  });
-
-  it("keeps Disconnect off while a sign-in to link voice again is open", async () => {
-    const { container, close } = await open({ ...xai, modelSignIn: "Sign in with Subscription" }, [
-      { ...linkedCredential, modelCredentialId: "cred-gone" },
-    ]);
-    models.beginOAuth.mockReset().mockResolvedValue({
-      mode: "device-code",
-      loginId: "login-1",
-      verificationUri: "https://example.test/device",
-      userCode: "ABCD-1234",
-      expiresInSeconds: 300,
-    });
-    models.completeOAuth.mockReset().mockReturnValue(deferred<{ status: "ready" }>().promise);
-    models.cancelOAuth.mockReset().mockResolvedValue(undefined);
-    try {
-      expect(button(container, "Disconnect")?.disabled).toBe(false);
-      await click(button(container, "Sign in with Subscription"));
-      expect(container.textContent).toContain("ABCD-1234");
-      expect(button(container, "Disconnect")?.disabled).toBe(true);
     } finally {
       await close();
     }

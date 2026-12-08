@@ -1,19 +1,12 @@
 import type { ProductAnalytics } from "@rakazo/adapter-kit";
-import type { SignInMeasure, SignInPending } from "@rakazo/adapters";
-import { listModelCatalog } from "@rakazo/adapters";
+import { MastraGatewayRegistry } from "@rakazo/adapters";
 import type {
   Actor,
   AnalyticsErrorKind,
   AnalyticsModelConnectMethod,
-  AnalyticsModelSignInFlow,
-  AnalyticsModelSignInStep,
-} from "@rakazo/contracts";
-import {
   AnalyticsSurface,
-  canonicalProviderId,
-  MODEL_KEY_REJECTED_ERROR,
-  OPENAI_COMPATIBLE_PROVIDER_ID,
 } from "@rakazo/contracts";
+import { canonicalProviderId, MODEL_KEY_REJECTED_ERROR } from "@rakazo/contracts";
 import { normalizeRunError } from "@rakazo/core";
 import { bestEffort } from "@rakazo/logging";
 import type { RouterDeps } from "../router.js";
@@ -23,7 +16,7 @@ type ConnectMethod = Exclude<AnalyticsModelConnectMethod, "compatible">;
 
 type ModelConnectOutcome =
   | { name: "model_connect_started"; appVersion?: string }
-  | { name: "model_connected"; flow?: AnalyticsModelSignInFlow; durationMs?: number }
+  | { name: "model_connected" }
   | { name: "model_connect_failed"; error: unknown };
 
 /** Where a try began and which of the person's tries it is. */
@@ -56,23 +49,9 @@ function recorder(
 }
 
 /**
- * Records the outcome of a sign-in that was measured when it began. It stays measured to
- * its end, whatever else its person connects meanwhile; one that was not is never recorded.
- */
-export function signInRecorder(
-  analytics: ProductAnalytics | undefined,
-  userId: string,
-  measure: SignInMeasure | undefined,
-): ModelConnectRecorder {
-  if (!analytics || !measure) return () => {};
-  return recorder(analytics, userId, "oauth", signInTry(measure));
-}
-
-/**
  * Measures the "Connect a model" step: only while the user has no model chat can run, so
  * later settings edits stay out of the funnel. Begins a measured try: numbers it for the
- * person and records that it started. `measure` is what a sign-in carries so its later
- * steps are reported; absent when the try is not measured.
+ * person and records that it started.
  */
 export async function startModelConnect(
   deps: RouterDeps,
@@ -80,7 +59,7 @@ export async function startModelConnect(
   method: ConnectMethod,
   provider: string | undefined,
   { surface, appVersion }: ModelConnectClient,
-): Promise<{ record: ModelConnectRecorder; measure?: SignInMeasure }> {
+): Promise<{ record: ModelConnectRecorder }> {
   const analytics = deps.analytics;
   if (!analytics || !(await needsFirstModel(deps, actor))) return { record: () => {} };
   const counted = await bestEffort(
@@ -97,17 +76,16 @@ export async function startModelConnect(
   const tried = { ...(surface ? { surface } : {}), attempt };
   const record = recorder(analytics, actor.userId, method, tried);
   record(provider, { name: "model_connect_started", ...(appVersion ? { appVersion } : {}) });
-  return { record, measure: tried };
+  return { record };
 }
 
-/** Only fixed catalog ids leave the server; compatible endpoints never send their address. */
+/** Only provider ids Mastra's registry lists leave the server. */
 export function modelConnectProperties(
   provider: string | undefined,
   method: ConnectMethod,
 ): { method: AnalyticsModelConnectMethod; provider?: string } {
-  if (provider === OPENAI_COMPATIBLE_PROVIDER_ID) return { method: "compatible" };
   const canonical = provider && canonicalProviderId(provider);
-  return canonical && listModelCatalog().some((entry) => entry.provider === canonical)
+  return canonical && MastraGatewayRegistry.getInstance().getProviderConfig(canonical)
     ? { method, provider: canonical }
     : { method };
 }
@@ -116,51 +94,4 @@ export function modelConnectErrorKind(error: unknown): AnalyticsErrorKind {
   const message = error instanceof Error ? error.message : "";
   if (message === MODEL_KEY_REJECTED_ERROR) return "auth";
   return normalizeRunError(message).kind ?? "other";
-}
-
-/** What a measured sign-in's try carries on every event. */
-export function signInTry(measure: SignInMeasure | undefined): ModelConnectTry {
-  const surface = AnalyticsSurface.safeParse(measure?.surface);
-  return {
-    ...(surface.success ? { surface: surface.data } : {}),
-    ...(measure ? { attempt: measure.attempt } : {}),
-  };
-}
-
-export function signInFlow(mode: SignInPending["mode"]): AnalyticsModelSignInFlow {
-  return mode === "device-code" ? "device_code" : "paste_code";
-}
-
-export function signInDurationMs(startedAt: Date): number {
-  return Math.max(0, Date.now() - startedAt.getTime());
-}
-
-/**
- * Reports a step of a subscription sign-in. Only a sign-in that began while its person
- * still needed a model is measured; it stays measured to its end, whatever else they
- * connect meanwhile.
- */
-export function recordSignInStep(
-  analytics: ProductAnalytics | undefined,
-  signIn: SignInPending,
-  step: "code_issued" | AnalyticsModelSignInStep,
-): void {
-  if (!analytics || !signIn.measure) return;
-  const properties = signInProperties(signIn);
-  analytics.capture(
-    signIn.userId,
-    step === "code_issued"
-      ? { name: "model_connect_code_issued", ...properties }
-      : step === "page_opened"
-        ? { name: "model_connect_page_opened", ...properties }
-        : { name: "model_connect_code_copied", ...properties },
-  );
-}
-
-function signInProperties(signIn: SignInPending) {
-  return {
-    ...modelConnectProperties(signIn.provider, "oauth"),
-    ...signInTry(signIn.measure),
-    flow: signInFlow(signIn.mode),
-  };
 }

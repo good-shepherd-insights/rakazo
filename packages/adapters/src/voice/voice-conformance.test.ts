@@ -8,10 +8,6 @@ import { FishAudioVoiceProvider } from "../providers/voice/fish-audio/fish-audio
 import type { SayRunner } from "../providers/voice/macos/macos-voice.js";
 import { MacOsVoiceProvider } from "../providers/voice/macos/macos-voice.js";
 import { OpenAIVoiceProvider } from "../providers/voice/openai/openai-voice.js";
-import {
-  OpenAiCompatibleVoiceProvider,
-  serializeOpenAiCompatibleVoiceSecret,
-} from "../providers/voice/openai-compatible/openai-compatible-voice.js";
 import { OpenRouterVoiceProvider } from "../providers/voice/openrouter/openrouter-voice.js";
 import {
   SCRIPTED_TRANSCRIPT,
@@ -103,8 +99,6 @@ interface VoiceConformanceFixture {
 
 const TEST_KEY = "test-voice-key";
 const bearer = { authorization: `Bearer ${TEST_KEY}` };
-
-const SPEECH_SERVER = "https://192.0.2.10:8880/v1";
 
 const sayListing = "Albert              en_US    # Hello! My name is Albert.\n";
 const fakeSay: SayRunner = async (args) => {
@@ -210,30 +204,6 @@ const fixtures: Record<VoiceProviderId, VoiceConformanceFixture> = {
         json: ["model", "voice", "input", "response_format"],
       },
       "POST https://openrouter.ai/api/v1/audio/transcriptions": {
-        answer: transcript,
-        form: ["model", "file"],
-      },
-    },
-  },
-  "openai-compatible": {
-    provider: (fetch) => new OpenAiCompatibleVoiceProvider({ fetch, allowPrivateEndpoint: true }),
-    apiKey: serializeOpenAiCompatibleVoiceSecret(
-      { baseUrl: SPEECH_SERVER, apiKey: TEST_KEY, ttsModel: "kokoro", sttModel: "whisper-1" },
-      undefined,
-      { allowPrivate: true },
-    ),
-    auth: bearer,
-    routes: {
-      [`GET ${SPEECH_SERVER}/models`]: () => Response.json({ data: [] }),
-      [`GET ${SPEECH_SERVER}/audio/voices`]: {
-        answer: () => Response.json({ voices: ["af_heart"] }),
-        query: ["model"],
-      },
-      [`POST ${SPEECH_SERVER}/audio/speech`]: {
-        answer: audio,
-        json: ["model", "voice", "input"],
-      },
-      [`POST ${SPEECH_SERVER}/audio/transcriptions`]: {
         answer: transcript,
         form: ["model", "file"],
       },
@@ -374,6 +344,6 @@ describe.each(kinds)("%s voice conformance", (kind) => {
   );
 
   it("is what the factory builds for its id", () => {
-    expect(definition.create({}).describe().id).toBe(kind);
+    expect(definition.create().describe().id).toBe(kind);
   });
 });

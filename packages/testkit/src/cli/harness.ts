@@ -171,7 +171,7 @@ async function main() {
       {
         ComposioConnector,
         FakeComposioClient,
-        listModelCatalog,
+        MastraGatewayRegistry,
         DestinationEmulator,
         EmailEmulator,
         PipedreamConnector,
@@ -203,7 +203,9 @@ async function main() {
     const userDevices = agentRuntime === "scripted" ? new UserDeviceEmulator() : undefined;
     const handles = await createApp({
       databaseUrl,
-      modelConnectionFetch: createModelConnectionFixtureFetch(listModelCatalog()),
+      modelConnectionFetch: createModelConnectionFixtureFetch(
+        MastraGatewayRegistry.getInstance().getProviderConfig("openrouter")?.models ?? [],
+      ),
       prisma: undefined,
       composio: new ComposioConnector({ client: new FakeComposioClient() }),
       connectors: [new DestinationEmulator()],

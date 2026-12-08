@@ -8,17 +8,11 @@
 
 未连接个人模型的用户使用部署默认模型。`DEFAULT_MODEL_PROVIDER` 选择提供商，`DEFAULT_MODEL` 选择模型：
 
-| `DEFAULT_MODEL_PROVIDER` | 密钥                 | 默认模型                     |
-| ------------------------ | -------------------- | ---------------------------- |
-| `openrouter`（默认）     | `OPENROUTER_API_KEY` | `anthropic/claude-haiku-5.5` |
-| `anthropic`              | `ANTHROPIC_API_KEY`  | `claude-sonnet-5`            |
-| `deepseek`               | `DEEPSEEK_API_KEY`   | `deepseek-flash`             |
+`DEFAULT_MODEL_PROVIDER` 默认为 `openrouter`。没有内置的默认模型：只有设置了 `DEFAULT_MODEL`，部署模型才会生效。密钥从 Mastra 模型注册表为该提供商指定的环境变量中读取，例如 `OPENROUTER_API_KEY`、`ANTHROPIC_API_KEY` 或 `DEEPSEEK_API_KEY`。
 
 请选择支持视觉的模型，这样截图计算机工具才能保持可用。
 
-通过宿主机认证的提供商不需要密钥：Amazon Bedrock 配合 ECS 任务、IRSA 或 EC2 实例角色时，用 `DEFAULT_MODEL_CREDENTIALS=host` 显式启用，并设置 `DEFAULT_MODEL_PROVIDER=amazon-bedrock`、`DEFAULT_MODEL` 和 `AWS_REGION`。使用实例角色时，请保留[计算机出站限制（英文）](../self-host-docker-computers.md#restricted-computer-egress)，防止机器人计算机从元数据端点读取角色凭据。
-
-Google Vertex 的用法相同，设置 `DEFAULT_MODEL_PROVIDER=google-vertex`，使用宿主机的应用默认凭据（`GOOGLE_APPLICATION_CREDENTIALS`、`GOOGLE_VERTEX_PROJECT`、`GOOGLE_VERTEX_LOCATION`）。使用宿主机凭据的运行费用由对应云账号承担。
+智能体 CLI 提供商（OpenCode、Antigravity）可以使用本机上该 CLI 自己的登录，而不需要密钥：用 `DEFAULT_MODEL_CREDENTIALS=host` 显式启用，并设置 `DEFAULT_MODEL`。
 
 ### 所有人的默认模型
 

@@ -5,18 +5,14 @@ import { ClientError } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import type { DeploymentVoice } from "./deployment-config.js";
 
-/** Shared disclosure identity for each operation's actual deployment endpoint. */
+/** Shared disclosure identity for the deployment's voice provider. */
 export function deploymentVoiceRecipients(
   deployment: DeploymentVoice,
   operations: { synthesize: boolean; transcribe: boolean },
 ) {
-  const { provider, connection } = deployment;
-  const recipients = [];
-  if (operations.synthesize || (operations.transcribe && !connection.sttBaseUrl))
-    recipients.push(aiRecipient({ provider, use: "voice", baseUrl: connection.baseUrl }));
-  if (operations.transcribe && connection.sttBaseUrl)
-    recipients.push(aiRecipient({ provider, use: "voice", baseUrl: connection.sttBaseUrl }));
-  return recipients.filter((recipient) => recipient !== null);
+  if (!operations.synthesize && !operations.transcribe) return [];
+  const recipient = aiRecipient({ provider: deployment.provider, use: "voice" });
+  return recipient ? [recipient] : [];
 }
 
 /** Deployment speech may share data only with the recipients the owner already approved. */

@@ -16,7 +16,6 @@ import {
   inboundOrigin,
   mcpStdioOptionsFromEnv,
   messagingEnvFromProcess,
-  openAiCompatAllowPublicHosts,
   parseMcpOAuthDefaultClients,
   resolveCloudAgentProvider,
   resolveDeploymentModel,
@@ -262,8 +261,6 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
   const signupsEnabled = source.SIGNUPS_ENABLED?.trim().toLowerCase();
   if (signupsEnabled && !(SIGNUPS_ENABLED_VALUES as readonly string[]).includes(signupsEnabled))
     throw new Error("SIGNUPS_ENABLED must be true or false");
-  // Same for the model endpoint switch: read at request time, so refuse a bad value at boot.
-  openAiCompatAllowPublicHosts(source);
   // Fail at boot rather than on the first review, which would quietly ask every time.
   autoReviewMinConfidence(source);
   const passwordAuth = source.AUTH_PASSWORD_ENABLED !== "false";
@@ -367,10 +364,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
       API_KEY_RATE_LIMIT.maxRequests,
       2_147_483_647,
     ),
-    deploymentVoice: deploymentVoiceFromEnv(
-      source.DEPLOYMENT_VOICE,
-      source.MCP_ALLOW_PRIVATE_ENDPOINT === "true",
-    ),
+    deploymentVoice: deploymentVoiceFromEnv(source.DEPLOYMENT_VOICE),
     voiceSummaryMinChars: voiceSummaryMinCharsFromEnv(source.VOICE_SUMMARY_MIN_CHARS),
     sandboxSupervisorUrl: source.SANDBOX_SUPERVISOR_URL ?? "http://127.0.0.1:7091",
     sandboxSupervisorToken:

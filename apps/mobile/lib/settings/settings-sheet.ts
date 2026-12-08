@@ -25,7 +25,6 @@ const settingsScreens = new Set([
   "mcp-server",
   "memory",
   "memory-note",
-  "model-settings",
   "models",
   "organization",
   "plugin",

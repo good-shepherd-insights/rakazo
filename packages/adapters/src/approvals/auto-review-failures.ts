@@ -3,21 +3,12 @@ import {
   SecretNotFoundError,
   SecretStoreUnavailableError,
 } from "@rakazo/adapter-kit";
-import { ClientError } from "@rakazo/core";
 import { ContentDecryptionError } from "@rakazo/db";
 import {
   ModelConnectionGoneError,
   UnavailableModelForAuthError,
 } from "../models/model-selection.js";
 import { isPermanentDecryptFailure } from "../secrets/secrets.js";
-
-/** A request for zero data retention that the chosen checker cannot enforce. */
-export class DataRetentionRefusedError extends ClientError {
-  constructor(message: string) {
-    super("BAD_REQUEST", message, "DATA_RETENTION_UNSUPPORTED");
-    this.name = "DataRetentionRefusedError";
-  }
-}
 
 /** The reviewer a member or backup chose has no connection to run on. */
 export class CheckerConnectionUnavailableError extends Error {
@@ -59,8 +50,7 @@ export function autoReviewFailureCode(error: unknown): AutoReviewFailureCode {
     error instanceof ModelConnectionGoneError
   )
     return "connection_unavailable";
-  if (error instanceof UnavailableModelForAuthError || error instanceof DataRetentionRefusedError)
-    return "model_unavailable";
+  if (error instanceof UnavailableModelForAuthError) return "model_unavailable";
   if (error instanceof DecisionProviderError)
     return error.kind === "authentication" ? "decision_auth" : "provider_construction";
   if (error instanceof AutoReviewSetupError) return "provider_construction";

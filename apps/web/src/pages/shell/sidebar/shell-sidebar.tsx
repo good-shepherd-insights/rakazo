@@ -13,7 +13,6 @@ import { Search, SlidersHorizontal } from "lucide-react";
 import type { ReactNode, Ref, UIEvent } from "react";
 import { useEffect, useState } from "react";
 import { PasskeyOffer } from "../../../components/account/PasskeyOffer";
-import { useUsageHint } from "../../../components/billing/PlanUsage";
 import { ConfirmDialog } from "../../../components/ConfirmDialog";
 import { CreateOrganizationDialog } from "../../../components/spaces/CreateOrganizationDialog";
 import {
@@ -364,7 +363,6 @@ function ShellSidebarFooter({
   const { t } = useLingui();
   const userId = useQueryUserId();
   const { organizations, activeOrganizationId } = useOrganizations();
-  const usage = useUsageHint();
   const [menuOpen, setMenuOpen] = useState(false);
   const [accounts, setAccounts] = useState<SwitchableAccount[] | null>(null);
   const [droppedAccount, setDroppedAccount] = useState<SwitchableAccount | null>(null);
@@ -442,11 +440,6 @@ function ShellSidebarFooter({
         onSettings={() => {
           setMenuOpen(false);
           openSettings("general");
-        }}
-        usage={usage}
-        onUsage={() => {
-          setMenuOpen(false);
-          openSettings("usage");
         }}
         onLogOut={() => {
           setLogOutError(null);

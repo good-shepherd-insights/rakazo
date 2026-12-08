@@ -1,6 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ModelCatalogEntry, ModelCredential } from "@rakazo/contracts";
-import { credentialForModel, modelDefaultThinkingLevel, modelThinkingLevels } from "@rakazo/core";
+import { modelDefaultThinkingLevel, modelThinkingLevels } from "@rakazo/core";
 import { thinkingLevelLabel } from "@rakazo/i18n/thinking-level";
 import {
   Button,
@@ -49,21 +49,8 @@ export function RoutineModelSettings({
         (entry) => entry.provider === selectedModel.provider && entry.id === selectedModel.modelId,
       )
     : undefined;
-  const selectedCredential = credentialForModel(
-    credentials,
-    selectedModel?.provider,
-    selectedModel?.modelId,
-  );
-  const thinkingOptions = modelThinkingLevels(
-    selectedCredential,
-    selectedEntry,
-    selectedModel?.modelId,
-  ).filter((level) => level !== "off");
-  const defaultThinkingLevel = modelDefaultThinkingLevel(
-    selectedCredential,
-    selectedModel?.modelId,
-    thinkingOptions,
-  );
+  const thinkingOptions = modelThinkingLevels(selectedEntry).filter((level) => level !== "off");
+  const defaultThinkingLevel = modelDefaultThinkingLevel(thinkingOptions);
 
   return (
     <Popover>

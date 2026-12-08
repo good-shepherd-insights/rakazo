@@ -153,10 +153,7 @@ describe.skipIf(!databaseAvailable)("routine silence eval through the product", 
             connection: {
               provider: model.model.provider,
               modelId: model.model.id,
-              baseUrl: model.baseUrl,
               apiKey: "offline-silence-key",
-              contextWindow: 160_000,
-              maxTokens: 4096,
             },
             timeoutMs: 25_000,
             maxToolCalls: 8,
@@ -234,9 +231,6 @@ describe.skipIf(!databaseAvailable)("offline judge model protocol", () => {
         provider: model.model.provider,
         id: model.model.id,
         apiKey: "offline-judge-key",
-        baseUrl: model.baseUrl,
-        allowPrivateEndpoint: true,
-        maxTokens: 256,
       });
       expect(
         await judge(

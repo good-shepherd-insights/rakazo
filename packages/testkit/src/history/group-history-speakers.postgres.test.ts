@@ -113,8 +113,6 @@ describe.skipIf(!databaseAvailable)("group history keeps roles and speakers", ()
         modelId: model.model.id,
         baseUrl: model.baseUrl,
         apiKey: fixtureKey,
-        contextWindow: 160_000,
-        maxTokens: 4096,
       });
       const createBot = async (name: string) => {
         const bot = await rpc<{ id: string }>(handles.app, cookie, "bots/create", {

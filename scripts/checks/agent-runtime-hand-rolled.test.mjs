@@ -18,17 +18,16 @@ import { SRC, sourcesUnder, stripComments } from "./agent-runtime-boundary.mjs";
 const include = [
   "packages/adapters/src/providers/agent-runtime/mastra/**/*.ts",
   "packages/adapters/src/models/protocols/**/*.ts",
-  "packages/adapters/src/models/model-resolver.ts",
   "packages/adapters/src/models/model-provider-folder.ts",
-  "packages/adapters/src/models/sign-in/**/*.ts",
   "packages/adapters/src/models/endpoints/**/*.ts",
   "packages/adapters/src/models/transport/**/*.ts",
-  "packages/adapters/src/models/catalog/live-catalog.ts",
-  "packages/adapters/src/models/catalog/catalog-listing.ts",
+  "packages/adapters/src/models/catalog/**/*.ts",
+  "packages/adapters/src/models/live-model.ts",
+  "packages/adapters/src/models/local-provider.ts",
+  "packages/adapters/src/models/local-provider-id.ts",
   "packages/adapters/src/runtime/tools/tool-names.ts",
   "packages/adapters/src/runtime/tools/use-tool.ts",
   "packages/adapters/src/runtime/acp/acp-connection.ts",
-  "packages/adapters/src/providers/model/**/*.ts",
 ];
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -360,9 +359,9 @@ test("a primitive region holds only plain configuration of a runtime export", ()
 test("a primitive loaded on first use counts as imported; other loads and glue do not", () => {
   const text = [
     "export async function build() {",
-    "  const [{ createOpenAI }, { buildXAIOAuthFetch: signed }] = await Promise.all([",
+    "  const [{ createOpenAI }, { createXai: signed }] = await Promise.all([",
     '    import("@ai-sdk/openai"),',
-    '    import("@mastra/code-sdk/providers/xai"),',
+    '    import("@ai-sdk/xai"),',
     "  ]);",
     '  const { helper } = await import("./helper.js");',
     "  // primitive: createOpenAI",
@@ -391,6 +390,5 @@ test("a primitive loaded on first use counts as imported; other loads and glue d
 
 test("every file in the Mastra path is counted", () => {
   const counted = countedFiles();
-  assert.ok(counted.includes(`${SRC}/models/model-resolver.ts`));
-  assert.ok(counted.includes(`${SRC}/providers/model/model-providers.ts`));
+  assert.ok(counted.includes(`${SRC}/providers/agent-runtime/mastra/mastra-runtime.ts`));
 });

@@ -4,8 +4,8 @@ import { modelRoleConnectionId } from "@rakazo/contracts";
 import type { PrismaClient } from "@rakazo/db";
 import { appliedModelRole } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
-import { modelEndpoint } from "../models/model-resolver.js";
 import { PINNED_PROVIDER_NOT_CONNECTED } from "../models/model-selection.js";
+import { modelAcceptsImageInput } from "../models/model-vision.js";
 import { isTerminalModelSetupError } from "../runs/turn/run-model.js";
 import { restoreTurnCheckpoint } from "../runs/turn/turn-checkpoint.js";
 import {
@@ -56,7 +56,7 @@ export async function resolveComputerRunModel(
         choice.thinkingLevel ?? undefined,
       );
       // The same check computer mode runs, so a model it would refuse never breaks the run.
-      const problem = computerModelProblem(model, (await modelEndpoint(model)).model.input);
+      const problem = computerModelProblem(model, modelAcceptsImageInput(model.provider, model.id));
       if (problem) throw new Error(problem);
       return model;
     } catch (error) {
@@ -120,7 +120,7 @@ export function computerCheckpointResolver(blob: string | undefined, resolve: Re
       model.connectionId !== connectionId ||
       model.provider !== provider ||
       model.id !== id ||
-      (model.oauth ? "oauth" : "api-key") !== pin.auth
+      pin.auth !== "api-key"
     )
       throw new Error(PINNED_COMPUTER_MODEL_UNAVAILABLE);
     return model;

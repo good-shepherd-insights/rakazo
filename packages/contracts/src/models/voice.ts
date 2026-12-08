@@ -1,7 +1,6 @@
 import * as z from "zod";
 import { Id } from "../ids.js";
 
-export const MAX_TRANSCRIPTION_VOCABULARY_LENGTH = 500;
 export const MIN_VOICE_API_KEY_LENGTH = 8;
 
 export const VoiceCatalogEntrySchema = z.object({
@@ -9,11 +8,7 @@ export const VoiceCatalogEntrySchema = z.object({
   name: z.string(),
   description: z.string(),
   transcribe: z.boolean(),
-  /** The connection accepts vocabulary hints for transcription. */
-  transcriptionVocabulary: z.boolean().optional(),
   keyless: z.boolean().optional(),
-  /** The person supplies the speech server address. */
-  serverEndpoint: z.boolean().optional(),
   /** The connection takes an optional speech model id that overrides the provider default. */
   speechModel: z.boolean().optional(),
   /**
@@ -23,11 +18,6 @@ export const VoiceCatalogEntrySchema = z.object({
   modelConnection: z.boolean().optional(),
   /** The account's model connections to this provider that voice can use instead of a key. */
   modelConnections: z.array(z.object({ id: z.string(), label: z.string() })).optional(),
-  /**
-   * The Models sign-in button text for this provider, when voice can use a sign-in and the
-   * account has no model connection to it yet. Signing in adds one.
-   */
-  modelSignIn: z.string().optional(),
   /** The provider can list its voices for one language, so the picker may offer a filter. */
   languages: z.boolean().optional(),
   /** The provider lists its speech models, so the model field can suggest them. */
@@ -63,13 +53,6 @@ export const VoiceCredentialSchema = z.object({
   /** Fish speech-model override. Empty uses the deployment default. */
   speechModel: z.string(),
   transcribe: z.boolean(),
-  /** Self-hosted server base URL and model ids (never the key). Empty for hosted providers. */
-  endpoint: z.string().default(""),
-  /** A separate self-hosted transcription server; empty when `endpoint` transcribes. */
-  sttEndpoint: z.string().default(""),
-  ttsModel: z.string().default(""),
-  sttModel: z.string().default(""),
-  transcriptionVocabulary: z.string().optional(),
 });
 export type VoiceCredential = z.infer<typeof VoiceCredentialSchema>;
 

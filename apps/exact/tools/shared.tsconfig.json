@@ -45,7 +45,6 @@
     "../../../packages/core/src/models/model-settings-form.ts",
     "../../../packages/core/src/models/provider-settings-form.ts",
     "../../../packages/core/src/models/model-role-settings.ts",
-    "../../../packages/core/src/models/model-oauth.ts",
     "../../../packages/core/src/models/model-connection-error.ts",
     "../../../packages/core/src/account/signup-policy.ts",
     "../../../packages/core/src/threads/chat-snooze.ts",

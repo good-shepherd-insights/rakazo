@@ -526,20 +526,20 @@ it("names rows and menus by their connection", async () => {
   await render({
     modelRole: "approval",
     title: "Approval model",
-    providerLabel: (id) => (id === "anthropic" ? "Claude subscription" : id),
+    providerLabel: (id) => (id === "anthropic" ? "Anthropic (Work)" : id),
     credentials: [
       {
-        id: "subscription",
+        id: "work",
         provider: "anthropic",
         label: "Anthropic",
         isDefault: true,
         hasKey: true,
-        authKind: "oauth",
+        authKind: "api_key",
         modelId: "claude",
       },
     ],
   });
-  expect(rows()).toEqual(["ClaudeClaude subscription"]);
+  expect(rows()).toEqual(["ClaudeAnthropic (Work)"]);
   await click(trigger("Claude options"));
   expect(
     [...document.querySelectorAll('[role="menuitem"]')].map((entry) => entry.textContent),
@@ -608,23 +608,4 @@ it("reads and saves a Space's own list without mixing it with the account's", as
 
   await render({ scope: "account" });
   await vi.waitFor(() => expect(rows()).toEqual(["ChatOpenRouter"]));
-});
-
-it("names a managed OAuth-only role by its catalog name without a credential", async () => {
-  api.forRole.mockResolvedValue([
-    {
-      provider: "example",
-      providerName: "Example",
-      subscriptionName: "Example subscription",
-      auth: "oauth",
-      managed: true,
-      id: "model",
-      label: "Model",
-    },
-  ]);
-  saved = { primary: { provider: "example", modelId: "model" }, backups: [] };
-  await render({ credentials: [], providerLabel: () => "Example subscription" });
-  expect(rows()).toEqual(["ModelExample"]);
-  await click(trigger("Change Model"));
-  expect(document.body.textContent).not.toContain("Example subscription");
 });

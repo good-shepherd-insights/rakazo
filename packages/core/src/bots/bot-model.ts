@@ -5,7 +5,6 @@ import {
   chatModelChoices,
   connectedModelChoices,
   connectionForModelChoice,
-  credentialForModel,
   modelOptionKey,
   parseModelOptionKey,
   resolveSelectableModelId,
@@ -119,17 +118,8 @@ export function botModelState({
             resolveSelectableModelId(catalog, item.provider, item.id) === modelId,
         )
       : undefined;
-  const pinned = parseModelOptionKey(shownKey)?.credentialId;
-  const credential = pinned
-    ? credentials.find((entry) => entry.id === pinned)
-    : credentialForModel(credentials, provider, modelId);
-  const onLevels = modelThinkingLevels(credential, entry, modelId).filter(
-    (level) => level !== "off",
-  );
-  const defaultThinkingLevel = modelDefaultThinkingLevel(credential, modelId, onLevels);
-  // Off is listed only when it is the model's default, so the level in use can always be picked.
-  const thinkingLevels: ThinkingLevel[] =
-    onLevels.length && defaultThinkingLevel === "off" ? ["off", ...onLevels] : onLevels;
+  const thinkingLevels = modelThinkingLevels(entry).filter((level) => level !== "off");
+  const defaultThinkingLevel = modelDefaultThinkingLevel(thinkingLevels);
 
   return {
     selectedModel,

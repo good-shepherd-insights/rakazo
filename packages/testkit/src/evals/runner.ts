@@ -150,7 +150,7 @@ export async function runTrial(
   let walletCookie: string | undefined;
   let messagingAddress = "";
   let messagingOriginThreadId: string | null = null;
-  const secrets = [options.connection.apiKey ?? "", options.connection.baseUrl ?? ""];
+  const secrets = [options.connection.apiKey ?? ""];
   // The deployment's own model already serves every bot that names none.
   const botModel = options.deploymentModel
     ? {}
@@ -1525,18 +1525,13 @@ export async function runTrial(
         : undefined;
       Object.assign(
         result,
-        measureCalls(
-          [...seenUsage.values()],
-          options.pricing,
-          options.connection.cacheCapabilities?.minimumTokens,
-          pricedModel,
-        ),
+        measureCalls([...seenUsage.values()], options.pricing, undefined, pricedModel),
       );
       result.stepAccounting = measureWorkflowSteps(
         [...seenUsage.values()],
         runSteps,
         options.pricing,
-        options.connection.cacheCapabilities?.minimumTokens,
+        undefined,
         pricedModel,
       );
       result.historyDiagnostics = handles.historyDiagnostics ? [...handles.historyDiagnostics] : [];

@@ -11,7 +11,7 @@ import {
   SecretStoreUnavailableError,
 } from "@rakazo/adapter-kit";
 import * as adapters from "@rakazo/adapters";
-import { LocalAgentHomeStore, serializeModelSecret } from "@rakazo/adapters";
+import { LocalAgentHomeStore } from "@rakazo/adapters";
 import type { Actor } from "@rakazo/contracts";
 import type { PrismaClient } from "@rakazo/db";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -151,7 +151,7 @@ describe("account preferences", () => {
       userModelCredential: {
         findMany: vi.fn(async () => [{ secretId: "secret", userPreferences: [] }]),
       },
-      secret: { findMany: vi.fn(async () => [{ id: "secret", ciphertext: "ref" }]) },
+      secret: { findFirst: vi.fn(async () => ({ id: "secret", ciphertext: "ref" })) },
     });
     deps.secrets = {
       load: vi.fn(async () => {
@@ -181,7 +181,6 @@ describe("account preferences", () => {
       provider: "openrouter",
       label: id,
       secretId: `secret-${id}`,
-      supportsImages: false,
       createdAt: new Date(0),
       updatedAt: new Date(0),
       userPreferences: [{ credentialId: id, modelId, thinkingLevel: null, updatedAt: new Date(0) }],
@@ -194,7 +193,7 @@ describe("account preferences", () => {
           rows.find((row) => row.id === where.id),
         ),
       },
-      secret: { findMany: vi.fn(async () => []) },
+      secret: { findFirst: vi.fn(async () => null) },
     });
     // preferencesDeps already gave these deps their role table.
     const client = createRouterClient(createRouterWith(deps), { context: { actor } as never });
@@ -223,72 +222,6 @@ describe("account preferences", () => {
       { id: "first", isDefault: false, modelId: "own-first" },
       { id: "second", isDefault: true, modelId: "main-model" },
     ]);
-  });
-
-  it("keeps a compatible connection's own model enabled while it shows the main model", async () => {
-    const { deps, actor } = preferencesDeps("robot");
-    const row = {
-      id: "compatible",
-      userId: actor.userId,
-      provider: "openai-compatible",
-      label: "Local",
-      secretId: "secret-compatible",
-      supportsImages: false,
-      createdAt: new Date(0),
-      updatedAt: new Date(0),
-      // Its own model is outside the stored list, which enables only the main model.
-      userPreferences: [
-        {
-          credentialId: "compatible",
-          modelId: "own-a",
-          thinkingLevel: null,
-          updatedAt: new Date(0),
-        },
-      ],
-    };
-    Object.assign(deps.prisma, {
-      userModelCredential: {
-        findMany: vi.fn(async () => [row]),
-        findFirst: vi.fn(async () => row),
-      },
-      secret: {
-        findMany: vi.fn(async () => [{ id: row.secretId, ciphertext: "fake-ciphertext" }]),
-      },
-    });
-    deps.secrets = {
-      load: vi.fn(async () =>
-        serializeModelSecret({
-          kind: "openai_compatible",
-          baseUrl: "http://127.0.0.1:11434/v1",
-          enabledModelIds: ["main-b"],
-        }),
-      ),
-    } as never;
-    // preferencesDeps already gave these deps their role table.
-    const client = createRouterClient(createRouterWith(deps), { context: { actor } as never });
-    await (
-      deps.prisma.userModelRoleChoice as unknown as {
-        createMany: (args: { data: unknown[] }) => Promise<unknown>;
-      }
-    ).createMany({
-      data: [
-        {
-          userId: actor.userId,
-          spaceId: actor.spaceId,
-          role: "main",
-          position: 0,
-          provider: "openai-compatible",
-          modelId: "main-b",
-          thinkingLevel: null,
-          credentialId: row.id,
-        },
-      ],
-    });
-
-    const [credential] = await client.models.credentials();
-
-    expect(credential).toMatchObject({ isDefault: true, modelId: "main-b" });
-    expect(credential?.enabledModelIds).toEqual(["main-b", "own-a"]);
   });
 
   it("keeps an unconfigured catalog offline unless explicitly requested", async () => {

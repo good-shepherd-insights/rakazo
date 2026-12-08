@@ -145,11 +145,6 @@
       "development": "./src/models/model-role-settings.ts",
       "default": "./src/models/model-role-settings.ts"
     },
-    "./model-oauth": {
-      "types": "./src/models/model-oauth.ts",
-      "development": "./src/models/model-oauth.ts",
-      "default": "./src/models/model-oauth.ts"
-    },
     "./model-connection-error": {
       "types": "./src/models/model-connection-error.ts",
       "development": "./src/models/model-connection-error.ts",

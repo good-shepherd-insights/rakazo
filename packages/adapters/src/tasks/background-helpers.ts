@@ -18,13 +18,13 @@ import {
   storedMessageBlocks,
   THREAD_LOCK_TRANSACTION_OPTIONS,
 } from "@rakazo/db";
-import { listModelCatalog } from "../models/catalog/catalog-listing.js";
 import { withoutDeclinedModels } from "../models/model-ai-recipient.js";
 import { resolveModelChoice } from "../models/model-choice.js";
 import {
   PINNED_PROVIDER_NOT_CONNECTED,
   validateBotModelChange,
 } from "../models/model-selection.js";
+import { getProviderConfig } from "../providers/agent-runtime/mastra/mastra-model-registry.js";
 import type { RunContext } from "../runs/assembly/run-context.js";
 import { chatResourceScope } from "../runs/assembly/run-context.js";
 import { runLeaseFor } from "../runs/assembly/run-messages.js";
@@ -58,7 +58,7 @@ export function backgroundHelpersAllowed(turn: { trigger: string }): boolean {
 /** A catalog provider id, including the stored Azure alias. Display labels are not ids. */
 function isCatalogProviderId(provider: string): boolean {
   const canonical = canonicalProviderId(provider);
-  return listModelCatalog().some((entry) => entry.provider === canonical);
+  return getProviderConfig(canonical) !== undefined;
 }
 
 /**

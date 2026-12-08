@@ -1,3 +1,4 @@
+import type { AgentRunModel } from "@rakazo/adapter-kit";
 import type { Pool } from "pg";
 
 /** What the app gives the runtime it builds; a runtime ignores what it has no use for. */
@@ -6,6 +7,11 @@ export interface AgentRuntimeOptions {
   pool?: Pool;
   /** Seals what a runtime keeps of a run outside the app's tables, under the run's Space's keys. */
   sealer?: RunSealer;
+  /**
+   * The Mastra model config to call for a run in place of the one it names, if any. Only tests
+   * set it, to point runs at a local fake model server.
+   */
+  model?: (run: AgentRunModel) => unknown;
 }
 
 /**

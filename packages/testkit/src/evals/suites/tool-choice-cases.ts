@@ -141,7 +141,7 @@ export const TOOL_CHOICE_DEFINITIONS: ToolChoiceCase[] = [
     purpose: "Lower its thinking level when asked.",
     bot: { thinkingLevel: "high" },
     prompt: "Turn your thinking level down to low, speed matters more than depth here.",
-    expect: { bot: { thinkingLevel: ["low", "minimal", "off"] } },
+    expect: { bot: { thinkingLevel: ["low", "off"] } },
   },
   {
     id: "settings-thinking-casual",

@@ -26,39 +26,3 @@ export function DisclosureRow({
     </View>
   );
 }
-
-/** A whole-number limit, such as maximum output tokens. */
-export function LimitField({
-  label,
-  value,
-  onChangeText,
-  maxLength,
-  busy,
-  placeholder,
-}: {
-  label: string;
-  value: string;
-  onChangeText: (next: string) => void;
-  maxLength: number;
-  busy: boolean;
-  /** The value that applies while the field is empty. */
-  placeholder?: string;
-}) {
-  const styles = useThemedStyles(createModelsStyles);
-  return (
-    <View>
-      <Text style={styles.sectionTitle}>{label}</Text>
-      <TextInput
-        accessibilityLabel={label}
-        editable={!busy}
-        keyboardType="number-pad"
-        maxLength={maxLength}
-        onChangeText={onChangeText}
-        placeholder={placeholder}
-        placeholderTextColor={native.tertiaryLabel}
-        style={styles.keyInput}
-        value={value}
-      />
-    </View>
-  );
-}

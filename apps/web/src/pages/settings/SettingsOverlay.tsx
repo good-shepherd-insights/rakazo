@@ -12,7 +12,6 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, XIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { PlanUsage } from "../../components/billing/PlanUsage";
 import {
   CloudComputerSizes,
   useCloudComputers,
@@ -445,12 +444,7 @@ export function SettingsOverlay({
                   {section === "wallet" && paymentWalletProvider ? (
                     <PaymentWalletSettingsPanel provider={paymentWalletProvider} />
                   ) : null}
-                  {section === "usage" ? (
-                    <>
-                      <PlanUsage />
-                      <UsageSettingsPanel panelRef={usageRef} />
-                    </>
-                  ) : null}
+                  {section === "usage" ? <UsageSettingsPanel panelRef={usageRef} /> : null}
                   {section === "computer" && showComputer ? (
                     <div className="space-y-8">
                       <ComputerSettingsPanel

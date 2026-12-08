@@ -1,4 +1,3 @@
-import { planLimitsReader, readMemberPlanLimits } from "@rakazo/adapters";
 import type { UsageRecord } from "@rakazo/contracts";
 import {
   ACCOUNT_EXPORT_PAGE_PATH,
@@ -133,16 +132,6 @@ export function contentRoutes(ctx: RouterContext) {
           createdAt: row.createdAt.toISOString(),
         }));
       }),
-      limits: authed.usage.limits.handler(({ context }) =>
-        readMemberPlanLimits(
-          deps.prisma,
-          deps.secrets,
-          context.actor.userId,
-          deps.planLimits ?? planLimitsReader,
-          // An expired sign-in reads nothing until a run renews it.
-          () => {},
-        ),
-      ),
       summary: authed.usage.summary.handler(async ({ context }) => {
         const where = { spaceId: context.actor.spaceId, userId: context.actor.userId };
         const sums = { inputTokens: true, outputTokens: true, totalTokens: true } as const;

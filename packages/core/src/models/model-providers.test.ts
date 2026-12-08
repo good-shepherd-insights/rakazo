@@ -1,10 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   botsWithOwnModel,
-  canUseCompatibleModelAsDefault,
   chatModelChoices,
   clampCatalogThinkingLevel,
-  compatibleModelRows,
   connectedModelChoices,
   connectionForModelChoice,
   credentialForModel,
@@ -14,9 +12,6 @@ import {
   pickCatalogModelId,
   popularModelProvidersFirst,
   resolveSelectableModelId,
-  sameCompatibleModelEndpoint,
-  savedCompatibleModelIds,
-  toggleEnabledModelId,
 } from "./model-providers.js";
 
 it("counts only bots that pick both a provider and a model", () => {
@@ -38,7 +33,6 @@ describe("popularModelProvidersFirst", () => {
       { id: "openai-compatible", name: "Ollama Cloud" },
       { id: "groq", name: "Groq" },
       { id: "openrouter", name: "OpenRouter" },
-      { id: "openai-codex", name: "ChatGPT" },
     ];
     expect(
       popularModelProvidersFirst(
@@ -47,7 +41,6 @@ describe("popularModelProvidersFirst", () => {
         (provider) => provider.name,
       ).map((provider) => provider.name),
     ).toEqual([
-      "ChatGPT",
       "OpenRouter",
       "Google",
       "Azure OpenAI",
@@ -123,8 +116,8 @@ describe("clampCatalogThinkingLevel", () => {
   });
 
   it("clamps an unsupported level to the nearest supported effort", () => {
-    expect(clampCatalogThinkingLevel("xhigh", ["minimal", "low", "medium", "high"])).toBe("high");
-    expect(clampCatalogThinkingLevel("minimal", ["high", "xhigh"])).toBe("high");
+    expect(clampCatalogThinkingLevel("xhigh", ["low", "medium", "high"])).toBe("high");
+    expect(clampCatalogThinkingLevel("low", ["high", "xhigh"])).toBe("high");
   });
 
   it("resets when the model cannot think", () => {
@@ -192,38 +185,6 @@ describe("connected model choices", () => {
       catalog,
     );
     expect(choices.map((choice) => choice.images)).toEqual([false, true, undefined]);
-    const enabled = connectedModelChoices(
-      [
-        {
-          provider: "openrouter",
-          label: "OpenRouter",
-          enabledModelIds: ["text-only", "sees", "unknown", "custom", "placeholder"],
-        },
-      ],
-      catalog,
-    );
-    expect(enabled.map((choice) => choice.images)).toEqual([
-      false,
-      true,
-      undefined,
-      undefined,
-      undefined,
-    ]);
-  });
-
-  it("follows an OpenAI-compatible model's own image setting over the catalog", () => {
-    const choices = connectedModelChoices(
-      [
-        {
-          provider: "openai-compatible",
-          label: "Server",
-          enabledModelIds: ["declared", "custom", "unset"],
-          modelSettings: { declared: { images: false }, custom: { images: false } },
-        },
-      ],
-      [{ provider: "openai-compatible", id: "declared", label: "Declared", images: true }],
-    );
-    expect(choices.map((choice) => choice.images)).toEqual([false, false, undefined]);
   });
 
   it("rewrites a catalog id that is only a display label", () => {
@@ -260,99 +221,26 @@ describe("connected model choices", () => {
     ]);
   });
 
-  it("offers one choice per enabled model id on a compatible connection", () => {
-    const choices = connectedModelChoices(
-      [
-        {
-          provider: "openai-compatible",
-          label: "Local server",
-          modelId: "alpha",
-          enabledModelIds: ["alpha", "beta", "gamma", "beta"],
-        },
-      ],
-      deepseek,
-    );
-    expect(choices).toEqual(
-      ["alpha", "beta", "gamma"].map((id) => ({
-        key: `openai-compatible::${id}`,
-        provider: "openai-compatible",
-        modelId: id,
-        label: `${id} (Local server)`,
-        providerLabel: "Local server",
-        modelLabel: id,
-      })),
-    );
-  });
-
-  it("finds a credential by enabled model id or by its default model", () => {
-    const compatible = {
-      provider: "openai-compatible",
-      label: "Local server",
-      modelId: "alpha",
-      enabledModelIds: ["alpha", "beta"],
-    };
+  it("finds a credential by its default model", () => {
     const legacy = { provider: "deepseek", label: "DeepSeek", modelId: "my-finetune" };
-    const credentials = [legacy, compatible];
-    expect(credentialForModel(credentials, "openai-compatible", "beta")).toBe(compatible);
-    expect(credentialForModel(credentials, "openai-compatible", "alpha")).toBe(compatible);
-    expect(credentialForModel(credentials, "deepseek", "my-finetune")).toBe(legacy);
-    expect(credentialForModel(credentials, "openai-compatible", "delta")).toBeUndefined();
-    expect(credentialForModel(credentials, "deepseek", "beta")).toBeUndefined();
-    expect(credentialForModel(credentials, null, "alpha")).toBeUndefined();
+    expect(credentialForModel([legacy], "deepseek", "my-finetune")).toBe(legacy);
+    expect(credentialForModel([legacy], "deepseek", "beta")).toBeUndefined();
+    expect(credentialForModel([legacy], null, "alpha")).toBeUndefined();
   });
 
-  it("prefers a matching space model over a newer enabled match", () => {
-    const newer = {
-      provider: "openai-compatible",
-      label: "Newer",
-      modelId: null,
-      enabledModelIds: ["Y"],
-      thinkingLevels: ["off"],
-    };
-    const owner = {
-      provider: "openai-compatible",
-      label: "Owner",
-      modelId: "Y",
-      enabledModelIds: ["Y"],
-      thinkingLevels: ["off", "high"],
-    };
-    expect(credentialForModel([newer, owner], "openai-compatible", "Y")).toBe(owner);
-    const preferred = { ...owner, modelId: "X", isDefault: true };
-    expect(credentialForModel([newer, preferred], "openai-compatible", "Y")).toBe(preferred);
-  });
-
-  it("uses server preference order without changing stable enabled-connection order", () => {
-    const newest = {
-      provider: "openai-compatible",
-      label: "Newest",
-      modelId: "Y",
-      preferenceRank: 2,
-      enabledModelIds: ["Y", "Z"],
-    };
+  it("uses server preference order among connections serving the model", () => {
+    const newest = { provider: "deepseek", label: "Newest", modelId: "Y", preferenceRank: 2 };
     const preferred = { ...newest, label: "Preferred", preferenceRank: 1 };
     const legacy = {
-      provider: "openai-compatible",
+      provider: "deepseek",
       label: "Legacy",
       modelId: "X",
       isDefault: true,
       preferenceRank: 0,
     };
     const credentials = [newest, preferred, legacy];
-    expect(credentialForModel(credentials, "openai-compatible", "Y")).toBe(preferred);
-    expect(credentialForModel(credentials, "openai-compatible", "Z")).toBe(newest);
-    expect(credentialForModel(credentials, "openai-compatible", "X")).toBe(legacy);
-  });
-
-  it("uses enabled connections before a legacy fallback for every choice", () => {
-    const legacy = {
-      provider: "openai-compatible",
-      label: "Legacy",
-      modelId: "X",
-      isDefault: true,
-    };
-    const listed = { provider: "openai-compatible", label: "Listed", enabledModelIds: ["Y"] };
-    expect(credentialForModel([listed, legacy], "openai-compatible", "Y")).toBe(listed);
-    expect(credentialForModel([legacy], "openai-compatible", "Y")).toBe(legacy);
+    expect(credentialForModel(credentials, "deepseek", "Y")).toBe(preferred);
+    expect(credentialForModel(credentials, "deepseek", "X")).toBe(legacy);
   });
 
   it("resolves a saved display label to the API id used on save", () => {
@@ -433,55 +321,6 @@ describe("chat model choices", () => {
   });
 });
 
-describe("openai-compatible model rows", () => {
-  const saved = { baseUrl: "http://127.0.0.1:8000/v1", enabledModelIds: ["a", "b"] };
-
-  it("keeps the saved list only for the saved endpoint", () => {
-    expect(savedCompatibleModelIds(saved, " http://127.0.0.1:8000/v1 ")).toEqual(["a", "b"]);
-    expect(savedCompatibleModelIds(saved, "http://other.test/v1")).toEqual([]);
-    expect(savedCompatibleModelIds({ baseUrl: saved.baseUrl }, saved.baseUrl)).toEqual([]);
-    expect(savedCompatibleModelIds(undefined, saved.baseUrl)).toEqual([]);
-  });
-
-  it("recognizes edits that keep a key on the same normalized endpoint", () => {
-    const baseUrl = "https://models.example.test/v1";
-    expect(sameCompatibleModelEndpoint("https://models.example.test", `${baseUrl}/`)).toBe(true);
-    expect(sameCompatibleModelEndpoint(baseUrl, "https://models.example.test/v2")).toBe(false);
-    expect(sameCompatibleModelEndpoint(baseUrl, "https://")).toBe(false);
-  });
-
-  it("compares endpoints the way the server stores them", () => {
-    expect(savedCompatibleModelIds(saved, "http://127.0.0.1:8000/v1/")).toEqual(["a", "b"]);
-    expect(savedCompatibleModelIds(saved, "http://127.0.0.1:8000")).toEqual(["a", "b"]);
-    expect(savedCompatibleModelIds(saved, "http://127.0.0.2:8000/v1")).toEqual([]);
-  });
-
-  it("treats half-typed text as a different endpoint without throwing", () => {
-    expect(savedCompatibleModelIds(saved, "http://")).toEqual([]);
-    expect(savedCompatibleModelIds(saved, "127.0.0.1:80")).toEqual([]);
-    expect(savedCompatibleModelIds({ ...saved, baseUrl: "not a url" }, " not a url ")).toEqual([
-      "a",
-      "b",
-    ]);
-  });
-
-  it("lists saved and ticked ids once each, in that order", () => {
-    expect(compatibleModelRows(["a", "b"], ["b", "c"])).toEqual(["a", "b", "c"]);
-  });
-
-  it("ticks and unticks an id without duplicates", () => {
-    expect(toggleEnabledModelId(["a"], "b", true)).toEqual(["a", "b"]);
-    expect(toggleEnabledModelId(["a", "b"], "b", true)).toEqual(["a", "b"]);
-    expect(toggleEnabledModelId(["a", "b"], "a", false)).toEqual(["b"]);
-  });
-
-  it("allows a default only from a saved list, and any default when the list is unread", () => {
-    expect(canUseCompatibleModelAsDefault(["a", "b"], "b")).toBe(true);
-    expect(canUseCompatibleModelAsDefault(["a"], "b")).toBe(false);
-    expect(canUseCompatibleModelAsDefault(undefined, "b")).toBe(true);
-  });
-});
-
 it("offers Azure catalog models for a credential saved with the old provider id", () => {
   const catalog = [{ provider: "azure", id: "gpt-4o", label: "GPT-4o" }];
   const choices = connectedModelChoices(
@@ -523,25 +362,6 @@ describe("groupModelChoices order", () => {
       "glm-4.5",
       "glm-5",
       "glm-4.6",
-    ]);
-  });
-
-  it("keeps a compatible endpoint's models in the order they were enabled", () => {
-    const connected = connectedModelChoices(
-      [
-        {
-          provider: "custom-endpoint",
-          preserveModelOrder: true,
-          label: "Local",
-          enabledModelIds: ["model-1", "model-3", "model-2"],
-        },
-      ],
-      [],
-    );
-    expect(groupModelChoices(connected, "")[0]?.data.map((choice) => choice.modelId)).toEqual([
-      "model-1",
-      "model-3",
-      "model-2",
     ]);
   });
 });

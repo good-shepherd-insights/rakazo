@@ -160,10 +160,7 @@ describe.skipIf(!enabled)("unfinished broad history search", () => {
           connection: {
             provider: model.model.provider,
             modelId: model.model.id,
-            baseUrl: model.baseUrl,
             apiKey: key,
-            contextWindow: 1000000,
-            maxTokens: 4096,
           },
           timeoutMs: 30000,
           maxToolCalls: 5,

@@ -5,6 +5,7 @@ import type {
   AgentRunRequest,
   AgentRuntime,
 } from "@rakazo/adapter-kit";
+import { DEFAULT_MODEL_CONTEXT_WINDOW } from "@rakazo/contracts";
 import type { EvalPricing, MeasuredCall } from "./measurement.js";
 import { measureCalls } from "./measurement.js";
 
@@ -61,7 +62,7 @@ export async function runCachePrefixProbe(
           instructions: prefix,
           history: [],
           tools: [],
-          model: { ...model, maxTokens: 256, thinkingLevel: "minimal" },
+          model: { ...model, thinkingLevel: "low" },
           onUsage: collect,
         },
         context,
@@ -80,13 +81,13 @@ export async function runCachePrefixProbe(
       failed,
       latencyMs: Date.now() - started,
       firstResponseMs,
-      ...measureCalls([...calls.values()], pricing, model.cacheCapabilities?.minimumTokens),
+      ...measureCalls([...calls.values()], pricing),
     });
     if (failed) break; // Never continue after a failed reservation or incomplete provider call.
   }
   return {
     fixtureVersion: "cache-prefix-v1",
-    modelLimits: { contextWindow: model.contextWindow ?? null, maxOutputTokens: 256 },
+    modelLimits: { contextWindow: DEFAULT_MODEL_CONTEXT_WINDOW, maxOutputTokens: null },
     retentionExperiment: false,
     cacheState:
       "Fresh random prefix then immediate identical replay; change prefix and replay again. Provider routing and cache state are not controlled.",

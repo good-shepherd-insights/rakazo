@@ -644,6 +644,7 @@ describe("recent turn images follow model vision", () => {
       );
       expect(prisma.secret.findFirst).toHaveBeenCalledExactlyOnceWith({
         where: { id: "missing-secret", userId: "user-1", spaceId: null },
+        select: { id: true, ciphertext: true },
       });
       await expect(resolve("openai", "gpt-4o")).rejects.toThrow("Backup model is not selected");
       expect(prisma.secret.findFirst).toHaveBeenCalledTimes(1);
@@ -690,6 +691,7 @@ describe("recent turn images follow model vision", () => {
     expect(prisma.userModelPreference.findFirst).not.toHaveBeenCalled();
     expect(prisma.secret.findFirst).toHaveBeenCalledWith({
       where: { id: "work-secret", userId: "user-1", spaceId: null },
+      select: { id: true, ciphertext: true },
     });
   });
 

@@ -1,31 +1,16 @@
 import { useLingui } from "@lingui/react/macro";
-import type { Me, SettingsScope, ThinkingLevel } from "@rakazo/contracts";
+import type { Me, ModelCatalogEntry, SettingsScope } from "@rakazo/contracts";
+import { modelConnectionNames, providerDisplayName } from "@rakazo/contracts";
 import {
-  modelConnectionNames,
-  modelRoutingDirty,
-  providerDisplayName,
-  savedCompatibleEndpointMatches,
-} from "@rakazo/contracts";
-import {
-  clampCatalogThinkingLevel,
-  compatibleConnectionReady,
-  compatibleModelRows,
-  connectionFormFields,
   connectionFormModelId,
-  dataRetentionDirty,
   modelConnectRequest,
   popularModelProvidersFirst,
-  savedCompatibleModelIds,
 } from "@rakazo/core";
 import { fetchFresh } from "@rakazo/core/query";
 import { modelDisconnectWarning } from "@rakazo/i18n/model-disconnect";
-import { localizeModelEntry } from "@rakazo/i18n/model-provider";
 import { toast } from "@rakazo/ui-web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useCopyText } from "../../lib/copy-text";
-import type { ModelCatalogEntry } from "../../lib/models/model-auth";
-import { useModelOAuthSignIn } from "../../lib/models/use-model-oauth-signin";
 import { analyticsSurface } from "../../lib/platform/desktop";
 import { useSpaceQueries } from "../../lib/query/query";
 import { useSpaceRpc } from "../../lib/query/space-rpc";
@@ -49,11 +34,6 @@ export type ModelConnectIntent = {
 export function useModelSettings(onClose: () => void, scope: SettingsScope) {
   const rpc = useSpaceRpc();
   const intentRef = useRef<ModelConnectIntent | null>(null);
-  // Sign-in finishes later; it keeps the slot it was started for even if the dialog closes.
-  const oauthChoiceRef = useRef<{
-    choice: { provider: string; modelId: string };
-    intent: ModelConnectIntent | null;
-  } | null>(null);
   const { t } = useLingui();
   // What the space has is cached, so a revisit paints at once and refreshes behind it.
   const queries = useSpaceQueries();
@@ -80,23 +60,10 @@ export function useModelSettings(onClose: () => void, scope: SettingsScope) {
   const credential = credentialId
     ? credentials.find((entry) => entry.id === credentialId)
     : undefined;
-  const form = useModelConnectionForm({ catalog, credential });
+  const form = useModelConnectionForm({ catalog });
   const {
-    accountId,
     apiKey,
-    apiProtocol,
-    applyFields,
-    baseUrl,
     connectionErrorText,
-    enabledModelIds,
-    compatibleKeyRequired,
-    endpointPreset,
-    gatewayId,
-    projectId,
-    region,
-    headerRows,
-    needsRouting,
-    isOpenAiCompatible,
     modelId,
     modelsForProvider,
     openConnection,
@@ -104,60 +71,21 @@ export function useModelSettings(onClose: () => void, scope: SettingsScope) {
     selected,
     setApiKey,
     setError,
-    setHeaderRows,
     setModelId,
     setProvider,
-    setThinkingLevel,
-    thinkingLevel,
-    zeroDataRetention,
   } = form;
-  const [codeCopied, copyText] = useCopyText();
   const [loading, setLoading] = useState(
     () =>
       queryClient.getQueryData(catalogQuery.queryKey) === undefined ||
       queryClient.getQueryData(credentialsQuery.queryKey) === undefined ||
       queryClient.getQueryData(meQuery.queryKey) === undefined,
   );
-  const [pending, setPending] = useState<"connect" | "settings" | "disconnect" | null>(null);
+  const [pending, setPending] = useState<"connect" | "disconnect" | null>(null);
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
   const refreshRevisionRef = useRef(0);
   const selectionRevisionRef = useRef(0);
   const formRevisionRef = useRef(0);
   const selectedLabelRef = useRef<string | undefined>(undefined);
-
-  const {
-    oauth,
-    pasteCode,
-    setPasteCode,
-    oauthPending,
-    cancelOAuthAttempt,
-    reportSignInStep,
-    startSubscriptionSignIn,
-    submitOAuthCode,
-  } = useModelOAuthSignIn({
-    onClearError: () => setError(null),
-    onError: setError,
-    onFinished: async (_controller, saved) => {
-      // A new account's later saves update it rather than adding another.
-      setCredentialId(saved.id);
-      // A new subscription can save a stronger model than the one the form showed.
-      await refresh({ modelId: saved.modelId });
-      const started = oauthChoiceRef.current;
-      oauthChoiceRef.current = null;
-      if (started)
-        await started.intent?.onConnected?.({
-          ...started.choice,
-          modelId: saved.modelId ?? started.choice.modelId,
-          credentialId: saved.id,
-        });
-    },
-  });
-  const copyOAuthCode = (code: string) => {
-    const loginId = oauth?.loginId;
-    void copyText(code).then((copied) => {
-      if (copied) reportSignInStep("code_copied", loginId);
-    });
-  };
 
   /**
    * `keepForm` reloads the lists without resetting the open connection's fields. Every refresh but
@@ -211,15 +139,6 @@ export function useModelSettings(onClose: () => void, scope: SettingsScope) {
     if (selectionRevision === selectionRevisionRef.current) {
       setProvider(nextProvider);
       setModelId(nextModel);
-      setHeaderRows(null);
-      applyFields(
-        connectionFormFields({
-          catalog: nextCatalog,
-          provider: nextProvider,
-          modelId: nextModel,
-          credential: nextCredential,
-        }),
-      );
     }
   }
 
@@ -249,7 +168,7 @@ export function useModelSettings(onClose: () => void, scope: SettingsScope) {
     return popularModelProvidersFirst(
       [...grouped].map(([id, entries]) => ({
         id,
-        name: providerDisplayName(localizeModelEntry(entries[0] ?? { provider: id })),
+        name: providerDisplayName(entries[0] ?? { provider: id }),
         entries,
       })),
       (group) => group.id,
@@ -261,9 +180,8 @@ export function useModelSettings(onClose: () => void, scope: SettingsScope) {
     [credentials],
   );
   selectedLabelRef.current = selected?.label;
-  const selectedEntry = localizeModelEntry(modelsForProvider[0] ?? { provider });
-  const selectedProviderName =
-    endpointPreset?.name ?? providerDisplayName(selectedEntry, credential?.authKind);
+  const selectedEntry = modelsForProvider[0] ?? { provider };
+  const selectedProviderName = providerDisplayName(selectedEntry);
   const selectedConnectionName = credential
     ? modelConnectionNames(selectedEntry, credential).connectionName
     : selectedProviderName;
@@ -289,42 +207,10 @@ export function useModelSettings(onClose: () => void, scope: SettingsScope) {
   );
   // Space still bills the host while this provider matches; model id alone is not credentials.
   const usingServerCredentials = provider === me?.hostCredentialProvider;
-  const acceptsKey = selected?.auth !== "oauth";
-  const subscriptionSignIn = selected?.signIn !== undefined;
-  // Effort levels for the staged catalog model — "off" stays out, matching the
-  // per-bot Thinking picker.
-  const catalogThinkingLevels =
-    !isOpenAiCompatible && selected
-      ? (selected.thinkingLevels ?? []).filter((level) => level !== "off")
-      : [];
-  const busy = pending !== null || oauthPending;
-  const savedHeaderEndpointMatches = savedCompatibleEndpointMatches(baseUrl, credential?.baseUrl);
-  const openAiCompatibleReady = compatibleConnectionReady({
-    apiKey,
-    baseUrl,
-    modelId,
-    headerRows,
-    credential,
-    keyRequired: compatibleKeyRequired,
-  });
-  const compatibleRows = compatibleModelRows(
-    savedCompatibleModelIds(credential, baseUrl),
-    enabledModelIds,
-  );
-  // Saved-connection settings edited without a new key (gateway ids, data retention).
-  const settingsDirty =
-    !isOpenAiCompatible &&
-    Boolean(credential) &&
-    ((needsRouting && modelRoutingDirty({ accountId, gatewayId, projectId, region }, credential)) ||
-      (selected !== undefined && dataRetentionDirty(selected, zeroDataRetention, credential)));
+  const busy = pending !== null;
 
   /** Opens a connection (by id) or a new one (null) for the provider. */
-  function chooseProvider(
-    nextProvider: string,
-    presetBaseUrl?: string,
-    targetCredentialId: string | null = null,
-  ) {
-    cancelOAuthAttempt("replaced");
+  function chooseProvider(nextProvider: string, targetCredentialId: string | null = null) {
     formRevisionRef.current += 1;
     selectionRevisionRef.current += 1;
     const nextCredential = targetCredentialId
@@ -337,52 +223,24 @@ export function useModelSettings(onClose: () => void, scope: SettingsScope) {
       credential: nextCredential,
       defaults: me,
     });
-    openConnection(
-      nextProvider,
-      nextModelId,
-      connectionFormFields({
-        catalog,
-        provider: nextProvider,
-        modelId: nextModelId,
-        credential: nextCredential,
-        presetBaseUrl,
-      }),
-      presetBaseUrl,
-    );
+    openConnection(nextProvider, nextModelId);
   }
 
-  // settingsOnly saves a connected catalog provider's gateway ids without touching
-  // the key field; key replacement stays on its own button.
-  async function connectKey({ settingsOnly = false }: { settingsOnly?: boolean } = {}) {
+  async function connectKey() {
     if (!selected) return;
     // Closing the dialog mid-save must not drop the slot this connection is for.
     const intent = intentRef.current;
     const request = modelConnectRequest({
-      form: {
-        apiKey,
-        modelId,
-        enabledModelIds,
-        baseUrl,
-        apiProtocol,
-        headerRows,
-        thinkingLevel,
-        accountId,
-        gatewayId,
-        projectId,
-        region,
-        zeroDataRetention,
-      },
+      form: { apiKey, modelId },
       selected,
-      credential,
       credentialId: credential?.id ?? null,
-      settingsOnly,
       // Always explicit: a save from a provider page has no intent and must not move the main model.
       makeDefault: { makeDefault: intent?.makeDefault ?? false, scope },
     });
     if (request.status === "incomplete") return;
-    const { input, savingWithoutKey, activeModelId } = request;
+    const { input, activeModelId } = request;
     setError(null);
-    setPending(settingsOnly ? "settings" : "connect");
+    setPending("connect");
     // Opening another connection while this saves leaves that form alone; field edits
     // in this form still adopt the connection the save creates.
     const form = formRevisionRef.current;
@@ -395,17 +253,14 @@ export function useModelSettings(onClose: () => void, scope: SettingsScope) {
       }
       // Saving again edits the connection just made instead of adding another.
       if (saved?.id) setCredentialId(saved.id);
-      if (!settingsOnly) setApiKey("");
+      setApiKey("");
       await refresh();
       if (!stillSelected()) return;
-      if (!settingsOnly)
-        await intent?.onConnected?.({
-          provider: selected.provider,
-          modelId: activeModelId,
-          credentialId: saved?.id,
-        });
-      // A fresh connection speaks for itself through the Active model row.
-      if (isOpenAiCompatible || savingWithoutKey) toast.success(t`Saved`);
+      await intent?.onConnected?.({
+        provider: selected.provider,
+        modelId: activeModelId,
+        credentialId: saved?.id,
+      });
     } catch (err) {
       if (stillSelected()) setError(connectionErrorText(err, t`Could not connect this provider`));
     } finally {
@@ -415,14 +270,12 @@ export function useModelSettings(onClose: () => void, scope: SettingsScope) {
 
   async function disconnectCredential() {
     if (!selected || !credential) return;
-    cancelOAuthAttempt();
     setError(null);
     setPending("disconnect");
     try {
       await rpc.models.disconnect({ provider: selected.provider, credentialId: credential.id });
       setCredentialId(null);
       setApiKey("");
-      setThinkingLevel(null);
       await refresh();
       toast.success(t`Disconnected ${disconnectName}`);
     } catch (err) {
@@ -433,49 +286,18 @@ export function useModelSettings(onClose: () => void, scope: SettingsScope) {
   }
 
   function handleClose() {
-    cancelOAuthAttempt("left", false);
     onClose();
-  }
-
-  function beginSelectedSubscriptionSignIn() {
-    if (!selected) return;
-    const intent = intentRef.current;
-    oauthChoiceRef.current = {
-      choice: { provider: selected.provider, modelId: selected.id },
-      intent,
-    };
-    void startSubscriptionSignIn({
-      provider: selected.provider,
-      credentialId: credential?.id ?? null,
-      modelId: selected.id,
-      makeDefault: intent?.makeDefault ?? false,
-      scope,
-      thinkingLevel: clampCatalogThinkingLevel(
-        thinkingLevel,
-        selected.thinkingLevels,
-      ) as ThinkingLevel | null,
-      label: selected.providerName ?? selected.provider,
-    });
   }
 
   return {
     ...form,
     intentRef,
     refresh,
-    savedHeaderEndpointMatches,
-    acceptsKey,
-    beginSelectedSubscriptionSignIn,
     busy,
-    cancelOAuthAttempt,
     catalog,
-    catalogThinkingLevels,
     chooseProvider,
-    codeCopied,
-    compatibleRows,
     confirmDisconnect,
     connectKey,
-    copyOAuthCode,
-    reportSignInStep,
     credential,
     credentialByProvider,
     credentials,
@@ -489,19 +311,11 @@ export function useModelSettings(onClose: () => void, scope: SettingsScope) {
     hostCredentialSource,
     loading,
     me,
-    oauth,
-    oauthPending,
-    openAiCompatibleReady,
-    pasteCode,
     pending,
     selectedConnectionName,
     selectedProviderName,
     selectionRevisionRef,
     setConfirmDisconnect,
-    setPasteCode,
-    settingsDirty,
-    submitOAuthCode,
-    subscriptionSignIn,
     usingServerCredentials,
   };
 }

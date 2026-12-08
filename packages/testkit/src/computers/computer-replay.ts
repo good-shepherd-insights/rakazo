@@ -10,7 +10,6 @@ import {
   browserNavigateFromTool,
   browserSnapshotFromTool,
   builtinAgentTools,
-  createAgentRuntime,
   observationToolResult,
 } from "@rakazo/adapters";
 import type {
@@ -19,6 +18,7 @@ import type {
   ModelEmulatorStep,
 } from "../model-emulator.js";
 import { startModelEmulator } from "../model-emulator.js";
+import { agentRuntimeUnderTest } from "../runtime/agent-runtime-under-test.js";
 import { CONTACTS_CSV, CONTACTS_PATH, EXPORT_FIXTURE_URL } from "./computer-replay-fixture.js";
 
 export function computerReplayContext(): AdapterContext {
@@ -105,7 +105,7 @@ export async function runComputerReplay(
       "computer_observe",
       "read_file",
     ]);
-    for await (const event of (await createAgentRuntime("mastra")).run(
+    for await (const event of (await agentRuntimeUnderTest()).run(
       {
         botId: context.botId!,
         threadId: "fixture-thread",
@@ -116,8 +116,7 @@ export async function runComputerReplay(
           "Complete the requested task using your computer. Inspect current state before acting.",
         history: [],
         tools: builtinAgentTools.filter((definition) => names.has(definition.name)),
-        // Exercise a normal vision-model window with real screenshot budgeting.
-        model: { ...emulator.model, contextWindow: 128_000 },
+        model: emulator.model,
         executeTool: async (name, args) => {
           usedTools.push(name);
           if (name === "browser_navigate")

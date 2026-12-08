@@ -1,11 +1,8 @@
-import { xaiOAuthProvider } from "@mastra/code-sdk/auth/providers/xai";
 import type { AgentRunRequest } from "@rakazo/adapter-kit";
 import { createLogger, createTestSink, getLogger, installLogger } from "@rakazo/logging";
 import { describe, expect, it, vi } from "vitest";
 import * as modelRoles from "../../models/model-roles.js";
 import { mainRole, withModelRoles } from "../../models/model-roles.test-support.js";
-import { parseModelSecret } from "../../models/model-secret.js";
-import { StoredSignIn } from "../../models/sign-in/sign-in-refresh.js";
 import {
   ModelTeamChatEngagementJudge as Judge,
   parseTeamChatEngagementDecision,
@@ -40,7 +37,6 @@ describe("team chat engagement judge", () => {
           findFirst: async () => ({
             ciphertext: "sealed",
             secretId: "fixture",
-            supportsImages: false,
           }),
         },
       } as never,
@@ -102,13 +98,7 @@ describe("team chat engagement judge", () => {
       prisma: prisma as never,
       runtime: { run } as never,
       secrets: {
-        load: async () =>
-          JSON.stringify({
-            kind: "api_key",
-            key: "fixture-model-key",
-            projectId: "example-project",
-            region: "global",
-          }),
+        load: async () => "fixture-model-key",
       } as never,
       deploymentProvider: "google-vertex",
       deploymentModel: "gemini-4-hydrogen",
@@ -181,13 +171,7 @@ describe("team chat engagement judge", () => {
       prisma: prisma as never,
       runtime: { run } as never,
       secrets: {
-        load: async () =>
-          JSON.stringify({
-            kind: "api_key",
-            key: "fixture-model-key",
-            projectId: "p",
-            region: "g",
-          }),
+        load: async () => "fixture-model-key",
       } as never,
       deploymentProvider: deps.deploymentProvider,
       deploymentModel: deps.deploymentModel,
@@ -318,92 +302,7 @@ describe("team chat engagement judge", () => {
     expect(parseTeamChatEngagementDecision("not json")).toEqual({ act: false });
   });
 
-  it("runs a compatible model with its own settings and redacts its header values from failures", async () => {
-    const sink = createTestSink();
-    const previousLogger = getLogger();
-    installLogger(createLogger({ service: "test", sinks: [sink] }));
-    const prisma = {
-      user: { findUnique: vi.fn(async () => null) },
-      deploymentSettings: { findUnique: vi.fn(async () => null) },
-      userModelPreference: {
-        findFirst: vi.fn(async () => ({
-          credential: {
-            id: "credential-fixture",
-            provider: "openai-compatible",
-            secretId: "secret-fixture",
-          },
-          modelId: "model-fixture",
-        })),
-      },
-      secret: { findFirst: vi.fn(async () => ({ id: "secret-fixture", ciphertext: "encrypted" })) },
-    };
-    withModelRoles(prisma, [
-      mainRole(
-        { spaceId: "space-fixture", userId: "user-fixture" },
-        "openai-compatible",
-        "model-fixture",
-      ),
-    ]);
-    const run = vi.fn((_request: unknown) => {
-      throw new Error("upstream echoed route-value-fixture 12345678 us");
-    });
-    const judge = new ModelTeamChatEngagementJudge({
-      prisma: prisma as never,
-      runtime: { run } as never,
-      secrets: {
-        load: async () =>
-          JSON.stringify({
-            kind: "openai_compatible",
-            baseUrl: "https://models.example.test/v1",
-            headers: {
-              "x-route": "route-value-fixture",
-              "x-boundary": "12345678",
-              "x-region": "us",
-            },
-            models: { "model-fixture": { reasoning: true, thinkingLevel: "high" } },
-          }),
-      } as never,
-      deploymentProvider: "openai-compatible",
-      deploymentModel: "model-fixture",
-    });
-    try {
-      await expect(
-        judge.decide({
-          bot: {
-            id: "bot-fixture",
-            spaceId: "space-fixture",
-            userId: "user-fixture",
-            name: "Fixture",
-            modelProvider: null,
-            modelId: null,
-          },
-          channelId: "channel-fixture",
-          rules: "",
-          messages: [],
-        }),
-      ).resolves.toEqual({ act: false });
-      expect(run).toHaveBeenCalledOnce();
-      expect(run.mock.calls[0]?.[0]).toMatchObject({
-        model: {
-          headers: { "x-route": "route-value-fixture", "x-boundary": "12345678", "x-region": "us" },
-          reasoning: true,
-          thinkingLevel: "high",
-        },
-      });
-      expect(sink.events).toHaveLength(1);
-      expect(sink.events[0]).toMatchObject({
-        level: "error",
-        message: "team chat engagement judge failed",
-        error: { message: "upstream echoed [redacted] [redacted] us" },
-      });
-      expect(JSON.stringify(sink.events)).not.toContain("route-value-fixture");
-      expect(JSON.stringify(sink.events)).not.toContain("12345678");
-    } finally {
-      installLogger(previousLogger);
-    }
-  });
-
-  it("refreshes a due sign-in under the credential lock", async () => {
+  it("skips a judge whose connection is a stored subscription sign-in", async () => {
     const prisma = {
       user: { findUnique: vi.fn(async () => null) },
       deploymentSettings: { findUnique: vi.fn(async () => null) },
@@ -418,10 +317,7 @@ describe("team chat engagement judge", () => {
         })),
       },
       secret: { findFirst: vi.fn(async () => ({ id: "secret-fixture", ciphertext: "encrypted" })) },
-      // The lock is where a due refresh starts; failing it keeps the provider out of the test.
-      $transaction: vi.fn(async () => {
-        throw new Error("lock fixture");
-      }),
+      $transaction: vi.fn(),
     };
     withModelRoles(prisma, [
       mainRole(
@@ -465,158 +361,8 @@ describe("team chat engagement judge", () => {
         messages: [],
       }),
     ).resolves.toEqual({ act: false });
-    expect(prisma.$transaction).toHaveBeenCalledOnce();
-    expect(run).not.toHaveBeenCalled();
-  });
-
-  it("refreshes a due sign-in on a Mastra runtime with code-sdk's steps", async () => {
-    const codeSdk = vi.spyOn(xaiOAuthProvider, "refreshToken");
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => Response.json({ access_token: "fresh", expires_in: 3600 })),
-    );
-    const written: string[] = [];
-    const prisma = {
-      user: { findUnique: vi.fn(async () => null) },
-      deploymentSettings: { findUnique: vi.fn(async () => null) },
-      userModelPreference: {
-        findFirst: vi.fn(async () => ({
-          credential: { id: "credential-fixture", provider: "xai", secretId: "secret-fixture" },
-          modelId: "model-fixture",
-        })),
-      },
-      secret: { findFirst: vi.fn(async () => ({ id: "secret-fixture", ciphertext: "encrypted" })) },
-      $transaction: vi.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
-        fn({
-          $executeRaw: vi.fn(async () => 0),
-          secret: {
-            findFirst: vi.fn(async () => ({ ciphertext: "encrypted" })),
-            update: vi.fn(async () => ({})),
-          },
-        }),
-      ),
-    };
-    withModelRoles(prisma, [
-      mainRole({ spaceId: "space-fixture", userId: "user-fixture" }, "xai", "model-fixture"),
-    ]);
-    let sent: unknown;
-    const judge = new ModelTeamChatEngagementJudge({
-      prisma: prisma as never,
-      runtime: {
-        run: async function* (request: { model: { oauth?: { credential: unknown } } }) {
-          sent = request.model.oauth?.credential;
-          yield { type: "done", text: '{"act":false}' };
-        },
-      } as never,
-      secrets: {
-        load: async () =>
-          JSON.stringify({
-            kind: "oauth",
-            credential: { type: "oauth", access: "stale", refresh: "refresh-fixture", expires: 1 },
-          }),
-        put: async (next: string) => {
-          written.push(next);
-          return { id: "secret-fixture", ref: "next", ciphertext: "next" };
-        },
-        isRemote: () => false,
-      } as never,
-      deploymentProvider: "xai",
-      deploymentModel: "model-fixture",
-    });
-    try {
-      await judge.decide({
-        bot: {
-          id: "bot-fixture",
-          spaceId: "space-fixture",
-          userId: "user-fixture",
-          name: "Fixture",
-          modelProvider: null,
-          modelId: null,
-        },
-        channelId: "channel-fixture",
-        rules: "",
-        messages: [],
-      });
-    } finally {
-      vi.unstubAllGlobals();
-    }
-    expect(sent).toMatchObject({ access: "fresh", refresh: "refresh-fixture" });
-    expect(parseModelSecret(written[0] ?? "")).toMatchObject({ credential: { access: "fresh" } });
-    expect(codeSdk).toHaveBeenCalledOnce();
-    codeSdk.mockRestore();
-  });
-
-  it("hands a running judge its sign-in's store, with its model's limits", async () => {
-    const stored = (access: string, expires: number) =>
-      JSON.stringify({
-        kind: "oauth",
-        credential: { type: "oauth", access, refresh: `refresh-${access}`, expires },
-        models: { "model-fixture": { contextWindow: 64_000 } },
-      });
-    const ciphertext = "start";
-    const prisma = {
-      user: { findUnique: vi.fn(async () => null) },
-      deploymentSettings: { findUnique: vi.fn(async () => null) },
-      userModelPreference: {
-        findFirst: vi.fn(async () => ({
-          credential: {
-            id: "credential-fixture",
-            provider: "openai-codex",
-            secretId: "secret-fixture",
-          },
-          modelId: "model-fixture",
-        })),
-      },
-      secret: { findFirst: vi.fn(async () => ({ id: "secret-fixture", ciphertext })) },
-      $transaction: vi.fn(),
-    };
-    withModelRoles(prisma, [
-      mainRole(
-        { spaceId: "space-fixture", userId: "user-fixture" },
-        "openai-codex",
-        "model-fixture",
-      ),
-    ]);
-    let store: unknown;
-    let contextWindow: unknown;
-    const judge = new ModelTeamChatEngagementJudge({
-      prisma: prisma as never,
-      runtime: {
-        run: async function* (request: {
-          model: {
-            contextWindow?: number;
-            oauth?: { store: unknown };
-          };
-        }) {
-          contextWindow = request.model.contextWindow;
-          store = request.model.oauth?.store;
-          yield { type: "done", text: '{"act":false}' };
-        },
-      } as never,
-      secrets: {
-        load: async () => stored("start", Date.now() + 3_600_000),
-      } as never,
-      deploymentProvider: "openai-codex",
-      deploymentModel: "model-fixture",
-    });
-
-    await judge.decide({
-      bot: {
-        id: "bot-fixture",
-        spaceId: "space-fixture",
-        userId: "user-fixture",
-        name: "Fixture",
-        modelProvider: null,
-        modelId: null,
-      },
-      channelId: "channel-fixture",
-      rules: "",
-      messages: [],
-    });
-    expect(store).toBeInstanceOf(StoredSignIn);
-    await expect((store as StoredSignIn).getApiKey("openai-codex")).resolves.toBe("start");
     expect(prisma.$transaction).not.toHaveBeenCalled();
-    expect(contextWindow).toBe(64_000);
+    expect(run).not.toHaveBeenCalled();
   });
 
   it("persists cache-read and cache-write tokens from usage events", async () => {

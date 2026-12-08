@@ -16,7 +16,6 @@ export * from "./approvals/auto-review-factory.js";
 export * from "./approvals/decision-models.js";
 export * from "./approvals/http-decisions.js";
 export * from "./approvals/scripted-auto-review.js";
-export * from "./billing/plan-limits.js";
 export * from "./bots/agent-connections.js";
 export * from "./bots/agent-import-settings.js";
 export * from "./bots/bot-avatar.js";
@@ -153,40 +152,16 @@ export * from "./messaging/team-chat/team-chat-judge.js";
 export { renderTeamChatEngagementPrompt } from "./messaging/team-chat/team-chat-judge.prompt.js";
 export * from "./messaging/team-chat/team-chat-messaging.js";
 export * from "./models/ai-consent.js";
-export * from "./models/catalog/catalog-availability.js";
-export type { CatalogListing } from "./models/catalog/catalog-listing.js";
-export {
-  catalogModelLabel,
-  hiddenListedModel,
-  listModelCatalog,
-  offeredListing,
-  scriptedCatalogEntry,
-} from "./models/catalog/catalog-listing.js";
-export * from "./models/catalog/live-catalog.js";
 export * from "./models/deployment-model.js";
-export * from "./models/endpoints/openai-compatible-url.js";
-export * from "./models/live-model.js";
 export * from "./models/model-ai-recipient.js";
 export * from "./models/model-connect.js";
 export * from "./models/model-connect-check.js";
 export * from "./models/model-credential-list.js";
 export * from "./models/model-provider-allowlist.js";
 export * from "./models/model-roles.js";
-export * from "./models/model-secret.js";
 export * from "./models/model-selection.js";
-export * from "./models/model-settings.js";
 export * from "./models/model-vision.js";
 export { MODEL_CANNOT_SEE_MESSAGE } from "./models/model-vision.prompt.js";
-export { withCodexAccountModels } from "./models/sign-in/codex-account-models.js";
-export * from "./models/sign-in/model-sign-ins.js";
-export { updateStoredModelSecret } from "./models/sign-in/sign-in-refresh.js";
-export type {
-  SignInConnected,
-  SignInMeasure,
-  SignInPending,
-  SignInPersist,
-} from "./models/sign-in/sign-in-session.js";
-export { CHATGPT_OAUTH_PROVIDER, ModelSignInError } from "./models/sign-in/sign-in-session.js";
 export { dispatcherFetch } from "./network/undici-fetch.js";
 export * from "./notifications/expo-push.js";
 export * from "./notifications/push-token-store.js";
@@ -206,7 +181,12 @@ export {
   PhoneCallService,
 } from "./phone-calls/phone-call-service.js";
 export { configuredPhoneCalls } from "./phone-calls/telephony-provider.js";
-export { GatewayRegistry as MastraGatewayRegistry } from "./providers/agent-runtime/mastra/mastra-model-registry.js";
+export {
+  GatewayRegistry as MastraGatewayRegistry,
+  getAvailableThinkingLevelsForModel,
+  getModelReasoningOptions,
+  modelSupportsAttachments,
+} from "./providers/agent-runtime/mastra/mastra-model-registry.js";
 export * from "./providers/cloud-agent/cursor/cursor-cloud-agent.js";
 export { T3CodeConnections } from "./providers/cloud-agent/t3code/t3code-connections.js";
 export * from "./providers/computer/createos/createos-sandbox.js";
@@ -236,14 +216,12 @@ export { SerenityMemoryProvider } from "./providers/memory/serenity/serenity-mem
 export { SupermemoryMemoryProvider } from "./providers/memory/supermemory/supermemory-memory-provider.js";
 export * from "./providers/messaging/sendblue/sendblue-emulator.js";
 export * from "./providers/messaging/slack/slack-install-provider.js";
-export { providerSignIn } from "./providers/model/model-providers.js";
 export * from "./providers/secret-store/infisical/infisical-secret-store.js";
 export * from "./providers/voice/cartesia/cartesia-voice.js";
 export * from "./providers/voice/elevenlabs/elevenlabs-voice.js";
 export * from "./providers/voice/fish-audio/fish-audio-voice.js";
 export * from "./providers/voice/macos/macos-voice.js";
 export * from "./providers/voice/openai/openai-voice.js";
-export * from "./providers/voice/openai-compatible/openai-compatible-voice.js";
 export * from "./providers/voice/scripted/scripted-voice.js";
 export * from "./providers/voice/xai/xai-voice.js";
 export * from "./providers/web/fake/fake-web.js";

@@ -93,7 +93,7 @@ export async function selectedOrganizationModelConnection(
   return runAsSystem("authorize the selected organization model", () =>
     prisma.organizationModelConnection.findFirst({
       where: { id, provider, modelId, ...organizationModelConnectionIn(scope, id) },
-      select: { ciphertext: true, secretId: true, supportsImages: true },
+      select: { ciphertext: true, secretId: true },
     }),
   );
 }

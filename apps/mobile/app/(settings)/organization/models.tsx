@@ -2,10 +2,7 @@ import { MenuView } from "@expo/ui/community/menu";
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { OrganizationModelConnectInput } from "@rakazo/contracts";
-import {
-  OPENAI_COMPATIBLE_PROVIDER_ID,
-  OrganizationModelConnectInputSchema,
-} from "@rakazo/contracts";
+import { OrganizationModelConnectInputSchema } from "@rakazo/contracts";
 import { organizationProviderChoices } from "@rakazo/i18n/model-provider";
 import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
@@ -32,8 +29,8 @@ import { rpcQuery, useSave } from "../../../lib/query/query";
 import { useScreenQuery } from "../../../lib/query/screen-query";
 import { activeOrganization, useOrganizations } from "../../../lib/spaces/organizations";
 
-type Draft = { label: string; modelId: string; apiKey: string; baseUrl: string };
-const emptyDraft: Draft = { label: "", modelId: "", apiKey: "", baseUrl: "" };
+type Draft = { label: string; modelId: string; apiKey: string };
+const emptyDraft: Draft = { label: "", modelId: "", apiKey: "" };
 
 type Change =
   | { kind: "remove"; id: string }
@@ -111,8 +108,7 @@ function OrganizationModels({ spaceId }: { spaceId: string }) {
     },
   });
   const providers = organizationProviderChoices(catalog.data ?? []);
-  const compatible = provider === OPENAI_COMPATIBLE_PROVIDER_ID;
-  const input = { ...draft, provider, baseUrl: compatible ? draft.baseUrl : undefined };
+  const input = { ...draft, provider };
   const valid = Boolean(provider) && OrganizationModelConnectInputSchema.safeParse(input).success;
   useScreenHeader({
     action: adding
@@ -125,7 +121,6 @@ function OrganizationModels({ spaceId }: { spaceId: string }) {
       : null,
   });
   const fields = [
-    ...(compatible ? [{ key: "baseUrl" as const, label: t`Base URL` }] : []),
     { key: "modelId" as const, label: t`Model ID` },
     { key: "label" as const, label: t`Name` },
     { key: "apiKey" as const, label: t`API key` },

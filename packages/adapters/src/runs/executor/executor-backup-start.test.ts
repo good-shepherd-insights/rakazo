@@ -2,7 +2,6 @@ import type { AgentRunRequest } from "@rakazo/adapter-kit";
 import { SecretStoreUnavailableError } from "@rakazo/adapter-kit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { withModelRoles } from "../../models/model-roles.test-support.js";
-import { serializeModelSecret } from "../../models/model-secret.js";
 import { promptVersion } from "../assembly/prompt-version.js";
 import { isTerminalModelSetupError } from "../turn/run-model.js";
 import { createRunExecutor } from "./executor.js";
@@ -16,7 +15,7 @@ vi.mock("../../computers/computer-lifecycle.js", async (importOriginal) =>
 );
 
 const USER_ID = "user-1";
-const PRIMARY = { provider: "openai-codex", modelId: "gpt-6-luna" };
+const PRIMARY = { provider: "openai", modelId: "gpt-6-luna" };
 const BACKUP = { provider: "openrouter", modelId: "openai/gpt-4o" };
 const stamp = new Date("2026-08-30T00:00:00.000Z");
 
@@ -50,11 +49,8 @@ function connection(provider: string, secretId: string): Credential {
 }
 
 const plaintexts: Record<string, string> = {
-  "secret-primary": serializeModelSecret({
-    kind: "oauth",
-    credential: { type: "oauth", access: "fake-access", refresh: "fake-refresh", expires: 1 },
-  }),
-  "secret-backup": serializeModelSecret({ kind: "api_key", key: "fake-backup-key" }),
+  "secret-primary": "fake-primary-key",
+  "secret-backup": "fake-backup-key",
 };
 
 /**

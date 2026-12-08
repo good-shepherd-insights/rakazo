@@ -156,10 +156,7 @@ describe.skipIf(!enabled)("product history diagnostic loop", () => {
         connection: {
           provider: model.model.provider,
           modelId: model.model.id,
-          baseUrl: model.baseUrl,
           apiKey: fixtureKey,
-          contextWindow: 1_000_000,
-          maxTokens: 4096,
         },
         timeoutMs: 40_000,
         maxToolCalls: 30,

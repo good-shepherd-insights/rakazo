@@ -119,7 +119,6 @@ export async function startRunModel(
               ...pinned,
               connectionId: pinned.connectionId,
               apiKey: pinned.apiKey,
-              oauth: pinned.oauth,
               redact: [],
             }
           : await resolveModelKey(

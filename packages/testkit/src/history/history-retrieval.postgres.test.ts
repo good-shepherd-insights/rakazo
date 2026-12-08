@@ -260,8 +260,6 @@ describe.skipIf(!enabled)("history retrieval through executor", () => {
         baseUrl: model.baseUrl,
         // This fixture verifies long group paging, not the compatible-model
         // fallback window. Tiny-window metadata retry behavior has separate coverage.
-        contextWindow: 160_000,
-        maxTokens: 4096,
       });
       const bot = await rpc<{ id: string }>("bots/create", {
         name: "History fixture",

@@ -6,7 +6,6 @@ import {
   MAX_MODEL_CONNECTION_LABEL,
   modelConnectionNames,
 } from "@rakazo/contracts";
-import { localizeModelEntry } from "@rakazo/i18n/model-provider";
 import { Alert, Platform } from "react-native";
 import { useConfirmModelDisconnect } from "../../lib/models/model-disconnect";
 import { SettingsGroup, SettingsRow } from "../settings/settings-group";
@@ -38,7 +37,7 @@ export function ModelProviders({
     .map((credential) => {
       const entry = catalogEntry(credential);
       const { providerName: provider, connectionName: name } = modelConnectionNames(
-        localizeModelEntry(entry ?? { provider: credential.provider }),
+        entry ?? { provider: credential.provider },
         credential,
       );
       return {
@@ -82,11 +81,7 @@ export function ModelProviders({
       {rows.map(({ credential, name, detail }) => {
         const actions: MenuAction[] = [
           ...(Platform.OS === "ios" ? [{ id: "rename", title: t`Rename` }] : []),
-          ...(credential.authKind !== "oauth"
-            ? [{ id: "manage", title: t`Replace API key` }]
-            : credential.reconnectRequired
-              ? [{ id: "manage", title: t`Sign in again` }]
-              : []),
+          { id: "manage", title: t`Replace API key` },
           { id: "disconnect", title: t`Disconnect`, attributes: { destructive: true } },
         ];
         return (

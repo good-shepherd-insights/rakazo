@@ -105,9 +105,6 @@ const INDIRECT = {
     // core/secrets-guard.ts resolves these by name.
     "SANDBOX_SUPERVISOR_TOKEN",
     "MEETING_SIGNING_KEY",
-    // local-provider.ts reads these through a small helper.
-    "RAKAZO_LOCAL_CONTEXT_WINDOW",
-    "RAKAZO_LOCAL_MAX_TOKENS",
     // The OTLP exporter reads its standard settings itself.
     "OTEL_EXPORTER_OTLP_HEADERS",
     "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT",
@@ -117,6 +114,8 @@ const INDIRECT = {
     "AWS_REGION",
     "AWS_DEFAULT_REGION",
     "AWS_ROLE_ARN",
+    // A deployment-wide model key, read by the name Mastra's provider config gives it.
+    "DEEPSEEK_API_KEY",
     // Outbound proxy, read by the HTTP stack.
     "HTTP_PROXY",
     "HTTPS_PROXY",
@@ -142,8 +141,6 @@ const READ_PATTERNS = [
   new RegExp(`\\brequired\\(\\s*(?:\\w+,\\s*)?["'\`](${ENV_NAME})["'\`]`, "g"),
   // const SOMETHING_ENV = "NAME"
   new RegExp(`\\b[A-Z][A-Z0-9_]*_ENV\\s*=\\s*["'\`](${ENV_NAME})["'\`]`, "g"),
-  // keyEnv: "NAME", the deployment key a model provider's registry entry names
-  new RegExp(`\\bkeyEnv:\\s*["'\`](${ENV_NAME})["'\`]`, "g"),
 ];
 
 function sourceFiles(dir: string): string[] {
@@ -260,7 +257,6 @@ describe("api and worker environment allowlists", () => {
     }
     // Provider keys are never read from the server environment for a model run.
     expect(api).not.toContain("OPENAI_API_KEY");
-    expect(worker).toContain("AWS_BEARER_TOKEN_BEDROCK");
     expect(worker).toContain("GRAPHILE_WORKER_CONCURRENCY");
     expect(api).not.toContain("GRAPHILE_WORKER_CONCURRENCY");
   });

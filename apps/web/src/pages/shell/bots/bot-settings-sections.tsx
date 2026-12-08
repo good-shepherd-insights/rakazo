@@ -114,7 +114,6 @@ export function ModelRow({
   thinkingLevel: ThinkingLevel;
   onThinkingLevelChange: (level: string) => void;
 }) {
-  const { t } = useLingui();
   return (
     <>
       <div ref={containerRef}>

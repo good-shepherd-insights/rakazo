@@ -32,15 +32,12 @@ export const COMPUTER_MODE_TOOLS = new Set([
 /** Why a model cannot drive computer mode, if it cannot. */
 export function computerModelProblem(
   config: AgentRunModel,
-  /** What the resolved model accepts; undefined when it did not resolve. */
-  input: readonly string[] | undefined,
+  /** Whether the model reads images. */
+  seesImages: boolean,
 ): string | undefined {
   // Explicit configuration only: never borrow the main role's or environment credentials.
-  if (!config.oauth && !config.apiKey && config.provider !== "openai-compatible")
-    return "Computer model requires an explicitly authenticated configuration";
-  if (!input) return "Computer model is unavailable";
-  if (!input.includes("image") || config.acceptsImages === false)
-    return "Computer model must support image input";
+  if (!config.apiKey) return "Computer model requires an explicitly authenticated configuration";
+  if (!seesImages) return "Computer model must support image input";
   return undefined;
 }
 
@@ -50,7 +47,7 @@ export function computerSelection(config: AgentRunModel): ComputerModeSelection 
     id: config.id,
     connectionId: config.connectionId,
     ...(config.fixedPersonalConnection && { fixedPersonalConnection: true }),
-    auth: config.oauth ? "oauth" : "api-key",
+    auth: "api-key",
     thinkingLevel: config.thinkingLevel,
   };
 }
@@ -67,7 +64,7 @@ function validSelection(value: ComputerModeSelection): boolean {
         (value.fixedPersonalConnection === true && value.connectionId)) &&
       (value.auth === "oauth" || value.auth === "api-key") &&
       (value.thinkingLevel == null ||
-        ["off", "minimal", "low", "medium", "high", "xhigh", "max"].includes(value.thinkingLevel)),
+        ["off", "low", "medium", "high", "xhigh", "max"].includes(value.thinkingLevel)),
   );
 }
 

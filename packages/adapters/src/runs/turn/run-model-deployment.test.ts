@@ -11,7 +11,7 @@ const saved = {
 };
 
 function setup() {
-  const load = vi.fn(async () => JSON.stringify({ kind: "api_key", key: "fake-admin-key" }));
+  const load = vi.fn(async () => "fake-admin-key");
   const deps = {
     prisma: {
       deploymentSettings: { findUnique: vi.fn(async () => saved) },

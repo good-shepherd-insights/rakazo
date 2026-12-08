@@ -16,7 +16,6 @@ import {
   ChevronRight,
   Download,
   FolderOpen,
-  Gauge,
   Link2,
   LogOut,
   Plug,
@@ -50,9 +49,6 @@ type Props = {
   onArtifacts: () => void;
   onSharedPages?: () => void;
   onSettings: () => void;
-  /** How much of the member's allowance is used; the Usage row shows only with one. */
-  usage?: string | null;
-  onUsage?: () => void;
   onLogOut: () => void;
   signingOut: boolean;
   logOutError: string | null;
@@ -91,8 +87,6 @@ export function SidebarFooter({
   onArtifacts,
   onSharedPages,
   onSettings,
-  usage,
-  onUsage,
   onLogOut,
   signingOut,
   logOutError,
@@ -187,20 +181,6 @@ export function SidebarFooter({
               >
                 <Plug className="text-muted-foreground" strokeWidth={1.75} />
                 <Trans>Connect apps</Trans>
-              </Button>
-            ) : null}
-            {usage ? (
-              <Button
-                variant="ghost"
-                size="lg"
-                className="w-full justify-start gap-2.5 font-normal"
-                onClick={onUsage}
-              >
-                <Gauge className="text-muted-foreground" strokeWidth={1.75} />
-                <Trans>Usage</Trans>
-                <span className="ms-auto text-body-sm tabular-nums text-muted-foreground">
-                  {usage}
-                </span>
               </Button>
             ) : null}
             <Button

@@ -33,7 +33,6 @@ const LAZY_NON_VENDORS = [
   "mailauth",
   "@prisma/client",
   "@mastra/observability",
-  "@mastra/code-sdk",
   "@ai-sdk/anthropic",
   "@ai-sdk/openai",
 ];

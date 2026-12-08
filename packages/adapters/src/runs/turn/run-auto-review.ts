@@ -3,10 +3,7 @@ import { recordUsage } from "@rakazo/db";
 import type { AutoReviewChecker } from "../../approvals/auto-review.js";
 import { autoReviewTimeoutMs, resolveAutoReviewProviderKind } from "../../approvals/auto-review.js";
 import { createAutoReviewProvider } from "../../approvals/auto-review-factory.js";
-import {
-  CheckerConnectionUnavailableError,
-  DataRetentionRefusedError,
-} from "../../approvals/auto-review-failures.js";
+import { CheckerConnectionUnavailableError } from "../../approvals/auto-review-failures.js";
 import { DecisionAutoReviewProvider } from "../../approvals/decision-auto-review.js";
 import { decisionModel } from "../../approvals/decision-models.js";
 import { findConnectedModelCredential } from "../../models/model-selection.js";
@@ -81,14 +78,10 @@ export async function autoReviewCheckerProvider(
         registerSecrets,
         { requireStoredSecret: Boolean(checker.credentialId) },
       );
-  if (decision && judgeKey?.zeroDataRetention && !decision.dataRetentionControl) {
-    throw new DataRetentionRefusedError("Selected checker cannot restrict data retention");
-  }
   if (decision)
     return new DecisionAutoReviewProvider({
       provider: decision.create({
         apiKey: deploymentKey ?? judgeKey?.apiKey ?? "",
-        ...(judgeKey?.zeroDataRetention ? { zeroDataRetention: true } : {}),
         onUsage,
       }),
       providerId: checker.provider,
@@ -101,20 +94,7 @@ export async function autoReviewCheckerProvider(
       onUsage,
       runtime: deps.runtime,
       checker,
-      apiKey: judgeKey.oauth ? undefined : judgeKey.apiKey,
-      accountId: judgeKey.accountId,
-      gatewayId: judgeKey.gatewayId,
-      projectId: judgeKey.projectId,
-      region: judgeKey.region,
-      zeroDataRetention: judgeKey.zeroDataRetention,
-      baseUrl: judgeKey.baseUrl,
-      headers: judgeKey.headers,
-      allowPrivateEndpoint: judgeKey.allowPrivateEndpoint,
-      cacheCapabilities: judgeKey.cacheCapabilities,
-      contextWindow: judgeKey.contextWindow,
-      maxTokens: judgeKey.maxTokens,
-      reasoning: judgeKey.reasoning,
-      oauth: judgeKey.oauth,
+      apiKey: judgeKey.apiKey,
       runId,
       spaceId,
       userId,

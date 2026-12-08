@@ -4,9 +4,7 @@ import {
   ModelOutputError,
   TransientModelError,
 } from "@rakazo/adapter-kit";
-import { OPENAI_COMPATIBLE_PROVIDER_ID } from "@rakazo/contracts";
 import { normalizeRunError } from "@rakazo/core";
-import { LOCAL_PROVIDER_ID } from "../models/local-provider-id.js";
 
 function redactJwtText(message: string): string {
   if (!message.includes("eyJ")) return message;
@@ -57,9 +55,6 @@ function looksLikeOpenCodeSessionError(message: string): boolean {
 const isOpenCodeProvider = (provider: string) =>
   provider === "opencode" || provider === "opencode-go";
 
-/** Endpoints the user or operator runs and configures. */
-const OWN_ENDPOINT_PROVIDERS = new Set([OPENAI_COMPATIBLE_PROVIDER_ID, LOCAL_PROVIDER_ID]);
-
 // hand-rolled: HR-15 UNAPPROVED (awaiting owner approval)
 /**
  * The failure a model call ended a Mastra run with, with secrets removed, as the error class the
@@ -72,16 +67,12 @@ export function modelFailure(error: unknown, provider: string): Error {
   let message = sanitizeSensitiveText(raw);
   if (isOpenCodeProvider(provider) && looksLikeOpenCodeSessionError(message))
     message = OPENCODE_SESSION_ERROR;
-  const { kind, recovery, status } = normalizeRunError(message);
+  const { kind, recovery } = normalizeRunError(message);
   // Output diagnostics can quote generated text that looks like a timeout.
   if (kind === "output") return new ModelOutputError(message);
   // OpenCode drops chat sessions on its side; the next send opens a new one.
   if (isTransientModelError(raw) || message === OPENCODE_SESSION_ERROR)
     return new TransientModelError(message);
   if (kind || recovery) return new ModelAccountError(message);
-  // The user's own endpoint refused a request its model or settings cannot take. On a named
-  // provider the same rejection more likely means Rakazo built the request wrong.
-  if ((status === 400 || status === 422) && OWN_ENDPOINT_PROVIDERS.has(provider))
-    return new ModelAccountError(message);
   return new Error(message);
 }

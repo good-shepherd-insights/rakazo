@@ -39,10 +39,10 @@ import { createdByWhere, managedBotsWhere } from "../bots/child-bots.js";
 import { argumentGiven, parseUpdateBotPatch } from "../bots/update-bot-patch.js";
 import { stopCancelledGroupRuns } from "../computers/computer-idle.js";
 import { asRecord } from "../integrations/connector-http.js";
-import { listModelCatalog, scriptedCatalogEntry } from "../models/catalog/catalog-listing.js";
 import { resolveModelChoice } from "../models/model-choice.js";
 import type { BotModelChangeDeps } from "../models/model-selection.js";
 import { validateBotModelChange } from "../models/model-selection.js";
+import { getProviderConfig } from "../providers/agent-runtime/mastra/mastra-model-registry.js";
 import { routineEndInZone } from "../routines/routine-end.js";
 import {
   hasRoutineEvents,
@@ -1314,12 +1314,12 @@ export function botModelLabel(
 
 export function modelLabel(provider: string | null, model: string | null): string {
   if (!provider || !model) return "Default model";
-  const catalog = [...listModelCatalog(), scriptedCatalogEntry];
   const catalogProvider = canonicalProviderId(provider);
-  const entry = catalog.find((item) => item.provider === catalogProvider && item.id === model);
-  const providerName =
-    catalog.find((item) => item.provider === catalogProvider)?.providerName ?? provider;
-  return entry ? `${entry.providerName}: ${entry.label}` : `${model} (${providerName})`;
+  const config = getProviderConfig(catalogProvider);
+  const providerName = config?.name ?? provider;
+  return config?.models.includes(model)
+    ? `${providerName}: ${model}`
+    : `${model} (${providerName})`;
 }
 
 function issueMessage(error: { issues: Array<{ path: PropertyKey[]; message: string }> }): string {

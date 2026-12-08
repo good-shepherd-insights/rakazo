@@ -17,7 +17,6 @@ import {
   pushSessionExpiresAt,
   releaseSpaceDeletionClaim,
   renewSpaceDeletionClaim,
-  runAsSystem,
   runAsTenant,
   setSpaceSettingOverride,
   withLease,
@@ -328,11 +327,6 @@ describeWithDatabase("API authorization and resource isolation", () => {
       ],
       ["models/organizationConnections/remove", { id: "missing-connection" }],
       ["models/connect", { provider: "test", apiKey: "not-a-real-key" }],
-      ["models/beginOAuth", { provider: "openai-codex" }],
-      ["models/submitOAuthCode", { loginId: "missing-login", code: "fake-code" }],
-      ["models/completeOAuth", { loginId: "missing-login" }],
-      ["models/finishOAuth", { loginId: "missing-login" }],
-      ["models/cancelOAuth", { loginId: "missing-login" }],
       ["models/setDefault", { provider: "test", modelId: "test/model" }],
       ["models/forRole"],
       ["models/role"],
@@ -343,7 +337,6 @@ describeWithDatabase("API authorization and resource isolation", () => {
       ["models/backups"],
       ["models/setBackups"],
       ["models/rename"],
-      ["models/saveModelSettings"],
       ["models/disconnectPreview"],
       ["models/disconnect"],
       ["models/deployment/get"],
@@ -687,7 +680,6 @@ describeWithDatabase("API authorization and resource isolation", () => {
       ["pages/ask"],
       ["usage/list"],
       ["usage/summary"],
-      ["usage/limits"],
       ["usage/breakdown", {}],
       ["export/bot", { botId: "missing-bot" }],
       ["export/accountPage"],
@@ -719,7 +711,6 @@ describeWithDatabase("API authorization and resource isolation", () => {
       ["voice/prepare", { text: "Nope" }],
       ["voice/setSpeechModel"],
       ["analytics/screen"],
-      ["analytics/modelSignInStep"],
       ["aiConsent/status"],
       ["aiConsent/allow"],
       ["aiConsent/decline"],
@@ -2512,56 +2503,6 @@ describeWithDatabase("API authorization and resource isolation", () => {
     ).toMatchObject({ headers: {} });
     const cleared = await rpc<Array<ModelCredential>>(app, cookie, "models/credentials");
     expect(cleared.find((row) => row.id === connected.id)?.headerNames).toEqual([]);
-  });
-
-  it("validates custom thinking against the saved connection capability", async () => {
-    const cookie = await signup(app, `custom-thinking-${stamp}@rakazo.test`, "Custom Thinking");
-    const bot = await rpc<Bot>(app, cookie, "bots/create", botInput("Thinking Bot"));
-    const connection = {
-      provider: "openai-compatible",
-      modelId: "arbitrary-model",
-      baseUrl: "http://localhost:8000/v1",
-    };
-    await rpc(app, cookie, "models/connect", {
-      ...connection,
-      apiKey: "fake-saved-key",
-      reasoning: false,
-    });
-    await rpc(app, cookie, "models/connect", { ...connection, reasoning: true });
-    const actor = await rpc<Actor>(app, cookie, "me");
-    expect(
-      await runAsSystem("background job run.continue", () =>
-        handles.executor.resolveModel({
-          userId: actor.userId,
-          spaceId: actor.spaceId,
-          botId: bot.id,
-        }),
-      ),
-    ).toMatchObject({ apiKey: "fake-saved-key", reasoning: true });
-    const update = {
-      botId: bot.id,
-      modelProvider: connection.provider,
-      modelId: connection.modelId,
-    };
-    expect(
-      await rpc(app, cookie, "bots/update", { ...update, thinkingLevel: "low" }),
-    ).toMatchObject({ thinkingLevel: "low" });
-    expect(
-      await rpc(app, cookie, "bots/update", { ...update, thinkingLevel: "xhigh" }),
-    ).toMatchObject({ thinkingLevel: "xhigh" });
-    expect(
-      await rpc(app, cookie, "bots/update", { ...update, thinkingLevel: "max" }),
-    ).toMatchObject({ thinkingLevel: "max" });
-    await rpc(app, cookie, "models/connect", { ...connection, reasoning: false });
-    expect(
-      (await raw(app, cookie, "bots/update", { ...update, thinkingLevel: "low" })).status,
-    ).toBe(400);
-    expect(
-      (await raw(app, cookie, "bots/update", { ...update, thinkingLevel: "xhigh" })).status,
-    ).toBe(400);
-    expect(
-      await rpc(app, cookie, "bots/update", { ...update, thinkingLevel: "off" }),
-    ).toMatchObject({ thinkingLevel: "off" });
   });
 
   it("validates per-bot model overrides against connected providers and catalog", async () => {

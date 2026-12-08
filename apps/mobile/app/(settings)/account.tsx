@@ -1,8 +1,8 @@
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import type { PlanLimits, UsageSummary } from "@rakazo/contracts";
+import type { UsageSummary } from "@rakazo/contracts";
 import { hasLab, parseLabs } from "@rakazo/contracts";
-import { accountDisplay, formatTimeUntil } from "@rakazo/core";
+import { accountDisplay } from "@rakazo/core";
 import type { Href } from "expo-router";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import type { ComponentProps } from "react";
@@ -83,7 +83,6 @@ export default function Account() {
   const [signOutError, setSignOutError] = useState<string | null>(null);
   const [usage, setUsage] = useState<UsageSummary | null>(null);
   // Subscription allowances show only for members who have them.
-  const [plans, setPlans] = useState<PlanLimits[]>([]);
   // Messaging appears only on servers that have a chat app connected, as on web.
   const [messagingEnabled, setMessagingEnabled] = useState(false);
   const stacked = useStackedSettings();
@@ -138,9 +137,6 @@ export default function Account() {
     void rpc("usage/summary")
       .then(setUsage)
       .catch(() => undefined);
-    void rpc("usage/limits")
-      .then(setPlans)
-      .catch(() => undefined);
   }, []);
 
   // Checked on every visit, so a failed check never hides Messaging for good.
@@ -173,26 +169,6 @@ export default function Account() {
       }
     />
   );
-  const period = { session: t`Session`, week: t`Weekly`, month: t`Monthly` };
-  const planGroups = plans.map((plan) => (
-    <SettingsGroup
-      key={plan.credentialId}
-      label={plan.label === plan.name ? plan.name : `${plan.name} · ${plan.label}`}
-    >
-      {plan.windows.map((window) => {
-        const reset = formatTimeUntil(window.resetsAt, dateLocaleForUi(locale));
-        return (
-          <SettingsRow
-            key={window.period}
-            accessible
-            title={period[window.period]}
-            detail={reset ? t`Resets in ${ph({ reset })}` : undefined}
-            value={t`${ph({ used: Math.round(window.usedPercent) })}% used`}
-          />
-        );
-      })}
-    </SettingsGroup>
-  ));
   const usageModels = usage?.models?.length ? (
     <SettingsGroup>
       {usage.models.map((row) => (
@@ -270,7 +246,6 @@ export default function Account() {
         {focus === "usage" ? (
           <>
             <SettingsGroup>{usageBlock}</SettingsGroup>
-            {planGroups}
             {usageModels}
           </>
         ) : null}
@@ -310,7 +285,6 @@ export default function Account() {
           </RowMenu>
           {focus !== "usage" ? usageBlock : null}
         </SettingsGroup>
-        {focus !== "usage" ? planGroups : null}
 
         <SettingsGroup>{shortcuts.map(settingsLink)}</SettingsGroup>
 

@@ -27,7 +27,6 @@ const NO_CHAT_KEY: ChatKey = {
 
 const THINKING_LABELS: Record<ThinkingLevel, string> = {
   off: "Off",
-  minimal: "Minimal",
   low: "Low",
   medium: "Medium",
   high: "High",
@@ -173,7 +172,7 @@ export const routineInboundSources: Pick<
         title: choice.title ?? choice.label,
       })),
     }));
-    const levels = modelKey ? state.thinkingLevels.filter((level) => level !== "off") : [];
+    const levels = modelKey ? state.thinkingLevels : [];
     const defaultTitle = `Default (${THINKING_LABELS[state.defaultThinkingLevel]})`;
     const level = levels.find((item) => item === thinking);
     return {

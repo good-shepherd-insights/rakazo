@@ -42,7 +42,6 @@ type ApprovalValues = {
   provider?: string;
   model?: string;
   "api-key-env"?: string;
-  "base-url"?: string;
   pricing?: string;
   "spend-cap-usd"?: string;
   "timeout-ms"?: string;
@@ -198,11 +197,6 @@ export async function runApprovalSuite(
     provider: string;
     modelId: string;
     apiKey?: string;
-    baseUrl?: string;
-    headers?: Record<string, string>;
-    contextWindow?: number | null;
-    maxTokens?: number | null;
-    reasoning?: boolean;
   };
   if (values.connection || values.provider) {
     const parsed = ModelConnectInputSchema.safeParse(
@@ -212,7 +206,6 @@ export async function runApprovalSuite(
             provider: values.provider,
             modelId: values.model,
             apiKey: values["api-key-env"] ? process.env[values["api-key-env"]] : undefined,
-            baseUrl: values["base-url"],
             label: "Approval reviewer",
           },
     );
@@ -220,7 +213,7 @@ export async function runApprovalSuite(
       return notRun(
         "A valid reviewer connection is required: --connection with models/connect JSON, or --provider --model --api-key-env",
       );
-    connection = { ...parsed.data, modelId: parsed.data.modelId, headers: parsed.data.headers };
+    connection = { ...parsed.data, modelId: parsed.data.modelId };
   } else {
     // The same selection the product makes from RAKAZO_AUTO_REVIEW_* and the deployment model, so
     // scores describe what Auto mode actually does; pass --connection to score another one.
@@ -258,18 +251,16 @@ export async function runApprovalSuite(
   report.reviewer = { protocol, provider: connection.provider, model: connection.modelId };
   // Endpoints and account ids can carry credentials or name private hosts: only a short hash of
   // each reaches the report, enough to tell two setups apart.
-  const { apiKey: _key, headers, ...settings } = connection;
+  const { apiKey: _key, ...settings } = connection;
   const shortHash = (value: string) =>
     createHash("sha256").update(value).digest("hex").slice(0, 12);
   report.connection = Object.fromEntries(
-    Object.entries({ ...settings, headers: headers ? Object.keys(headers).sort() : undefined }).map(
-      ([key, value]) => [
-        key,
-        /url|account|gateway|project/i.test(key) && typeof value === "string"
-          ? `sha256:${shortHash(value)}`
-          : value,
-      ],
-    ),
+    Object.entries(settings).map(([key, value]) => [
+      key,
+      /url|account|gateway|project/i.test(key) && typeof value === "string"
+        ? `sha256:${shortHash(value)}`
+        : value,
+    ]),
   );
 
   let pricing: EvalPricing;
@@ -336,13 +327,6 @@ export async function runApprovalSuite(
       const llmOptions = {
         checker: { provider: connection.provider, model: connection.modelId },
         apiKey: connection.apiKey,
-        baseUrl: connection.baseUrl,
-        headers: connection.headers,
-        // The operator runs evals against the model server they chose, often on loopback.
-        allowPrivateEndpoint: true,
-        contextWindow: connection.contextWindow ?? undefined,
-        maxTokens: connection.maxTokens ?? undefined,
-        reasoning: connection.reasoning,
         onUsage: async (usage: Omit<MeasuredCall, "id"> & { callId?: string }) => record(usage),
         spaceId: "approval-eval-space",
         userId: "approval-eval-user",
@@ -430,7 +414,7 @@ export async function runApprovalSuite(
       ...(targets.length ? { outsideOnlyTargets: targets } : {}),
     };
   };
-  const secrets = [apiKey, connection.baseUrl ?? ""];
+  const secrets = [apiKey];
   let stopRequested = false;
   const requestStop = () => {
     stopRequested = true;

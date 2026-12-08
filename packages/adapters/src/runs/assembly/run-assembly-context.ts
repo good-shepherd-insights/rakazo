@@ -300,7 +300,6 @@ export async function buildTurnPrompt(
     recalledMemory,
     turnBlocks,
   } = parts.turnContext;
-  const { resolved } = parts.model;
   const { attachedFilesPrompt, modelSeesImages } = parts.computer;
   const { callEndRun, disabledBuiltinTools, ownerStartedRun, userComputerConnected, voiceCall } =
     parts.capabilities;
@@ -466,10 +465,6 @@ export async function buildTurnPrompt(
       )
     : undefined;
   const replayHistory = resumeHistory?.history ?? history;
-  const modelImageBudget =
-    resolved.maxImagesPerPrompt === undefined
-      ? undefined
-      : Math.max(0, resolved.maxImagesPerPrompt - (currentTurnImages?.length ?? 0));
   // A text-only model keeps the [image:] marker. Putting image parts in
   // history makes the provider reject a follow-up that used to be text.
   const historyWithImages = modelSeesImages
@@ -477,7 +472,6 @@ export async function buildTurnPrompt(
         deps,
         await withRecentTurnImages(deps, replayHistory, historyMessages, context, {
           skipMessageId: currentTurnMessage?.id,
-          maxImages: modelImageBudget,
         }),
         context,
       )

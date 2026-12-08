@@ -1,5 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useListSearch } from "@rakazo/chat-ui/hooks";
+import type { ModelCredential } from "@rakazo/contracts";
 import { MAX_MODEL_CONNECTION_LABEL } from "@rakazo/contracts";
 import {
   Button,
@@ -18,7 +19,6 @@ import { Plus } from "lucide-react";
 import type { ReactNode } from "react";
 import { useRef, useState } from "react";
 import { SettingsGroup, SettingsListRow } from "../../components/settings/SettingsRows";
-import type { ModelCredential } from "../../lib/models/model-auth";
 import { useSave, useSpaceQueries } from "../../lib/query/query";
 import type { ConnectableProvider } from "./role-model-picker";
 
@@ -211,8 +211,8 @@ function AddProvider({
             <CommandGroup>
               {matching.map((provider) => (
                 <CommandItem
-                  key={`${provider.id}:${provider.baseUrl ?? ""}`}
-                  value={`${provider.id}:${provider.baseUrl ?? ""}`}
+                  key={provider.id}
+                  value={provider.id}
                   onSelect={() => {
                     setOpen(false);
                     onPick(provider);

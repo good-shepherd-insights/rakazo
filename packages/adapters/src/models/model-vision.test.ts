@@ -1,35 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { IMAGE_RETURNING_COMPUTER_TOOLS } from "../runtime/tools/computer-mode.js";
 import { builtinAgentTools } from "../tools/builtin.tool-definition.js";
-import { liveCatalogEntry } from "./catalog/live-catalog.js";
-import { modelEndpoint } from "./model-resolver.js";
 import {
   filterImageReturningComputerTools,
   knownModelImageInput,
   modelAcceptsImageInput,
-  modelIdSupportsImages,
   resolveModelRefForVisionCheck,
-  updateModelImageCapabilities,
 } from "./model-vision.js";
-import { StoredSignIn } from "./sign-in/sign-in-refresh.js";
-import { CHATGPT_OAUTH_PROVIDER } from "./sign-in/sign-in-session.js";
-
-/** A ChatGPT sign-in as a run carries it; resolving a model reads none of it. */
-const credential = { type: "oauth" as const, access: "fixture", refresh: "fixture", expires: 1 };
-const scope = { userId: "user-1", spaceId: "space-1" };
-const signedIn = {
-  oauth: {
-    credential,
-    store: new StoredSignIn(
-      {} as never,
-      {} as never,
-      scope,
-      "secret-1",
-      "openai-codex",
-      credential,
-    ),
-  },
-};
 
 describe("model vision gating for computer tools", () => {
   afterEach(() => {
@@ -52,30 +29,25 @@ describe("model vision gating for computer tools", () => {
     expect(modelAcceptsImageInput("anthropic", "claude-sonnet-5-5")).toBe(true);
   });
 
-  it.each([
-    ["openai", "gpt-typed-2099", false],
-    ["openai-codex", "gpt-unknown-future-model", false],
-  ])("agrees with listing and execution for typed %s/%s", async (provider, id, images) => {
-    expect(liveCatalogEntry(provider, id)?.images).toBe(images);
-    const signIn = provider === CHATGPT_OAUTH_PROVIDER ? signedIn : {};
-    expect((await modelEndpoint({ provider, id, ...signIn })).model?.input.includes("image")).toBe(
-      images,
-    );
-    expect(modelAcceptsImageInput(provider, id)).toBe(images);
-    const tools = filterImageReturningComputerTools(
-      builtinAgentTools,
-      modelAcceptsImageInput(provider, id),
-    );
-    expect(tools.some((tool) => tool.name === "computer_observe")).toBe(images);
-  });
+  it.each([["openai", "gpt-typed-2099", false]])(
+    "agrees with execution for typed %s/%s",
+    async (provider, id, images) => {
+      expect(modelAcceptsImageInput(provider, id)).toBe(images);
+      const tools = filterImageReturningComputerTools(
+        builtinAgentTools,
+        modelAcceptsImageInput(provider, id),
+      );
+      expect(tools.some((tool) => tool.name === "computer_observe")).toBe(images);
+    },
+  );
 
   it("resolves the scripted placeholder like a real runtime before checking vision", () => {
     vi.stubEnv("DEFAULT_MODEL", "");
     expect(resolveModelRefForVisionCheck("scripted", "scripted")).toEqual({
       provider: "openrouter",
-      id: "anthropic/claude-haiku-5.5",
+      id: "",
     });
-    expect(modelAcceptsImageInput("scripted", "scripted")).toBe(true);
+    expect(modelAcceptsImageInput("scripted", "scripted")).toBe(false);
 
     vi.stubEnv("DEFAULT_MODEL", "openai/gpt-4o");
     expect(resolveModelRefForVisionCheck("scripted", "scripted")).toEqual({
@@ -85,27 +57,8 @@ describe("model vision gating for computer tools", () => {
     expect(modelAcceptsImageInput("scripted", "scripted")).toBe(true);
   });
 
-  it("describes a Codex slug outside the catalog from its sibling", async () => {
-    const id = "gpt-6.2-terra";
-    const provider = CHATGPT_OAUTH_PROVIDER;
-    expect(liveCatalogEntry(provider, id)?.images).toBe(false);
-    expect(modelAcceptsImageInput(provider, id)).toBe(false);
-    expect((await modelEndpoint({ provider, id, ...signedIn })).model?.input).toEqual(["text"]);
-  });
-
   it("treats unknown models as text-only", () => {
     expect(modelAcceptsImageInput("openrouter", "rakazo-test/unknown-future-model")).toBe(false);
-  });
-
-  it("keeps explicit image capability scoped to the selected model", () => {
-    const enabled = updateModelImageCapabilities(
-      [" vision-model ", "text-model"],
-      "text-model",
-      false,
-    );
-    expect(enabled).toEqual(["vision-model"]);
-    expect(modelIdSupportsImages(enabled, "vision-model")).toBe(true);
-    expect(modelIdSupportsImages(enabled, "text-model")).toBe(false);
   });
 
   it("omits image-returning computer tools for text-only models", () => {

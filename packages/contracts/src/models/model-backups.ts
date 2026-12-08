@@ -1,5 +1,4 @@
 import type { ModelBackupChoice, ModelCatalogEntry, ModelCredential } from "./model-connections.js";
-import { OPENAI_COMPATIBLE_PROVIDER_ID } from "./model-connections.js";
 import { canonicalProviderId } from "./model-provider.js";
 import type { ModelRoleChoice } from "./model-roles.js";
 
@@ -48,32 +47,23 @@ export function modelRoleConnectionId(choice: {
   return choice.credentialId ?? undefined;
 }
 
-/**
- * What a provider is called on screen: the plan people pay for when they sign in with one
- * (`auth` is a saved credential's kind or an onboarding option), else the catalog's name.
- */
+/** What a provider is called on screen: the catalog's name. */
 export function providerDisplayName(
-  entry: Pick<ModelCatalogEntry, "provider" | "providerName" | "subscriptionName" | "auth">,
-  auth?: string,
+  entry: Pick<ModelCatalogEntry, "provider" | "providerName">,
 ): string {
-  const signedIn = entry.auth === "oauth" || auth === "oauth" || auth === "sign-in";
-  return (signedIn && entry.subscriptionName) || (entry.providerName ?? entry.provider);
+  return entry.providerName ?? entry.provider;
 }
 
 /**
  * How a connection is named: its own label, prefixed by the provider when the label
- * does not already say which provider it is (a renamed key or a signed-in account).
+ * does not already say which provider it is (a renamed key).
  */
 export function connectionDisplayName(
-  credential: Pick<ModelCredential, "provider" | "label" | "endpointName">,
+  credential: Pick<ModelCredential, "provider" | "label">,
   providerName: string,
-  /** Other names a default label may carry, such as the catalog's "Anthropic" for "Claude subscription". */
+  /** Other names a default label may carry, such as the catalog's provider name. */
   defaultNames: readonly string[] = [],
 ): string {
-  const provider =
-    credential.provider === OPENAI_COMPATIBLE_PROVIDER_ID
-      ? (credential.endpointName ?? providerName)
-      : providerName;
   const label = credential.label.trim();
   if (
     !label ||
@@ -81,22 +71,19 @@ export function connectionDisplayName(
     label === providerName ||
     defaultNames.includes(label)
   )
-    return provider;
-  if (label.toLowerCase().startsWith(provider.toLowerCase())) return label;
-  return `${provider} (${label})`;
+    return providerName;
+  if (label.toLowerCase().startsWith(providerName.toLowerCase())) return label;
+  return `${providerName} (${label})`;
 }
 
 export function modelConnectionNames(
-  entry: Pick<
-    ModelCatalogEntry,
-    "provider" | "providerName" | "subscriptionName" | "auth" | "managed"
-  >,
-  credential?: Pick<ModelCredential, "provider" | "label" | "endpointName"> & { authKind?: string },
+  entry: Pick<ModelCatalogEntry, "provider" | "providerName" | "managed">,
+  credential?: Pick<ModelCredential, "provider" | "label">,
 ): { providerName: string; connectionName: string } {
   const providerName =
     !credential && entry.managed
       ? (entry.providerName ?? entry.provider)
-      : providerDisplayName(entry, credential?.authKind);
+      : providerDisplayName(entry);
   return {
     providerName,
     connectionName: credential
@@ -133,7 +120,7 @@ export function connectedBackupOptions(
   }
   const entries = new Map<string, ModelCatalogEntry[]>();
   for (const entry of catalog) {
-    if (entry.provider === OPENAI_COMPATIBLE_PROVIDER_ID || entry.placeholder) continue;
+    if (entry.placeholder) continue;
     const provider = canonicalProviderId(entry.provider);
     entries.set(provider, [...(entries.get(provider) ?? []), entry]);
   }
@@ -162,29 +149,6 @@ export function connectedBackupOptions(
           .filter((entry) => !entry.credentialIds || entry.credentialIds.includes(connection.id))
           .map((entry) => option(entry, connection)),
       );
-  }
-  for (const credential of credentials) {
-    if (credential.provider !== OPENAI_COMPATIBLE_PROVIDER_ID) continue;
-    const seen = new Set<string>();
-    for (const raw of credential.enabledModelIds ?? [credential.modelId ?? ""]) {
-      const modelId = raw.trim();
-      if (!modelId || seen.has(modelId)) continue;
-      if (computerUse && !credential.visionModelIds?.includes(modelId)) continue;
-      seen.add(modelId);
-      const entry = catalog.find(
-        (candidate) =>
-          candidate.provider === OPENAI_COMPATIBLE_PROVIDER_ID && candidate.id === modelId,
-      );
-      const providerName = entry?.providerName ?? OPENAI_COMPATIBLE_PROVIDER_ID;
-      options.push({
-        provider: OPENAI_COMPATIBLE_PROVIDER_ID,
-        modelId,
-        label: entry?.label ?? modelId,
-        providerName,
-        credentialId: credential.id,
-        connectionName: connectionDisplayName(credential, providerName),
-      });
-    }
   }
   return options;
 }

@@ -339,6 +339,7 @@ describe("createBackgroundJobHandlers", () => {
   });
 
   it("resolves the deployment model when no user credential is configured", async () => {
+    vi.stubEnv("DEFAULT_MODEL", "anthropic/claude-haiku-5.5");
     const prisma = {
       userModelPreference: { findFirst: vi.fn(async () => null) },
       spaceMember: { findUnique: vi.fn(async () => null) },
@@ -359,36 +360,6 @@ describe("createBackgroundJobHandlers", () => {
       provider: "openrouter",
       id: "anthropic/claude-haiku-5.5",
       apiKey: "deployment-key",
-      baseUrl: undefined,
-      thinkingLevel: null,
-      oauth: undefined,
-    });
-  });
-
-  it("preserves a configured local model when resolving background compaction", async () => {
-    const prisma = {
-      userModelPreference: { findFirst: vi.fn(async () => null) },
-      spaceMember: { findUnique: vi.fn(async () => null) },
-      spaceSettingOverride: { findUnique: vi.fn(async () => null) },
-      userModelRoleChoice: { findMany: vi.fn(async () => []) },
-      userModelCredential: { findFirst: vi.fn(async () => null) },
-      deploymentSettings: {
-        findUnique: vi.fn(async () => ({
-          defaultModelProvider: "local",
-          defaultModelId: "qwen3:4b",
-        })),
-      },
-    } as unknown as PrismaClient;
-    const executor = createRunExecutor({
-      prisma,
-    } as Parameters<typeof createRunExecutor>[0]);
-
-    await expect(
-      executor.resolveModel({ userId: "user-1", spaceId: "workspace-1" }),
-    ).resolves.toEqual({
-      provider: "local",
-      id: "qwen3:4b",
-      apiKey: undefined,
       baseUrl: undefined,
       thinkingLevel: null,
       oauth: undefined,

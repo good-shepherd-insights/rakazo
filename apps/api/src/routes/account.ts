@@ -2,6 +2,7 @@ import { ORPCError } from "@orpc/server";
 import {
   changeUserTimezone,
   createReleaseFreshness,
+  createVoiceProvider,
   credentialProviderOriginsFor,
   deviceWorkScope,
   effectiveModelRole,
@@ -57,7 +58,7 @@ import {
   voicePreferenceTarget,
   withTransactionRetry,
 } from "@rakazo/db";
-import { bestEffort, getLogger } from "@rakazo/logging";
+import { getLogger } from "@rakazo/logging";
 import { aiConsentStatus, allowAiConsent, declineAiConsent } from "../account/ai-consent.js";
 import { requireAdmin } from "../auth/admins.js";
 import {
@@ -71,12 +72,9 @@ import {
   toVoiceStatus,
   updateVoiceSpeechModel,
   voiceContext,
-  voiceCredentialServer,
-  voiceProviderFor,
   withVoiceConnection,
 } from "../calls/voice.js";
 import { accountVoiceCatalog, voiceCredentialLink } from "../calls/voice-model-connection.js";
-import { recordSignInStep } from "../models/model-connect-analytics.js";
 import type { RouterDeps } from "../router.js";
 import type { RouterContext } from "./context.js";
 import { HEARTBEAT, meDto, mergeStreams, withHeartbeats } from "./shared.js";
@@ -125,14 +123,6 @@ export function accountRoutes(ctx: RouterContext) {
     analytics: {
       screen: authed.analytics.screen.handler(async ({ context, input }) => {
         deps.analytics?.capture(context.actor.userId, { name: "screen_viewed", ...input });
-        return { ok: true as const };
-      }),
-      modelSignInStep: authed.analytics.modelSignInStep.handler(async ({ context, input }) => {
-        const signIn = await bestEffort(
-          "model sign-in step",
-          deps.oauthLogins.pendingSignIn(input.loginId, context.actor),
-        );
-        if (signIn) recordSignInStep(deps.analytics, signIn, input.step);
         return { ok: true as const };
       }),
     },
@@ -598,7 +588,6 @@ export function accountRoutes(ctx: RouterContext) {
               isDefault: preference?.isDefault ?? false,
               voiceId: preference?.voiceId ?? "",
               speechModel: preference?.speechModel ?? "",
-              server: await voiceCredentialServer(deps, context.actor, row),
               ...(await voiceCredentialLink(deps, context.actor, row)),
             });
           }),
@@ -611,12 +600,6 @@ export function accountRoutes(ctx: RouterContext) {
           modelCredentialId: input.modelCredentialId,
           voiceId: input.voiceId,
           speechModel: input.speechModel,
-          baseUrl: input.baseUrl,
-          sttBaseUrl: input.sttBaseUrl,
-          sttApiKey: input.sttApiKey,
-          ttsModel: input.ttsModel,
-          sttModel: input.sttModel,
-          transcriptionVocabulary: input.transcriptionVocabulary,
           scope: input.scope,
           signal: context.signal,
         });
@@ -669,7 +652,7 @@ export function accountRoutes(ctx: RouterContext) {
           ? await loadVoiceCredential(deps, context.actor, input.provider, input.scope)
           : await loadDefaultVoiceCredential(deps, context.actor, input.scope);
         if (!row) return [];
-        const provider = await voiceProviderFor(deps, row.cred.provider);
+        const provider = createVoiceProvider(row.cred.provider);
         return withVoiceConnection(row.cred.provider, row.linked, () =>
           provider.listVoices(row.apiKey, voiceContext(context.actor, context.signal), {
             language: input.language,
@@ -680,7 +663,7 @@ export function accountRoutes(ctx: RouterContext) {
       models: authed.voice.models.handler(async ({ context, input }) => {
         const row = await loadVoiceCredential(deps, context.actor, input.provider, input.scope);
         if (!row) return [];
-        const provider = await voiceProviderFor(deps, row.cred.provider);
+        const provider = createVoiceProvider(row.cred.provider);
         if (!provider.listModels) return [];
         return withVoiceConnection(row.cred.provider, row.linked, () =>
           provider.listModels!(row.apiKey, voiceContext(context.actor, context.signal)),

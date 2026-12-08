@@ -27,7 +27,7 @@ import {
   modelRoleTarget,
   voicePreferenceTarget,
 } from "@rakazo/db";
-import { includedVoice, voiceCredentialServer } from "../calls/voice.js";
+import { includedVoice } from "../calls/voice.js";
 import { getPageRevisionRecipient } from "../content/page-revisions.js";
 import type { RouterDeps } from "../router.js";
 import { resolveThreadTarget } from "../threads/thread-target.js";
@@ -271,27 +271,8 @@ export async function aiConsentStatus(
       }))
         add(recipient);
   }
-  for (const voice of voices) {
-    // A self-hosted server is disclosed by its own origin, like a custom model endpoint.
-    const server = await voiceCredentialServer(deps, actor, voice.credential);
-    const baseUrl = transcribeOnly ? server?.sttEndpoint || server?.endpoint : server?.endpoint;
-    add(
-      aiRecipient({
-        provider: voice.credential.provider,
-        use: "voice",
-        baseUrl,
-      }),
-    );
-    if (!query.voiceOperation && server?.sttEndpoint) {
-      add(
-        aiRecipient({
-          provider: voice.credential.provider,
-          use: "voice",
-          baseUrl: server.sttEndpoint,
-        }),
-      );
-    }
-  }
+  for (const voice of voices)
+    add(aiRecipient({ provider: voice.credential.provider, use: "voice" }));
   if (memory)
     add(
       aiRecipient({

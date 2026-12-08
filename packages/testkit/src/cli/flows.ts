@@ -167,7 +167,6 @@ async function main() {
       provider: "openrouter",
       id,
       apiKey: process.env.OPENROUTER_API_KEY!,
-      maxTokens: 8192,
     });
     log(
       `flow ${flow.id} on ${sandbox.provider}, bot ${values.model}${thinkingLevel ? ` (${thinkingLevel})` : ""}, user ${values["user-model"]}`,

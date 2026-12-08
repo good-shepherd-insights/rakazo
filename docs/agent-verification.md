@@ -949,9 +949,7 @@ Use `--cache-probe` for four direct model calls: a fresh synthetic prefix,
 identical replay, changed prefix, and changed replay. This requires an explicit
 connection and pricing, shares the invocation's spend guard, and avoids database
 setup. It measures observed reuse and first-response latency; it is not an expiry
-test. `--cache-capabilities /tmp/cache-capabilities.json` supplies generic documented
-metadata independently of credentials. Predictions remain advisory because
-routing and eviction can prevent reuse. Separate invocations must receive only
+test. Predictions remain advisory because routing and eviction can prevent reuse. Separate invocations must receive only
 the remaining approved budget after earlier reservations and charges.
 
 Retention metadata describes the selector's prediction. In particular,

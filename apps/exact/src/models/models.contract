@@ -217,10 +217,6 @@ component RoleSection
               button press=change(list.role, "down", row.key) popovertarget=`row-${list.role}-${i}`
                 popovertargetaction="hide" testId=`role-${list.role}-${i}-down`
                 text "Move down"
-            if account and row.modelRef != ""
-              button press=go(path("modelOptions", row.connectionId, row.modelRef)) popovertarget=`row-${list.role}-${i}`
-                popovertargetaction="hide" testId=`role-${list.role}-${i}-model`
-                text "Manage model"
             if account and row.connectionId != ""
               button press=go(path("modelConnection", row.connectionId)) popovertarget=`row-${list.role}-${i}`
                 popovertargetaction="hide" testId=`role-${list.role}-${i}-provider`
@@ -268,8 +264,8 @@ component MediaSection
     ChoiceMenu(menuId=`media-${pick.role}`, label=pick.title, choices=pick.options, selected=pick.selectedKey,
       pick=change(pick.role), testId=`media-${pick.role}`)
 
-// One connection: it opens its settings, and its menu renames it, signs in again or takes a new
-// key, or disconnects it.
+// One connection: it opens its settings, and its menu renames it, takes a new key, or disconnects
+// it.
 component ConnectionEntry
   props
     connection: ConnectionRow
@@ -296,10 +292,9 @@ component ConnectionEntry
         button press=rename(connection.id, connection.label) popovertarget=`connection-menu-${connection.id}`
           popovertargetaction="hide" testId=`connection-${connection.id}-rename`
           text "Rename"
-        if not connection.oauth or connection.reconnect
-          button press=go(path("modelConnection", connection.id)) popovertarget=`connection-menu-${connection.id}`
-            popovertargetaction="hide" testId=`connection-${connection.id}-manage`
-            text (connection.oauth ? "Sign in again" : "Replace API key")
+        button press=go(path("modelConnection", connection.id)) popovertarget=`connection-menu-${connection.id}`
+          popovertargetaction="hide" testId=`connection-${connection.id}-manage`
+          text "Replace API key"
         hr
         button press=disconnect(connection.id) destructive=true popovertarget=`connection-menu-${connection.id}`
           popovertargetaction="hide" testId=`connection-${connection.id}-disconnect`

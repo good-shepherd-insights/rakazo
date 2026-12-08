@@ -15,23 +15,15 @@ names are unset.
 <!-- compat-shim(after v0.19.0): the old setting names above. -->
 
 
-| `DEFAULT_MODEL_PROVIDER` | Key                  | Default model                |
-| ------------------------ | -------------------- | ---------------------------- |
-| `openrouter` (default)   | `OPENROUTER_API_KEY` | `anthropic/claude-haiku-5.5` |
-| `anthropic`              | `ANTHROPIC_API_KEY`  | `claude-sonnet-5`            |
-| `deepseek`               | `DEEPSEEK_API_KEY`   | `deepseek-flash`             |
+`DEFAULT_MODEL_PROVIDER` defaults to `openrouter`. There is no built-in default model: the
+deployment model applies only when `DEFAULT_MODEL` is set. The key is read from the provider's own
+environment variable as Mastra's model registry names it, for example `OPENROUTER_API_KEY`,
+`ANTHROPIC_API_KEY` or `DEEPSEEK_API_KEY`.
 
 Pick a vision-capable model so screenshot computer tools stay available.
 
-A provider that authenticates from the host needs no key: for Amazon Bedrock with an ECS task,
-IRSA or EC2 instance role, opt in with `DEFAULT_MODEL_CREDENTIALS=host` and set
-`DEFAULT_MODEL_PROVIDER=amazon-bedrock`, `DEFAULT_MODEL` and `AWS_REGION`. With an instance
-role, keep [restricted computer egress](./self-host-docker-computers.md#restricted-computer-egress) on so bot computers
-cannot read the role's credentials from the metadata endpoint.
-
-Google Vertex works the same way with `DEFAULT_MODEL_PROVIDER=google-vertex`, using the host's
-application default credentials (`GOOGLE_APPLICATION_CREDENTIALS`, `GOOGLE_VERTEX_PROJECT`,
-`GOOGLE_VERTEX_LOCATION`). Runs on host credentials are billed to that cloud account.
+An agent CLI provider (OpenCode, Antigravity) can run on the CLI's own sign-in on this host
+instead of a key: opt in with `DEFAULT_MODEL_CREDENTIALS=host` and set `DEFAULT_MODEL`.
 
 ### Default for everyone
 
