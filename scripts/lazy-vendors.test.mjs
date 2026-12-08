@@ -22,9 +22,8 @@ const OPTIONAL_VENDORS =
   /^(@aws-sdk\/.+|@azure\/.+|@daytona\/sdk|@e2b\/desktop|@exedev\/sdk|novita-sandbox|@composio\/core|@stripe\/link-sdk|@chat-adapter\/(slack|teams|telegram|whatsapp)|@boatdev\/sdk|@boxd-sh\/sdk|@insforge\/instabox-sdk|chat-adapter-sendblue|@axiomhq\/js|@sentry\/node|@alicloud\/.+|@darabonba\/typescript|@kubernetes\/client-node|@larksuiteoapi\/node-sdk|@photon-ai\/chat-adapter-imessage|mppx|railway|@opentelemetry\/(api|sdk-trace|resources|exporter-.+)|@ai-sdk\/(amazon-bedrock|azure|google|google-vertex|mistral)|@anthropic-ai\/sdk)$/;
 // Packages the bundles load through import() that are not vendor SDKs: an image library, the
 // HTML parser, the auth library's own SCIM plugin, the email parser and DKIM check for inbound
-// mail, the database client, which is also imported statically, Mastra's sign-in code, and the
-// Anthropic Messages and OpenAI Responses protocol clients, also imported statically because every
-// configured model endpoint speaks one of them.
+// mail, the database client, which is also imported statically, and Mastra's tracing and its
+// OpenTelemetry bridge.
 const LAZY_NON_VENDORS = [
   "sharp",
   "jsdom",
@@ -33,8 +32,7 @@ const LAZY_NON_VENDORS = [
   "mailauth",
   "@prisma/client",
   "@mastra/observability",
-  "@ai-sdk/anthropic",
-  "@ai-sdk/openai",
+  "@mastra/otel-bridge",
 ];
 // Known static imports still to make lazy. Remove an entry once its SDK loads on demand.
 const PENDING = [
